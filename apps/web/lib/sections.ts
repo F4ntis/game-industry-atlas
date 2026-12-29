@@ -61,7 +61,7 @@ export const sectionConfigs: Record<string, SectionConfig> = {
     icon: Building2,
     dataScope: "Organization units with publisher roles",
     capabilities: ["Explore publishing portfolios", "Trace parent and subsidiary relations", "Filter by country and market"],
-    columns: ["Publisher", "Country", "Portfolio", "Organization type", "Last verified"],
+    columns: ["Publisher", "Country", "City", "Organization type", "Last verified"],
     emptyTitle: "No verified publishers imported",
     emptyDescription: "Publisher records will appear after the canonical organization model and source review workflow are available.",
   },

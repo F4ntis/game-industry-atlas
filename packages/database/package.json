@@ -7,13 +7,17 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./directory": {
+      "types": "./src/directory.ts",
+      "default": "./src/directory.ts"
     }
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "migrate": "node ./scripts/migrate.mjs",
     "migration-status": "node ./scripts/migrate.mjs --status",
-    "smoke-test": "node ./scripts/smoke-test.mjs"
+    "smoke-test": "node --experimental-strip-types ./scripts/smoke-test.mjs"
   },
   "dependencies": {
     "pg": "8.23.1"

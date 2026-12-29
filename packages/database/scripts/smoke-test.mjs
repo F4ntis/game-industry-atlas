@@ -233,6 +233,32 @@ try {
   );
   assert.equal(Number(spatial.rows[0].distance_meters), 0, "PostGIS geography point query must return zero distance");
 
+  const { listOrganizations, listGames } = await import("../src/directory.ts");
+  const organizations = await listOrganizations(
+    { role: "developer", countryCode: "XZ", query: "Synthetic Test Studio", page: 1, pageSize: 5 },
+    client,
+  );
+  assert.equal(organizations.total, 1, "Organization directory should find the synthetic developer");
+  assert.equal(organizations.items[0]?.displayName, "Synthetic Test Studio");
+  assert.equal(organizations.items[0]?.countryCode, "XZ");
+  assert.ok(organizations.items[0]?.roles.includes("developer"));
+
+  const games = await listGames(
+    {
+      status: "announced",
+      countryCode: "XZ",
+      platformKey: "ci-test-pc",
+      query: "Synthetic CI Game",
+      page: 1,
+      pageSize: 5,
+    },
+    client,
+  );
+  assert.equal(games.total, 1, "Game directory filters should find the synthetic game");
+  assert.equal(games.items[0]?.title, "Synthetic CI Game");
+  assert.ok(games.items[0]?.developers.some((developer) => developer.id === studioId));
+  assert.ok(games.items[0]?.platforms.includes("CI Test PC"));
+
   const counts = await client.query(
     "SELECT " +
     "(SELECT count(*) FROM gia.legal_entities WHERE id = $1) AS legal_entities, " +

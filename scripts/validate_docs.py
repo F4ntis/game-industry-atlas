@@ -16,7 +16,7 @@ REQUIRED = [
     ".github/workflows/docs-check.yml", ".github/workflows/web-checks.yml",
     "docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md",
     "docs/product/AUDYT_PRZED_IMPLEMENTACJĄ.md",
-    "docs/engineering/DATABASE_FOUNDATION.md",
+    "docs/engineering/DATABASE_FOUNDATION.md", "docs/engineering/DIRECTORY_API.md",
     "docs/architecture/ADR-0001-modular-monolith.md",
     "docs/architecture/ADR-0002-source-evidence-and-data-rights.md",
     "docs/architecture/ADR-0003-ai-is-not-source-of-truth.md",

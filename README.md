@@ -26,6 +26,8 @@ Implemented:
 - PostgreSQL 18 / PostGIS 3.7 migration foundation and checksum-based migration runner;
 - source registry, evidence model, companies/studios, locations, games and releases schema;
 - schema foundations for awards, storefronts, commercial terms, offers, listed securities, market observations, financial observations, newsroom and monthly reports;
+- read-only organization and game directory services and API routes, with search, filters and server-side pagination;
+- Developers, Publishers and Games Library pages connected to PostgreSQL when configured;
 - database health endpoint at `/api/health`;
 - PostgreSQL/PostGIS integration smoke tests in GitHub Actions.
 
@@ -80,6 +82,7 @@ docs/engineering/         # implementation and validation status
 - [Full product specification](docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md)
 - [Pre-implementation audit](docs/product/AUDYT_PRZED_IMPLEMENTACJĄ.md)
 - [Database foundation](docs/engineering/DATABASE_FOUNDATION.md)
+- [Directory API](docs/engineering/DIRECTORY_API.md)
 - [Implementation status](docs/engineering/IMPLEMENTATION_STATUS.md)
 - [Architecture decisions](docs/architecture/README.md)
 - [Asset register](ASSET_REGISTER.md)
