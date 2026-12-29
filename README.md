@@ -49,7 +49,7 @@ npm run db:test
 npm run dev
 ```
 
-Open http://localhost:3000. The database health endpoint is http://localhost:3000/api/health.
+Open http://localhost:3000. The database health endpoint is http://localhost:3000/api/health. The world map uses the OpenFreeMap dark style by default; change `NEXT_PUBLIC_MAP_STYLE_URL` in `.env.local` to use another compatible style URL.
 
 The workspace lockfile is committed. Use `npm ci` for a reproducible installation.
 
