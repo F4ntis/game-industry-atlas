@@ -1,0 +1,282 @@
+import { getDatabasePool } from "./index.ts";
+import type { Pool } from "pg";
+
+type Queryable = Pick<Pool, "query">;
+
+export type OrganizationDirectoryRole = "developer" | "publisher";
+export type GameDevelopmentStatus =
+  | "rumoured"
+  | "announced"
+  | "in_development"
+  | "early_access"
+  | "released"
+  | "cancelled"
+  | "unknown";
+
+export type DirectoryPage<T> = {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
+
+export type OrganizationDirectoryItem = {
+  id: string;
+  displayName: string;
+  slug: string | null;
+  unitType: string;
+  operatingStatus: string;
+  legalName: string | null;
+  foundedOn: string | null;
+  roles: string[];
+  cityName: string | null;
+  countryCode: string | null;
+  countryName: string | null;
+  lastVerifiedAt: string | null;
+};
+
+export type GameDirectoryItem = {
+  id: string;
+  title: string;
+  slug: string | null;
+  gameType: string;
+  developmentStatus: GameDevelopmentStatus;
+  firstAnnouncedOn: string | null;
+  developers: Array<{ id: string; name: string }>;
+  publishers: Array<{ id: string; name: string }>;
+  platforms: string[];
+  firstReleaseDate: string | null;
+  nextReleaseDate: string | null;
+  lastVerifiedAt: string | null;
+};
+
+export type OrganizationDirectoryFilters = {
+  role: OrganizationDirectoryRole;
+  countryCode?: string;
+  query?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+export type GameDirectoryFilters = {
+  status?: GameDevelopmentStatus;
+  countryCode?: string;
+  platformKey?: string;
+  query?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+function normalizePagination(page = 1, pageSize = 20) {
+  const safePage = Math.min(10_000, Math.max(1, Math.trunc(page)));
+  const safePageSize = Math.min(50, Math.max(1, Math.trunc(pageSize)));
+  return {
+    page: safePage,
+    pageSize: safePageSize,
+    offset: (safePage - 1) * safePageSize,
+  };
+}
+
+function normalizeQuery(value?: string) {
+  const normalized = value?.trim();
+  return normalized ? normalized.slice(0, 100) : null;
+}
+
+function toDirectoryPage<T>(
+  items: T[],
+  total: number,
+  page: number,
+  pageSize: number,
+): DirectoryPage<T> {
+  return {
+    items,
+    total,
+    page,
+    pageSize,
+    totalPages: Math.ceil(total / pageSize),
+  };
+}
+
+export async function listOrganizations(
+  filters: OrganizationDirectoryFilters,
+  executor: Queryable = getDatabasePool(),
+): Promise<DirectoryPage<OrganizationDirectoryItem>> {
+  const pagination = normalizePagination(filters.page, filters.pageSize);
+  const countryCode = filters.countryCode ?? null;
+  const query = normalizeQuery(filters.query);
+  const role = filters.role;
+
+  const whereSql = [
+    "EXISTS (SELECT 1 FROM gia.organization_roles selected_role",
+    "  WHERE selected_role.organization_unit_id = organization.id AND selected_role.role = $1)",
+    "AND ($2::varchar IS NULL OR EXISTS (",
+    "  SELECT 1",
+    "  FROM gia.organization_locations filter_location",
+    "  JOIN gia.cities filter_city ON filter_city.id = filter_location.city_id",
+    "  WHERE filter_location.organization_unit_id = organization.id",
+    "    AND filter_location.is_public = true",
+    "    AND filter_city.country_code = $2",
+    "))",
+    "AND ($3::text IS NULL OR position(lower($3) in lower(organization.display_name)) > 0",
+    "  OR position(lower($3) in lower(COALESCE(legal_entity.legal_name, ''))) > 0)",
+  ].join("\n");
+
+  const values = [role, countryCode, query];
+  const countResult = await executor.query<{ total: string }>(
+    "SELECT count(*)::text AS total " +
+    "FROM gia.organization_units organization " +
+    "LEFT JOIN gia.legal_entities legal_entity ON legal_entity.id = organization.legal_entity_id " +
+    "WHERE " + whereSql,
+    values,
+  );
+
+  const dataResult = await executor.query<{
+    id: string;
+    display_name: string;
+    canonical_slug: string | null;
+    unit_type: string;
+    operating_status: string;
+    legal_name: string | null;
+    founded_on: string | null;
+    roles: string[];
+    city_name: string | null;
+    country_code: string | null;
+    country_name: string | null;
+    last_verified_at: Date | null;
+  }>(
+    "SELECT organization.id, organization.display_name, organization.canonical_slug, " +
+    "organization.unit_type, organization.operating_status, legal_entity.legal_name, " +
+    "organization.founded_on, " +
+    "ARRAY(SELECT organization_role.role FROM gia.organization_roles organization_role " +
+    "  WHERE organization_role.organization_unit_id = organization.id ORDER BY organization_role.role) AS roles, " +
+    "public_location.city_name, public_location.country_code, public_location.country_name, " +
+    "(SELECT max(evidence.reviewed_at) FROM gia.field_evidence evidence " +
+    "  WHERE evidence.entity_kind = 'organization_unit' " +
+    "    AND evidence.entity_id = organization.id AND evidence.review_status = 'approved') AS last_verified_at " +
+    "FROM gia.organization_units organization " +
+    "LEFT JOIN gia.legal_entities legal_entity ON legal_entity.id = organization.legal_entity_id " +
+    "LEFT JOIN LATERAL (" +
+    "  SELECT city.name AS city_name, country.iso_alpha2 AS country_code, country.name_en AS country_name " +
+    "  FROM gia.organization_locations location " +
+    "  LEFT JOIN gia.cities city ON city.id = location.city_id " +
+    "  LEFT JOIN gia.countries country ON country.iso_alpha2 = city.country_code " +
+    "  WHERE location.organization_unit_id = organization.id AND location.is_public = true " +
+    "  ORDER BY location.is_primary DESC, location.created_at DESC LIMIT 1" +
+    ") public_location ON true " +
+    "WHERE " + whereSql +
+    " ORDER BY lower(organization.display_name), organization.id " +
+    "LIMIT $4 OFFSET $5",
+    [...values, pagination.pageSize, pagination.offset],
+  );
+
+  const items = dataResult.rows.map((row) => ({
+    id: row.id,
+    displayName: row.display_name,
+    slug: row.canonical_slug,
+    unitType: row.unit_type,
+    operatingStatus: row.operating_status,
+    legalName: row.legal_name,
+    foundedOn: row.founded_on,
+    roles: row.roles,
+    cityName: row.city_name,
+    countryCode: row.country_code,
+    countryName: row.country_name,
+    lastVerifiedAt: row.last_verified_at?.toISOString() ?? null,
+  }));
+
+  return toDirectoryPage(items, Number(countResult.rows[0]?.total ?? 0), pagination.page, pagination.pageSize);
+}
+
+export async function listGames(
+  filters: GameDirectoryFilters = {},
+  executor: Queryable = getDatabasePool(),
+): Promise<DirectoryPage<GameDirectoryItem>> {
+  const pagination = normalizePagination(filters.page, filters.pageSize);
+  const query = normalizeQuery(filters.query);
+  const status = filters.status ?? null;
+  const countryCode = filters.countryCode ?? null;
+  const platformKey = filters.platformKey ?? null;
+
+  const whereSql = [
+    "($1::text IS NULL OR game.development_status = $1)",
+    "AND ($2::varchar IS NULL OR EXISTS (",
+    "  SELECT 1 FROM gia.game_releases country_release",
+    "  WHERE country_release.game_id = game.id AND country_release.region_country_code = $2",
+    "))",
+    "AND ($3::text IS NULL OR EXISTS (",
+    "  SELECT 1 FROM gia.game_releases platform_release",
+    "  JOIN gia.platforms platform ON platform.id = platform_release.platform_id",
+    "  WHERE platform_release.game_id = game.id AND platform.platform_key = $3",
+    "))",
+    "AND ($4::text IS NULL OR position(lower($4) in lower(game.canonical_title)) > 0",
+    "  OR EXISTS (SELECT 1 FROM gia.game_aliases alias",
+    "    WHERE alias.game_id = game.id AND position(lower($4) in lower(alias.alias)) > 0))",
+  ].join("\n");
+  const values = [status, countryCode, platformKey, query];
+
+  const countResult = await executor.query<{ total: string }>(
+    "SELECT count(*)::text AS total FROM gia.games game WHERE " + whereSql,
+    values,
+  );
+
+  const dataResult = await executor.query<{
+    id: string;
+    canonical_title: string;
+    canonical_slug: string | null;
+    game_type: string;
+    development_status: GameDevelopmentStatus;
+    first_announced_on: string | null;
+    developers: Array<{ id: string; name: string }>;
+    publishers: Array<{ id: string; name: string }>;
+    platforms: string[];
+    first_release_date: string | null;
+    next_release_date: string | null;
+    last_verified_at: Date | null;
+  }>(
+    "SELECT game.id, game.canonical_title, game.canonical_slug, game.game_type, " +
+    "game.development_status, game.first_announced_on, " +
+    "COALESCE((SELECT jsonb_agg(jsonb_build_object('id', organization.id, 'name', organization.display_name) " +
+    "  ORDER BY lower(organization.display_name)) " +
+    "  FROM gia.game_organization_roles credit " +
+    "  JOIN gia.organization_units organization ON organization.id = credit.organization_unit_id " +
+    "  WHERE credit.game_id = game.id AND credit.role IN ('developer', 'co_developer')), '[]'::jsonb) AS developers, " +
+    "COALESCE((SELECT jsonb_agg(jsonb_build_object('id', organization.id, 'name', organization.display_name) " +
+    "  ORDER BY lower(organization.display_name)) " +
+    "  FROM gia.game_organization_roles credit " +
+    "  JOIN gia.organization_units organization ON organization.id = credit.organization_unit_id " +
+    "  WHERE credit.game_id = game.id AND credit.role = 'publisher'), '[]'::jsonb) AS publishers, " +
+    "ARRAY(SELECT DISTINCT platform.display_name " +
+    "  FROM gia.game_releases release " +
+    "  JOIN gia.platforms platform ON platform.id = release.platform_id " +
+    "  WHERE release.game_id = game.id ORDER BY platform.display_name) AS platforms, " +
+    "(SELECT min(release.release_date) FROM gia.game_releases release " +
+    "  WHERE release.game_id = game.id AND release.release_status = 'released') AS first_release_date, " +
+    "(SELECT min(release.release_date) FROM gia.game_releases release " +
+    "  WHERE release.game_id = game.id AND release.release_date >= CURRENT_DATE " +
+    "    AND release.release_status IN ('announced', 'confirmed', 'delayed')) AS next_release_date, " +
+    "(SELECT max(evidence.reviewed_at) FROM gia.field_evidence evidence " +
+    "  WHERE evidence.entity_kind = 'game' AND evidence.entity_id = game.id " +
+    "    AND evidence.review_status = 'approved') AS last_verified_at " +
+    "FROM gia.games game WHERE " + whereSql +
+    " ORDER BY lower(game.canonical_title), game.id LIMIT $5 OFFSET $6",
+    [...values, pagination.pageSize, pagination.offset],
+  );
+
+  const items = dataResult.rows.map((row) => ({
+    id: row.id,
+    title: row.canonical_title,
+    slug: row.canonical_slug,
+    gameType: row.game_type,
+    developmentStatus: row.development_status,
+    firstAnnouncedOn: row.first_announced_on,
+    developers: row.developers ?? [],
+    publishers: row.publishers ?? [],
+    platforms: row.platforms ?? [],
+    firstReleaseDate: row.first_release_date,
+    nextReleaseDate: row.next_release_date,
+    lastVerifiedAt: row.last_verified_at?.toISOString() ?? null,
+  }));
+
+  return toDirectoryPage(items, Number(countResult.rows[0]?.total ?? 0), pagination.page, pagination.pageSize);
+}

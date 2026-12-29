@@ -1,11 +1,52 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { SectionPage } from "@/components/dashboard/section-page";
+import { isDatabaseConfigured } from "@gia/database";
+import {
+  listGames,
+  listOrganizations,
+  type GameDevelopmentStatus,
+  type OrganizationDirectoryRole,
+} from "@gia/database/directory";
+import { SectionPage, type SectionDataState, type SectionQueryFilters, type SectionRecordPage } from "@/components/dashboard/section-page";
 import { sectionConfigs } from "@/lib/sections";
+
+export const dynamic = "force-dynamic";
+
+type SearchParams = Record<string, string | string[] | undefined>;
 
 type SectionPageProps = {
   params: Promise<{ section: string }>;
+  searchParams?: Promise<SearchParams>;
 };
+
+const gameStatuses = new Set<GameDevelopmentStatus>([
+  "rumoured",
+  "announced",
+  "in_development",
+  "early_access",
+  "released",
+  "cancelled",
+  "unknown",
+]);
+
+function firstValue(value?: string | string[]) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function parsePage(value?: string) {
+  const page = Number(value ?? "1");
+  return Number.isSafeInteger(page) && page >= 1 && page <= 10_000 ? page : 1;
+}
+
+function parseCountry(value?: string) {
+  const country = value?.trim().toUpperCase();
+  return country && /^[A-Z]{2}$/.test(country) ? country : undefined;
+}
+
+function parseQuery(value?: string) {
+  const query = value?.trim();
+  return query ? query.slice(0, 100) : undefined;
+}
 
 export function generateStaticParams() {
   return Object.keys(sectionConfigs).map((section) => ({ section }));
@@ -18,9 +59,102 @@ export async function generateMetadata({ params }: SectionPageProps): Promise<Me
   return { title: config.title };
 }
 
-export default async function SectionRoute({ params }: SectionPageProps) {
+export default async function SectionRoute({ params, searchParams }: SectionPageProps) {
   const { section } = await params;
   const config = sectionConfigs[section];
   if (!config) notFound();
-  return <SectionPage config={config} />;
+
+  const rawFilters = searchParams ? await searchParams : {};
+  const rawQuery = firstValue(rawFilters.q);
+  const rawCountry = firstValue(rawFilters.country);
+  const rawStatus = firstValue(rawFilters.status);
+  const rawPlatform = firstValue(rawFilters.platform);
+  const filters: SectionQueryFilters = {
+    q: parseQuery(rawQuery),
+    country: parseCountry(rawCountry),
+    status: rawStatus,
+    platform: rawPlatform,
+  };
+  const page = parsePage(firstValue(rawFilters.page));
+  let dataState: SectionDataState = "not_configured";
+  let recordPage: SectionRecordPage | undefined;
+
+  if (isDatabaseConfigured() && (section === "developers" || section === "publishers")) {
+    try {
+      const result = await listOrganizations({
+        role: section as OrganizationDirectoryRole,
+        countryCode: filters.country,
+        query: filters.q,
+        page,
+        pageSize: 20,
+      });
+      dataState = "connected";
+      recordPage = {
+        records: result.items.map((organization) => ({
+          id: organization.id,
+          cells: [
+            organization.displayName,
+            organization.countryName ?? "Not disclosed",
+            organization.cityName ?? "Not disclosed",
+            section === "developers"
+              ? organization.operatingStatus.replaceAll("_", " ")
+              : organization.unitType.replaceAll("_", " "),
+            organization.lastVerifiedAt?.slice(0, 10) ?? "Not verified",
+          ],
+        })),
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        totalPages: result.totalPages,
+      };
+    } catch {
+      dataState = "unavailable";
+    }
+  } else if (isDatabaseConfigured() && section === "games") {
+    const status = filters.status && gameStatuses.has(filters.status as GameDevelopmentStatus)
+      ? filters.status as GameDevelopmentStatus
+      : undefined;
+    const platform = filters.platform && /^[a-z0-9][a-z0-9._-]{1,79}$/.test(filters.platform)
+      ? filters.platform
+      : undefined;
+
+    try {
+      const result = await listGames({
+        status,
+        countryCode: filters.country,
+        platformKey: platform,
+        query: filters.q,
+        page,
+        pageSize: 20,
+      });
+      dataState = "connected";
+      recordPage = {
+        records: result.items.map((game) => ({
+          id: game.id,
+          cells: [
+            game.title,
+            game.developers.map((developer) => developer.name).join(", ") || "Not disclosed",
+            game.publishers.map((publisher) => publisher.name).join(", ") || "Not disclosed",
+            game.platforms.join(", ") || "Not disclosed",
+            game.developmentStatus.replaceAll("_", " "),
+          ],
+        })),
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        totalPages: result.totalPages,
+      };
+    } catch {
+      dataState = "unavailable";
+    }
+  }
+
+  return (
+    <SectionPage
+      config={config}
+      dataState={dataState}
+      recordPage={recordPage}
+      filters={filters}
+    />
+  );
 }

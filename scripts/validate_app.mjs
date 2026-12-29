@@ -33,6 +33,8 @@ const requiredWebFiles = [
   "app/layout.tsx",
   "app/globals.css",
   "app/api/health/route.ts",
+  "app/api/organizations/route.ts",
+  "app/api/games/route.ts",
   "app/(dashboard)/layout.tsx",
   "app/(dashboard)/page.tsx",
   "app/(dashboard)/[section]/page.tsx",
@@ -50,6 +52,7 @@ const requiredDatabaseFiles = [
   "package.json",
   "tsconfig.json",
   "src/index.ts",
+  "src/directory.ts",
   "scripts/migrate.mjs",
   "scripts/smoke-test.mjs",
   "migrations/001_core.sql",
@@ -74,11 +77,17 @@ if (webPackage.dependencies?.react !== "19.3.1" || webPackage.dependencies?.["re
   errors.push("React and react-dom versions must be pinned and aligned");
 }
 if (webPackage.dependencies?.["@gia/database"] !== "0.1.0") errors.push("Web workspace must depend on @gia/database 0.1.0");
+if (!databasePackage.exports?.["./directory"]?.types || !databasePackage.exports?.["./directory"]?.default) {
+  errors.push("Database directory subpath exports are missing");
+}
 if (databasePackage.name !== "@gia/database" || databasePackage.dependencies?.pg !== "8.23.1") {
   errors.push("Database workspace package name or pg driver version is incorrect");
 }
 if (!packageJson.scripts?.["db:migrate"] || !packageJson.scripts?.["db:test"]) {
   errors.push("Root database migration and smoke-test scripts are missing");
+}
+if (!databasePackage.scripts?.["smoke-test"]?.includes("--experimental-strip-types")) {
+  errors.push("Database smoke test must use the Node.js 22.18+ native TypeScript strip-types runtime");
 }
 if (!webPackage.scripts?.build || !webPackage.scripts?.typecheck || !webPackage.scripts?.lint) {
   errors.push("Required web scripts are missing");
@@ -164,5 +173,6 @@ if (errors.length) {
 console.log("Application scaffold validation PASSED");
 console.log("Web required files: " + requiredWebFiles.length);
 console.log("Database required files: " + requiredDatabaseFiles.length);
+console.log("Read-only directory API routes: 2");
 console.log("TypeScript / TSX files parsed: " + parsedSourceFiles);
 console.log("Logo SHA-256: " + crypto.createHash("sha256").update(fs.readFileSync(logoPath)).digest("hex"));
