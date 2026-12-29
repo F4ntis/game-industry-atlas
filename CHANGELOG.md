@@ -2,35 +2,21 @@
 
 All notable project changes are recorded here. This project follows Keep a Changelog conventions where practical.
 
-## [0.2.1] - 2026-12-29
+## [0.3.0] - 2026-12-29
 
 ### Added
-- Committed npm v3 lockfile for reproducible workspace installs.
+- PostgreSQL 18 / PostGIS 3.7 database workspace with versioned SQL migrations.
+- Source registry, field-level evidence, ingestion history and connector checkpoints.
+- Canonical legal entities, organization units/roles/relationships, public office locations and spatial indexes.
+- Game catalogue, aliases, platforms, releases, genres and developer/publisher relationships.
+- Award programmes and nominations, storefronts and dated public terms, regional store offers, exchanges/securities, market and financial observations, newsroom and monthly reports.
+- Transactional PostGIS smoke test, health endpoint and local Docker Compose database service.
+- Dedicated database CI job and ADR-0004 for SQL/PostGIS migration policy.
 
 ### Changed
-- CI uses `npm ci` and read-only repository permissions.
-
-## [0.2.0] - 2026-12-29
-
-### Added
-- First responsive Next.js dashboard UI scaffold under `apps/web`.
-- Desktop sidebar, mobile navigation and global section search.
-- Overview dashboard with explicit empty states and a clearly labelled illustrative map preview.
-- Route scaffolds for company, geography, games, finance, markets, storefront, awards, newsroom and data operations modules.
-- Web lint, typecheck and production-build GitHub Actions workflow.
-- Optimized project logo copied to the web runtime.
-
-### Changed
-- Root README and implementation status now distinguish implemented UI from planned integrations.
-- Asset register documents the logo's documentation and web-runtime paths.
+- Root workspace now includes `packages/*`.
+- Local runtime requirement is Node.js 22.18+.
+- CI resolves a workspace lockfile, tests the app and database, then commits the lockfile only after successful checks.
 
 ### Notes
-- No live data, database, MapLibre map, worker or external connector is claimed as implemented.
-
-## [0.1.0] - 2026-12-29
-
-### Added
-- Audited product specification and architecture decision records.
-- Documentation validation script and GitHub Actions workflow.
-- Public contribution, security, data-rights and asset-provenance guidance.
-- User-supplied project logo and AGPL-3.0-only application-code licence.
+- No external company/game data or financial values are seeded. Live data connectors remain a later milestone.

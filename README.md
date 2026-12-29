@@ -4,9 +4,9 @@
 
 ![GAME INDUSTRY ATLAS logo](docs/product/assets/game-industry-atlas-logo.webp)
 
-**Current milestone: responsive dashboard UI scaffold.** The application shell is implemented; the database, MapLibre integration and live data connectors are not yet connected.
+**An open-source global gaming industry intelligence platform for exploring studios, publishers, games, storefronts, awards, financial disclosures and industry history.**
 
-GAME INDUSTRY ATLAS is a black / white / red industry dashboard connecting a global map of game companies and offices with a company directory, games library, development and release history, awards, storefronts, financial information, public-company data, newsroom and monthly industry reports.
+**Current milestone: database foundation.** The responsive dashboard UI and first PostgreSQL/PostGIS schema are implemented. External data ingestion and verified public records are not yet connected.
 
 ## Project principles
 
@@ -19,28 +19,35 @@ GAME INDUSTRY ATLAS is a black / white / red industry dashboard connecting a glo
 
 ## Current application status
 
-The first UI milestone includes:
+Implemented:
+- responsive dark dashboard, sidebar, mobile navigation and global section search (`Ctrl/Cmd + K`);
+- overview dashboard and module routes with honest empty states;
+- Next.js App Router, TypeScript, Tailwind CSS 4 and Lucide icons;
+- PostgreSQL 18 / PostGIS 3.7 migration foundation and checksum-based migration runner;
+- source registry, evidence model, companies/studios, locations, games and releases schema;
+- schema foundations for awards, storefronts, commercial terms, offers, listed securities, market observations, financial observations, newsroom and monthly reports;
+- database health endpoint at `/api/health`;
+- PostgreSQL/PostGIS integration smoke tests in GitHub Actions.
 
-- responsive dark dashboard layout with the project logo;
-- desktop sidebar and mobile navigation;
-- global section search (`Ctrl/Cmd + K`);
-- overview screen with honest empty states and no invented metrics;
-- page scaffolds for companies, geography, games, awards, financials, markets, stores, newsroom and data operations;
-- a clearly labelled illustrative map placeholder (not a live geographic map);
-- Next.js App Router, TypeScript, Tailwind CSS 4 and Lucide icons.
-
-Not yet implemented: PostgreSQL/PostGIS, migrations, live MapLibre tiles, company/game data connectors, background workers, authentication, admin review workflows, financial feeds and newsroom automation.
+Not yet implemented: verified country/company/game imports, production MapLibre tiles, data connectors, background workers, user accounts, admin review UI, live market feeds, newsroom publishing and production backups.
 
 ## Run locally
 
-Requirements: Node.js 22.13+ and npm 10+ (Node.js 22 LTS is recommended).
+Requirements: Node.js 22.18+ and Docker Compose.
 
 ```bash
+cp .env.example .env.local
+docker compose up -d database
 npm ci
+npm run db:migrate
+npm run db:status
+npm run db:test
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. The database health endpoint is http://localhost:3000/api/health.
+
+The workspace lockfile is committed. Use `npm ci` for a reproducible installation.
 
 Useful checks:
 
@@ -49,6 +56,8 @@ npm run validate:docs
 npm run validate:app
 npm run lint
 npm run typecheck
+npm run db:migrate
+npm run db:test
 npm run build
 ```
 
@@ -56,8 +65,9 @@ npm run build
 
 ```text
 apps/web/                 # Next.js dashboard application
+packages/database/        # PostgreSQL/PostGIS client, migrations and smoke tests
 apps/worker/              # planned background worker
-packages/                 # planned shared domain packages
+packages/                 # shared domain packages
 scripts/                  # repository validation scripts
 docs/product/             # PRD and product documentation
 docs/architecture/        # architecture decisions
@@ -69,6 +79,7 @@ docs/engineering/         # implementation and validation status
 
 - [Full product specification](docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md)
 - [Pre-implementation audit](docs/product/AUDYT_PRZED_IMPLEMENTACJĄ.md)
+- [Database foundation](docs/engineering/DATABASE_FOUNDATION.md)
 - [Implementation status](docs/engineering/IMPLEMENTATION_STATUS.md)
 - [Architecture decisions](docs/architecture/README.md)
 - [Asset register](ASSET_REGISTER.md)
@@ -77,7 +88,11 @@ docs/engineering/         # implementation and validation status
 
 ## Runtime and dependencies
 
-The web workspace pins Next.js 16.5.2, React 19.3.1, Tailwind CSS 4.3.5 and Lucide React 1.96.0. The npm lockfile is committed at the repository root. Use `npm ci` to install the exact dependency tree reproducibly. The future worker baseline must satisfy the current Graphile Worker Node.js requirement (22.18+).
+The web workspace pins Next.js 16.5.2, React 19.3.1, Tailwind CSS 4.3.5 and Lucide React 1.96.0. The database workspace uses node-postgres 8.23.1. The schema targets PostgreSQL 18 and PostGIS 3.7. Graphile Worker will be introduced in a later milestone, after the ingestion requirements and queue policies are implemented.
+
+## Repository description
+
+Open-source global gaming industry intelligence platform: studios, publishers, games, awards, storefronts, financial disclosures, and a source-verified world map.
 
 ## Licensing and assets
 
@@ -87,4 +102,4 @@ The project logo was supplied for GAME INDUSTRY ATLAS and is included at the rep
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before making changes. Implementation work should happen on a feature branch and be reviewed through pull requests. Never push unverified application code directly to `main`.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before making changes. Implementation work should happen on feature branches and be reviewed through pull requests. Never push unverified application code directly to `main`.

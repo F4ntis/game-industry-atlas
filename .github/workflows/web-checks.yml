@@ -6,15 +6,20 @@ on:
     branches:
       - main
       - "chore/**"
+      - "feat/**"
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   web:
     name: Web lint, typecheck and production build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
@@ -22,13 +27,99 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      - name: Synchronize workspace lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
-      - name: Validate application scaffold
-        run: npm run validate:app
+      - name: Validate application and repository documentation
+        run: |
+          npm run validate:app
+          npm run validate:docs
+          node --check packages/database/scripts/migrate.mjs
+          node --check packages/database/scripts/smoke-test.mjs
       - name: Lint
         run: npm run lint
-      - name: Typecheck
+      - name: Typecheck web and database workspaces
         run: npm run typecheck
       - name: Build
         run: npm run build
+
+  database:
+    name: PostgreSQL and PostGIS integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgis/postgis:18-3.7
+        env:
+          POSTGRES_USER: gia
+          POSTGRES_PASSWORD: gia_test_only
+          POSTGRES_DB: gia_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gia -d gia_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+          --health-start-period 15s
+    env:
+      DATABASE_URL: postgresql://gia:gia_test_only@127.0.0.1:5432/gia_test
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Synchronize workspace lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Validate migration runner syntax
+        run: |
+          node --check packages/database/scripts/migrate.mjs
+          node --check packages/database/scripts/smoke-test.mjs
+      - name: Apply migrations
+        run: npm run db:migrate
+      - name: Verify migration checksums and status
+        run: npm run db:status
+      - name: Verify migrations are idempotent
+        run: npm run db:migrate
+      - name: Run transactional PostGIS smoke test
+        run: npm run db:test
+      - name: Run smoke test a second time to verify rollback
+        run: npm run db:test
+
+  lockfile-sync:
+    name: Commit verified npm lockfile
+    needs:
+      - web
+      - database
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout pull request branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Generate the lockfile from tested workspace manifests
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Commit lockfile only when it changed
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "package-lock.json is already synchronized."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "build: sync lockfile for tested database workspace"
+          git push

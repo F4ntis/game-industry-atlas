@@ -1,20 +1,19 @@
 {
   "name": "game-industry-atlas",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "workspaces": [
-    "apps/*"
-  ],
+  "workspaces": ["apps/*", "packages/*"],
   "scripts": {
     "dev": "npm run dev --workspace @gia/web",
     "build": "npm run build --workspace @gia/web",
     "start": "npm run start --workspace @gia/web",
     "lint": "npm run lint --workspace @gia/web",
-    "typecheck": "npm run typecheck --workspace @gia/web",
+    "typecheck": "npm run typecheck --workspace @gia/web && npm run typecheck --workspace @gia/database",
+    "db:migrate": "npm run migrate --workspace @gia/database",
+    "db:status": "npm run migration-status --workspace @gia/database",
+    "db:test": "npm run smoke-test --workspace @gia/database",
     "validate:docs": "python3 scripts/validate_docs.py",
     "validate:app": "node scripts/validate_app.mjs"
   },
-  "engines": {
-    "node": ">=22.13.0"
-  }
+  "engines": { "node": ">=22.18.0" }
 }
