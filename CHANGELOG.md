@@ -2,6 +2,14 @@
 
 All notable project changes are recorded here. This project follows Keep a Changelog conventions where practical.
 
+## [0.2.1] - 2026-12-29
+
+### Added
+- Committed npm v3 lockfile for reproducible workspace installs.
+
+### Changed
+- CI uses `npm ci` and read-only repository permissions.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added

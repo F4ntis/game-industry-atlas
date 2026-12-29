@@ -7,6 +7,7 @@
 - [x] Architecture decisions and data-rights documentation.
 - [x] User-supplied project logo registered and copied to the web runtime.
 - [x] Next.js App Router workspace manifest and configuration.
+- [x] Committed npm v3 lockfile and reproducible `npm ci` installation.
 - [x] Responsive dashboard shell and navigation groups.
 - [x] Global section search with `Ctrl/Cmd + K`.
 - [x] Overview dashboard with explicit no-live-data states.

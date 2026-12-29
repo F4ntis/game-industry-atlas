@@ -33,10 +33,10 @@ Not yet implemented: PostgreSQL/PostGIS, migrations, live MapLibre tiles, compan
 
 ## Run locally
 
-Requirements: Node.js 20.9+ and npm 10+.
+Requirements: Node.js 22.13+ and npm 10+ (Node.js 22 LTS is recommended).
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -77,7 +77,7 @@ docs/engineering/         # implementation and validation status
 
 ## Runtime and dependencies
 
-The web workspace pins Next.js 16.5.2, React 19.3.1, Tailwind CSS 4.3.5 and Lucide React 1.96.0. The dependency lockfile will be committed after the first successful dependency resolution in CI; exact direct versions are pinned in the workspace manifest. The future worker baseline must satisfy the current Graphile Worker Node.js requirement (22.18+).
+The web workspace pins Next.js 16.5.2, React 19.3.1, Tailwind CSS 4.3.5 and Lucide React 1.96.0. The npm lockfile is committed at the repository root. Use `npm ci` to install the exact dependency tree reproducibly. The future worker baseline must satisfy the current Graphile Worker Node.js requirement (22.18+).
 
 ## Licensing and assets
 

@@ -7,7 +7,7 @@ on:
       - main
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   web:
@@ -22,19 +22,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci --no-audit --no-fund
-          else
-            npm install --no-audit --no-fund
-          fi
-      - name: Export dependency lockfile
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: npm-lockfile
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 7
+        run: npm ci --no-audit --no-fund
       - name: Validate application scaffold
         run: npm run validate:app
       - name: Lint
@@ -43,22 +31,3 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
-      - name: Commit verified dependency lockfile
-        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-        run: |
-          set -euo pipefail
-          git fetch origin "$HEAD_REF"
-          if git cat-file -e "origin/$HEAD_REF:package-lock.json" 2>/dev/null; then
-            echo "package-lock.json already committed."
-            exit 0
-          fi
-          cp package-lock.json /tmp/gia-package-lock.json
-          git checkout -B "$HEAD_REF" "origin/$HEAD_REF"
-          cp /tmp/gia-package-lock.json package-lock.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          git commit -m "build: add package lockfile from passing CI"
-          git push origin "$HEAD_REF"

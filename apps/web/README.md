@@ -4,7 +4,7 @@ This is the first runnable UI scaffold. It contains the dashboard shell, respons
 
 ## Requirements
 
-- Node.js 20.9 or newer (Node 22 LTS is recommended).
+- Node.js 22.13 or newer (Node 22 LTS is recommended).
 - npm 10 or newer.
 
 ## Setup
@@ -12,7 +12,7 @@ This is the first runnable UI scaffold. It contains the dashboard shell, respons
 From the repository root:
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 

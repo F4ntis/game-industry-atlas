@@ -17,7 +17,7 @@
 - package manifest invariants;
 - `git diff --check`.
 
-The current execution environment cannot resolve `registry.npmjs.org`, so the full Next.js dependency install, ESLint, TypeScript semantic check and production build cannot run locally. A GitHub Actions workflow runs those package-backed checks after the feature branch is published. Do not mark the web build green until that workflow completes successfully.
+The current execution environment cannot resolve `registry.npmjs.org`, so package-backed checks run on GitHub Actions. The final application commit passed dependency installation, scaffold validation, ESLint, TypeScript and the Next.js production build. The generated npm v3 lockfile is committed; subsequent CI runs use `npm ci` with read-only repository permissions.
 
 ## Not implemented yet
 
