@@ -59,7 +59,9 @@ export async function GET(request: Request) {
 
   try {
     const result = await listGames({
-      status: statusValue || undefined,
+      status: statusValue && statuses.has(statusValue as GameDevelopmentStatus)
+        ? statusValue as GameDevelopmentStatus
+        : undefined,
       countryCode: countryValue,
       platformKey,
       query,
