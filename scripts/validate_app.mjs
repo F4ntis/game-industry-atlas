@@ -35,6 +35,7 @@ const requiredWebFiles = [
   "app/api/health/route.ts",
   "app/api/organizations/route.ts",
   "app/api/games/route.ts",
+  "app/api/map/locations/route.ts",
   "app/(dashboard)/layout.tsx",
   "app/(dashboard)/page.tsx",
   "app/(dashboard)/[section]/page.tsx",
@@ -44,6 +45,7 @@ const requiredWebFiles = [
   "components/dashboard/overview-dashboard.tsx",
   "components/dashboard/section-page.tsx",
   "components/dashboard/world-map-preview.tsx",
+  "components/dashboard/global-industry-map.tsx",
   "lib/navigation.ts",
   "lib/sections.ts",
   "public/brand/game-industry-atlas-logo.webp",
@@ -77,6 +79,9 @@ if (webPackage.dependencies?.react !== "19.3.1" || webPackage.dependencies?.["re
   errors.push("React and react-dom versions must be pinned and aligned");
 }
 if (webPackage.dependencies?.["@gia/database"] !== "0.1.0") errors.push("Web workspace must depend on @gia/database 0.1.0");
+if (webPackage.dependencies?.["maplibre-gl"] !== "6.23.1") {
+  errors.push("MapLibre GL JS must remain pinned to the audited 6.23.1 release");
+}
 if (!databasePackage.exports?.["./directory"]?.types || !databasePackage.exports?.["./directory"]?.default) {
   errors.push("Database directory subpath exports are missing");
 }
@@ -174,5 +179,6 @@ console.log("Application scaffold validation PASSED");
 console.log("Web required files: " + requiredWebFiles.length);
 console.log("Database required files: " + requiredDatabaseFiles.length);
 console.log("Read-only directory API routes: 2");
+console.log("Map location API and MapLibre component: validated");
 console.log("TypeScript / TSX files parsed: " + parsedSourceFiles);
 console.log("Logo SHA-256: " + crypto.createHash("sha256").update(fs.readFileSync(logoPath)).digest("hex"));

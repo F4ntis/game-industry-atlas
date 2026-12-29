@@ -49,12 +49,12 @@ try {
   const sourceId = await insertId(
     "INSERT INTO gia.data_sources (source_key, display_name, source_category, access_model, " +
     "redistribution_status, raw_retention_mode) " +
-    "VALUES ('ci-smoke-test', 'CI Synthetic Source', 'manual', 'manual_review', 'unknown', 'none') RETURNING id",
+    "VALUES ('ci-smoke-test', 'CI Synthetic Source', 'manual', 'manual_review', 'allowed', 'none') RETURNING id",
   );
 
   const evidenceId = await insertId(
     "INSERT INTO gia.evidence_records (source_id, evidence_url, evidence_kind, rights_status, factual_note) " +
-    "VALUES ($1, 'https://example.invalid/synthetic-source', 'manual_review', 'unknown', " +
+    "VALUES ($1, 'https://example.invalid/synthetic-source', 'manual_review', 'allowed', " +
     "'Temporary CI-only test evidence') RETURNING id",
     [sourceId],
   );
@@ -89,6 +89,12 @@ try {
     "VALUES ($1, $2, 'studio', ST_SetSRID(ST_MakePoint(-0.1276, 51.5072), 4326)::geography, " +
     "'city', true, $3) RETURNING id",
     [studioId, cityId, evidenceId],
+  );
+
+  await client.query(
+    "INSERT INTO gia.field_evidence (entity_kind, entity_id, field_path, evidence_record_id, confidence, review_status) " +
+    "VALUES ('location', $1, 'coordinates', $2, 1.0, 'approved')",
+    [locationId, evidenceId],
   );
 
   const gameId = await insertId(
@@ -258,6 +264,24 @@ try {
   assert.equal(games.items[0]?.title, "Synthetic CI Game");
   assert.ok(games.items[0]?.developers.some((developer) => developer.id === studioId));
   assert.ok(games.items[0]?.platforms.includes("CI Test PC"));
+
+  const { listMapLocations } = await import("../src/directory.ts");
+  const mapLocations = await listMapLocations(
+    {
+      role: "developer",
+      countryCode: "XZ",
+      query: "Synthetic Test Studio",
+      bounds: { west: -1, south: 50, east: 1, north: 52 },
+      limit: 25,
+    },
+    client,
+  );
+  assert.equal(mapLocations.items.length, 1, "Map directory should return the approved, public, rights-cleared studio location");
+  assert.equal(mapLocations.truncated, false);
+  assert.equal(mapLocations.items[0]?.displayName, "Synthetic Test Studio");
+  assert.equal(mapLocations.items[0]?.sourceName, "CI Synthetic Source");
+  assert.equal(mapLocations.items[0]?.longitude, -0.1276);
+  assert.equal(mapLocations.items[0]?.latitude, 51.5072);
 
   const counts = await client.query(
     "SELECT " +

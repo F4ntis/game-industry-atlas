@@ -6,7 +6,7 @@
 
 **An open-source global gaming industry intelligence platform for exploring studios, publishers, games, storefronts, awards, financial disclosures and industry history.**
 
-**Current milestone: database foundation.** The responsive dashboard UI and first PostgreSQL/PostGIS schema are implemented. External data ingestion and verified public records are not yet connected.
+**Current milestone: interactive world map.** The dashboard now includes PostgreSQL-backed directories and a MapLibre world map that displays only public, evidence-approved locations with explicitly allowed redistribution rights. The catalogue still awaits verified world/company/game imports.
 
 ## Project principles
 
@@ -28,10 +28,12 @@ Implemented:
 - schema foundations for awards, storefronts, commercial terms, offers, listed securities, market observations, financial observations, newsroom and monthly reports;
 - read-only organization and game directory services and API routes, with search, filters and server-side pagination;
 - Developers, Publishers and Games Library pages connected to PostgreSQL when configured;
+- interactive MapLibre world map with viewport loading, cluster expansion and developer/publisher filters;
+- PostGIS map-location API gated by approved coordinate evidence and source redistribution rights;
 - database health endpoint at `/api/health`;
 - PostgreSQL/PostGIS integration smoke tests in GitHub Actions.
 
-Not yet implemented: verified country/company/game imports, production MapLibre tiles, data connectors, background workers, user accounts, admin review UI, live market feeds, newsroom publishing and production backups.
+Not yet implemented: verified country/company/game imports, production tile hosting with an SLA, data connectors, background workers, user accounts, admin review UI, live market feeds, newsroom publishing and production backups.
 
 ## Run locally
 
@@ -47,7 +49,7 @@ npm run db:test
 npm run dev
 ```
 
-Open http://localhost:3000. The database health endpoint is http://localhost:3000/api/health.
+Open http://localhost:3000. The database health endpoint is http://localhost:3000/api/health. The world map uses the OpenFreeMap dark style by default; change `NEXT_PUBLIC_MAP_STYLE_URL` in `.env.local` to use another compatible style URL.
 
 The workspace lockfile is committed. Use `npm ci` for a reproducible installation.
 
@@ -83,6 +85,7 @@ docs/engineering/         # implementation and validation status
 - [Pre-implementation audit](docs/product/AUDYT_PRZED_IMPLEMENTACJĄ.md)
 - [Database foundation](docs/engineering/DATABASE_FOUNDATION.md)
 - [Directory API](docs/engineering/DIRECTORY_API.md)
+- [Interactive world map](docs/engineering/WORLD_MAP.md)
 - [Implementation status](docs/engineering/IMPLEMENTATION_STATUS.md)
 - [Architecture decisions](docs/architecture/README.md)
 - [Asset register](ASSET_REGISTER.md)
@@ -91,7 +94,7 @@ docs/engineering/         # implementation and validation status
 
 ## Runtime and dependencies
 
-The web workspace pins Next.js 16.5.2, React 19.3.1, Tailwind CSS 4.3.5 and Lucide React 1.96.0. The database workspace uses node-postgres 8.23.1. The schema targets PostgreSQL 18 and PostGIS 3.7. Graphile Worker will be introduced in a later milestone, after the ingestion requirements and queue policies are implemented.
+The web workspace pins Next.js 16.5.2, React 19.3.1, Tailwind CSS 4.3.5, Lucide React 1.96.0 and MapLibre GL JS 6.23.1. The database workspace uses node-postgres 8.23.1. The schema targets PostgreSQL 18 and PostGIS 3.7. Graphile Worker will be introduced in a later milestone, after the ingestion requirements and queue policies are implemented.
 
 ## Repository description
 

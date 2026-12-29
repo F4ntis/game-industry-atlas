@@ -2,6 +2,26 @@
 
 All notable project changes are recorded here. This project follows Keep a Changelog conventions where practical.
 
+## [0.5.0] - 2026-12-30
+
+### Added
+- Interactive global map using MapLibre GL JS 6.23.1 and the OpenFreeMap dark style.
+- PostGIS-backed `GET /api/map/locations` with role, country, text, viewport-bounds and result-limit filters.
+- Viewport-based map loading, cancellable/debounced requests, point clustering, cluster expansion, map reset and location details.
+- Explicit coordinate-publication gate requiring a public location, known precision, approved coordinate evidence, allowed evidence/source redistribution rights and required source attribution.
+- Configurable `NEXT_PUBLIC_MAP_STYLE_URL` override.
+- World-map engineering documentation and ADR-0005.
+- Transactional integration coverage for map locations and coordinate/source rights gates.
+
+### Changed
+- Dashboard overview replaces the static map preview with the interactive map.
+- Root layout loads MapLibre CSS.
+- Map data points display source name and any required attribution.
+
+### Licensing and reliability
+- Added MapLibre GL JS BSD-3-Clause and OpenFreeMap/OpenMapTiles/OpenStreetMap attribution notes.
+- Documented that the public OpenFreeMap instance has no SLA and can be replaced by a contracted or self-hosted tile provider.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added
