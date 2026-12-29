@@ -2,6 +2,18 @@
 
 All notable project changes are recorded here. This project follows Keep a Changelog conventions where practical.
 
+## [0.6.0] - 2026-12-30
+
+### Added
+- Responsive static project website in `site/` for GitHub Pages.
+- GitHub Actions publishing workflow with pinned official Pages actions.
+- Static site validation for local assets, page anchors, SEO metadata, responsive CSS, reduced-motion support and sitemap XML.
+- Static 404 page, robots.txt and sitemap.xml.
+- Documentation explaining why GitHub Pages hosts the project site but not the dynamic Next.js/PostgreSQL application.
+
+### Changed
+- Root README links to the project website and explains the split between static site and application hosting.
+
 ## [0.5.0] - 2026-12-30
 
 ### Added

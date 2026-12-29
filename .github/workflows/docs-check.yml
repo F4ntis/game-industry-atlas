@@ -19,3 +19,10 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
       - name: Validate docs
         run: python3 scripts/validate_docs.py
+      - name: Prepare static site logo
+        run: |
+          mkdir -p site/assets
+          cp docs/product/assets/game-industry-atlas-logo.webp site/assets/logo.webp
+          touch site/.nojekyll
+      - name: Validate static project website
+        run: python3 scripts/validate_site.py
