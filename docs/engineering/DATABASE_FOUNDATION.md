@@ -14,7 +14,7 @@ The local Docker image is `postgis/postgis:18-3.7`. PostgreSQL 18 uses `/var/lib
 
 1. Copy `.env.example` to `.env.local`.
 2. Start the database: `docker compose up -d database`.
-3. Install packages: `npm install` (after the lockfile is synchronized, use `npm ci`).
+3. Install packages: `npm ci`.
 4. Apply migrations: `npm run db:migrate`.
 5. Check applied migrations: `npm run db:status`.
 6. Run transactional integration tests: `npm run db:test`.

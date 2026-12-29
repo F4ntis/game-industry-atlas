@@ -38,7 +38,7 @@ Requirements: Node.js 22.18+ and Docker Compose.
 ```bash
 cp .env.example .env.local
 docker compose up -d database
-npm install
+npm ci
 npm run db:migrate
 npm run db:status
 npm run db:test
@@ -47,7 +47,7 @@ npm run dev
 
 Open http://localhost:3000. The database health endpoint is http://localhost:3000/api/health.
 
-After the workspace lockfile is synchronized, use `npm ci` instead of `npm install`.
+The workspace lockfile is committed. Use `npm ci` for a reproducible installation.
 
 Useful checks:
 
