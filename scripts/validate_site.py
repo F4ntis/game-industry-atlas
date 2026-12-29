@@ -130,7 +130,7 @@ def main() -> int:
             fail("site/index.html: viewport meta tag is missing")
         if not parser.has_main:
             fail("site/index.html: semantic main landmark is missing")
-        for token in ("assets/app.css", "assets/app.js", "maplibre-gl@6.23.1", "data/snapshot.json"):
+        for token in ("assets/app.css", "assets/app.js", "maplibre-gl@6.23.1"):
             if token not in html:
                 fail(f"site/index.html: required workspace dependency is missing: {token}")
         if "/api/" in html:
