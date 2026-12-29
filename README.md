@@ -2,72 +2,89 @@
 
 > The open global gaming industry intelligence platform.
 
-![Project logo](docs/product/assets/game-industry-atlas-logo.webp)
+![GAME INDUSTRY ATLAS logo](docs/product/assets/game-industry-atlas-logo.webp)
 
-**Status: audited specification / repository bootstrap. The application has not been implemented yet.**
+**Current milestone: responsive dashboard UI scaffold.** The application shell is implemented; the database, MapLibre integration and live data connectors are not yet connected.
 
-GAME INDUSTRY ATLAS is planned as a black / white / red professional dashboard that connects a global map of game companies and offices with a company directory, game library, development and release history, awards, storefronts, financial information, public-company data, newsroom and monthly industry reports.
+GAME INDUSTRY ATLAS is a black / white / red industry dashboard connecting a global map of game companies and offices with a company directory, games library, development and release history, awards, storefronts, financial information, public-company data, newsroom and monthly industry reports.
 
 ## Project principles
 
-- Source-backed information: every important fact has provenance, observation time and a verification state.
-- No fabricated values: unavailable sales, budgets, addresses, awards or fees remain unknown / not disclosed.
-- Modular monolith first: one web application and an independently running background worker; no premature microservices.
-- Incremental ingestion: rate limits, checkpoints, retries, deduplication and review queues.
-- Open development: public issues, pull requests, documentation and reproducible local setup.
-- Separate rights: application code, datasets, logos, game artwork, map tiles and third-party libraries have separate licence obligations.
+- **Source-backed information:** important facts require provenance, observation time, verification state and applicable rights metadata.
+- **No fabricated values:** unavailable sales, budgets, addresses, awards or fees remain unknown / not disclosed.
+- **Modular monolith first:** a Next.js web application plus a separately running worker; no premature microservices.
+- **Incremental ingestion:** rate limits, checkpoints, retries, deduplication and review queues.
+- **Open development:** public issues, pull requests, documentation and reproducible local setup.
+- **Separate rights:** application code, datasets, logos, game artwork, map tiles and third-party libraries have separate licence obligations.
 
-## Current contents
+## Current application status
 
-This bootstrap currently contains:
+The first UI milestone includes:
 
-- the audited product and architecture specification;
-- architecture decision records;
-- repository contribution and security policies;
-- a documentation validation script and GitHub Actions workflow;
-- the user-supplied logo in the product documentation assets folder.
+- responsive dark dashboard layout with the project logo;
+- desktop sidebar and mobile navigation;
+- global section search (`Ctrl/Cmd + K`);
+- overview screen with honest empty states and no invented metrics;
+- page scaffolds for companies, geography, games, awards, financials, markets, stores, newsroom and data operations;
+- a clearly labelled illustrative map placeholder (not a live geographic map);
+- Next.js App Router, TypeScript, Tailwind CSS 4 and Lucide icons.
 
-It does **not** yet contain the runnable Next.js application, database migrations, collectors or a deployed service. Those are the next implementation stages and must be added with tests before being presented as implemented.
+Not yet implemented: PostgreSQL/PostGIS, migrations, live MapLibre tiles, company/game data connectors, background workers, authentication, admin review workflows, financial feeds and newsroom automation.
+
+## Run locally
+
+Requirements: Node.js 22.13+ and npm 10+ (Node.js 22 LTS is recommended).
+
+```bash
+npm ci
+npm run dev
+```
+
+Open http://localhost:3000.
+
+Useful checks:
+
+```bash
+npm run validate:docs
+npm run validate:app
+npm run lint
+npm run typecheck
+npm run build
+```
 
 ## Repository structure
 
 ```text
-apps/                  # application code (added after Sprint 0)
-packages/               # shared packages (added with implementation)
-docs/product/           # PRD and product documentation
-docs/architecture/      # architecture decisions
-scripts/                # repository validation scripts
-.github/workflows/      # CI workflows
+apps/web/                 # Next.js dashboard application
+apps/worker/              # planned background worker
+packages/                 # planned shared domain packages
+scripts/                  # repository validation scripts
+docs/product/             # PRD and product documentation
+docs/architecture/        # architecture decisions
+docs/engineering/         # implementation and validation status
+.github/workflows/        # CI workflows
 ```
 
 ## Documentation
 
-- [Full specification](docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md)
+- [Full product specification](docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md)
 - [Pre-implementation audit](docs/product/AUDYT_PRZED_IMPLEMENTACJĄ.md)
-- [ADR-0001: Modular monolith](docs/architecture/ADR-0001-modular-monolith.md)
-- [ADR-0002: Source evidence and data rights](docs/architecture/ADR-0002-source-evidence-and-data-rights.md)
-- [ADR-0003: AI is not a source of truth](docs/architecture/ADR-0003-ai-is-not-source-of-truth.md)
+- [Implementation status](docs/engineering/IMPLEMENTATION_STATUS.md)
+- [Architecture decisions](docs/architecture/README.md)
 - [Asset register](ASSET_REGISTER.md)
 - [Data licensing policy](DATA_LICENSES.md)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-## Local validation
+## Runtime and dependencies
 
-Requirements for this documentation-only bootstrap: Python 3.10+.
+The web workspace pins Next.js 16.5.2, React 19.3.1, Tailwind CSS 4.3.5 and Lucide React 1.96.0. The npm lockfile is committed at the repository root. Use `npm ci` to install the exact dependency tree reproducibly. The future worker baseline must satisfy the current Graphile Worker Node.js requirement (22.18+).
 
-```bash
-python scripts/validate_docs.py
-```
+## Licensing and assets
 
-The documentation workflow runs the same check on pull requests and pushes to `main`.
+Original application code is licensed under [GNU AGPL-3.0-only](LICENSE). This does not relicense third-party datasets, store listings, company logos, game artwork, screenshots, trailers, map tiles, market feeds or news content.
 
-## Application runtime (planned, not yet installed)
-
-The current architecture decision is Next.js / React / TypeScript, PostgreSQL + PostGIS and Graphile Worker. The specification pins the worker baseline to Node.js 22.18+ and a supported PostgreSQL major version. Exact package versions and lockfiles must be committed only after the actual application scaffold is installed and verified.
-
-## Data and asset rights
-
-The proposed application-code licence is GNU AGPL-3.0. This does not relicense third-party datasets, store listings, market data, company logos, game covers, screenshots, trailers or the user-supplied project logo. See [DATA_LICENSES.md](DATA_LICENSES.md) and [ASSET_REGISTER.md](ASSET_REGISTER.md). The logo is included in this local bootstrap because it was supplied for the project; public redistribution rights should be confirmed before a public upload.
+The project logo was supplied for GAME INDUSTRY ATLAS and is included at the repository owner's request. Its provenance and optimized derivative are recorded in [ASSET_REGISTER.md](ASSET_REGISTER.md). The repository owner remains responsible for ensuring they hold the necessary publication rights.
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before making changes. All implementation work should happen on a feature branch and be reviewed through a pull request. Never push unverified application code directly to `main`.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before making changes. Implementation work should happen on a feature branch and be reviewed through pull requests. Never push unverified application code directly to `main`.

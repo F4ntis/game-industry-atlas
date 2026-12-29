@@ -1,0 +1,42 @@
+# Data licensing and provenance policy
+
+This document is a policy register, not a blanket licence for all data displayed by GAME INDUSTRY ATLAS.
+
+## Core rule
+
+The licence of the application code does not change the rights attached to external datasets, APIs, market feeds, map tiles, company marks, game artwork, screenshots, trailers, articles or store listings.
+
+For every source, record:
+
+- provider and canonical source URL;
+- applicable API terms and licence version/date checked;
+- permitted operations: fetch, store, display, aggregate, export and redistribute;
+- required attribution;
+- rate limits and polling rules;
+- cache/retention restrictions;
+- whether commercial use is permitted and under what conditions;
+- whether user-facing display or redistribution requires a separate agreement;
+- responsible connector owner and last legal/terms review date.
+
+## Field-level provenance
+
+Important facts must link to source evidence. When a provider forbids storing raw payloads, store only the minimum permitted fields plus an external identifier, canonical URL, observation timestamp and a hash if allowed. Do not use a raw-payload archive as a workaround for provider terms.
+
+## Known source categories
+
+| Source category | Policy |
+|---|---|
+| Wikidata | Respect CC0 and preserve source identifiers for provenance. |
+| OpenStreetMap | Follow ODbL attribution and database share-alike requirements where applicable; use a tile provider whose usage policy supports the application scale. |
+| IGDB | Follow current API terms and visible attribution requirements; verify commercial/partner terms before launch. |
+| Steam APIs | Follow Steam Web API / Steamworks terms and endpoint-specific access. Partner-only sales reports are not a public global sales feed. |
+| Market data | Confirm display and redistribution rights separately for realtime, delayed and end-of-day data. |
+| Company registries and filings | Respect source terms, jurisdictional conditions and personal-data minimization. |
+| Awards and event results | Prefer official organizer archives; record edition, category, year and exact result. |
+| News | Store metadata and original summaries; do not republish full articles or scrape restricted content. |
+| Store listings and fees | Confirm whether automated collection, storage, price history and redistribution are permitted. |
+| Logos and game media | Treat as third-party or owner-provided assets with separate rights; do not assume open licensing. |
+
+## Publication gate
+
+A source cannot feed a public collector until its rights record is reviewed. If rights are unknown, disable storage/export and keep the connector in research or local-only mode. If an asset's redistribution rights are unclear, do not add it to the public repository or public CDN.

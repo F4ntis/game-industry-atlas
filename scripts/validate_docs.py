@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Validate documentation-only GAME INDUSTRY ATLAS bootstrap files."""
+from __future__ import annotations
+
+import hashlib
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = ROOT / "docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md"
+LOGO = ROOT / "docs/product/assets/game-industry-atlas-logo.webp"
+REQUIRED = [
+    "README.md", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md",
+    "DATA_LICENSES.md", "ASSET_REGISTER.md", "THIRD_PARTY_NOTICES.md",
+    "CHANGELOG.md", ".env.example", ".github/workflows/docs-check.yml",
+    "docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md",
+    "docs/product/AUDYT_PRZED_IMPLEMENTACJĄ.md",
+    "docs/architecture/ADR-0001-modular-monolith.md",
+    "docs/architecture/ADR-0002-source-evidence-and-data-rights.md",
+    "docs/architecture/ADR-0003-ai-is-not-source-of-truth.md",
+    "LICENSE",
+]
+ERRORS: list[str] = []
+
+def fail(message: str) -> None:
+    ERRORS.append(message)
+
+def check_frontmatter(path: Path, text: str) -> None:
+    if not text.startswith("---\n"):
+        fail(f"{path.relative_to(ROOT)}: missing YAML frontmatter opener")
+        return
+    if "\n---\n" not in text[4:]:
+        fail(f"{path.relative_to(ROOT)}: missing YAML frontmatter closer")
+    if path == SPEC and 'version: "1.4.0"' not in text.split("\n---\n", 1)[0]:
+        fail("Specification frontmatter version is not 1.4.0")
+
+def check_fences(path: Path, text: str) -> None:
+    fence = None
+    start_line = None
+    for number, line in enumerate(text.splitlines(), start=1):
+        stripped = line.lstrip()
+        if stripped.startswith(chr(96) * 3) or stripped.startswith('~~~'):
+            marker = chr(96) if stripped.startswith(chr(96)) else '~'
+            count = len(stripped) - len(stripped.lstrip(marker))
+            if fence is None:
+                fence, start_line = (marker, count), number
+            elif marker == fence[0] and count >= fence[1]:
+                fence, start_line = None, None
+    if fence:
+        fail(f"{path.relative_to(ROOT)}: unclosed code fence opened on line {start_line}")
+
+def check_embeds(path: Path, text: str) -> None:
+    for match in re.finditer(r"!\[\[([^\]]+)\]\]", text):
+        target = match.group(1).split("|", 1)[0].split("#", 1)[0].strip()
+        if not target:
+            fail(f"{path.relative_to(ROOT)}: empty Obsidian embed")
+            continue
+        candidate = (path.parent / target).resolve()
+        if not candidate.exists():
+            fail(f"{path.relative_to(ROOT)}: missing embedded asset: {target}")
+
+def main() -> int:
+    for rel in REQUIRED:
+        if not (ROOT / rel).is_file():
+            fail(f"missing required file: {rel}")
+
+    for path in ROOT.rglob("*.md"):
+        if any(part in {".git", "node_modules"} for part in path.parts):
+            continue
+        text = path.read_text(encoding="utf-8")
+        if "\r" in text:
+            fail(f"{path.relative_to(ROOT)}: CRLF/CR line endings found; use LF")
+        check_fences(path, text)
+        check_embeds(path, text)
+        if path.name in {"GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md", "AUDYT_PRZED_IMPLEMENTACJĄ.md"}:
+            check_frontmatter(path, text)
+
+    if SPEC.exists():
+        spec = SPEC.read_text(encoding="utf-8")
+        for required in [
+            "# 43. Audyt końcowy",
+            "# 32. Stores & Distribution",
+            "# 33. Internationalization",
+            "# 34. Public Companies & Market Intelligence",
+            "# 35. Awards & Recognition",
+            "# 36. Game Announcements Discovery",
+            "# 37. GIA Newsroom",
+            "# 38. Monthly Industry Reports",
+            "# 39. Live Data Operations",
+            "# 40. Brand Identity & Logo",
+            "# 41. GitHub Operations",
+            "legal_entities",
+            "organization_units",
+            "DATA_LICENSES.md",
+        ]:
+            if required not in spec:
+                fail(f"specification missing required term/section: {required}")
+        if "DATA_LICENSE.md" in spec:
+            fail("legacy singular DATA_LICENSE.md reference remains")
+
+    if LOGO.exists():
+        try:
+            from PIL import Image
+            im = Image.open(LOGO)
+            if im.size != (128, 128) or im.mode != "RGBA" or im.format != "WEBP":
+                fail(f"unexpected logo metadata: {im.format} {im.size} {im.mode}")
+            logo_hash = hashlib.sha256(LOGO.read_bytes()).hexdigest()
+            if logo_hash != "0ef0d26d234ed1b087b1d5d2f7620b597eed4517dad23b05e5601a8ac45dee11":
+                fail(f"unexpected logo SHA-256: {logo_hash}")
+            if LOGO.stat().st_size != 2856:
+                fail(f"unexpected logo size: {LOGO.stat().st_size}")
+        except ImportError:
+            pass
+        except Exception as exc:
+            fail(f"cannot inspect logo: {exc}")
+
+    env = (ROOT / ".env.example").read_text(encoding="utf-8")
+    for line in env.splitlines():
+        if re.search(r"=(?!$).+", line) and not line.startswith("#"):
+            if not line.startswith("DATABASE_URL=postgresql://gia:gia@localhost:5432/gia_dev"):
+                fail(".env.example contains a populated secret or unexpected value")
+
+    if ERRORS:
+        print("Documentation validation FAILED:")
+        for error in ERRORS:
+            print(f" - {error}")
+        return 1
+    print("Documentation validation PASSED")
+    print(f"Root: {ROOT}")
+    print(f"Markdown files: {len(list(ROOT.rglob('*.md')))}")
+    print(f"Specification bytes: {SPEC.stat().st_size if SPEC.exists() else 0}")
+    print(f"Logo SHA-256: {hashlib.sha256(LOGO.read_bytes()).hexdigest() if LOGO.exists() else 'missing'}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
