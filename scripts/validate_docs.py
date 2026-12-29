@@ -18,6 +18,7 @@ REQUIRED = [
     "docs/product/AUDYT_PRZED_IMPLEMENTACJĄ.md",
     "docs/engineering/DATABASE_FOUNDATION.md", "docs/engineering/DIRECTORY_API.md",
     "docs/engineering/WORLD_MAP.md",
+    "docs/engineering/GITHUB_PAGES.md",
     "docs/architecture/ADR-0005-interactive-world-map.md",
     "docs/architecture/ADR-0001-modular-monolith.md",
     "docs/architecture/ADR-0002-source-evidence-and-data-rights.md",
