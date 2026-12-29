@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   Activity,
   ArrowUpRight,
@@ -129,9 +130,9 @@ export function OverviewDashboard() {
               Source failures will not erase approved records. Freshness will be tracked separately for each connector.
             </p>
           </div>
-          <a href="/data-sources" className="mt-4 flex items-center justify-between rounded-lg border border-white/[0.07] px-3 py-2.5 text-[10px] font-medium text-zinc-400 transition hover:border-white/15 hover:bg-white/[0.025] hover:text-white">
+          <Link href="/data-sources" className="mt-4 flex items-center justify-between rounded-lg border border-white/[0.07] px-3 py-2.5 text-[10px] font-medium text-zinc-400 transition hover:border-white/15 hover:bg-white/[0.025] hover:text-white">
             View source registry <ArrowUpRight className="size-3.5" />
-          </a>
+          </Link>
         </article>
       </section>
 

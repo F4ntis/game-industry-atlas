@@ -15,6 +15,7 @@ export function CommandSearch() {
       const isShortcut = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
       if (isShortcut) {
         event.preventDefault();
+        setQuery("");
         setOpen((current) => !current);
       }
       if (event.key === "Escape") setOpen(false);
@@ -26,7 +27,6 @@ export function CommandSearch() {
 
   useEffect(() => {
     if (open) {
-      setQuery("");
       window.requestAnimationFrame(() => inputRef.current?.focus());
     }
   }, [open]);
@@ -43,7 +43,10 @@ export function CommandSearch() {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setQuery("");
+          setOpen(true);
+        }}
         className="search-trigger group flex h-10 w-full max-w-[390px] items-center gap-3 rounded-lg border border-white/[0.07] bg-[#111114] px-3 text-left text-sm text-zinc-500 transition hover:border-white/15 hover:bg-[#151519] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/60"
         aria-label="Open global search"
       >
