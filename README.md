@@ -2,72 +2,64 @@
 
 > The open global gaming industry intelligence platform.
 
-![Project logo](docs/product/assets/game-industry-atlas-logo.webp)
+![GAME INDUSTRY ATLAS logo](docs/product/assets/game-industry-atlas-logo.webp)
 
-**Status: audited specification / repository bootstrap. The application has not been implemented yet.**
+**Current status: repository bootstrap and audited product specification. The runnable application is not implemented yet.**
 
 GAME INDUSTRY ATLAS is planned as a black / white / red professional dashboard that connects a global map of game companies and offices with a company directory, game library, development and release history, awards, storefronts, financial information, public-company data, newsroom and monthly industry reports.
 
 ## Project principles
 
-- Source-backed information: every important fact has provenance, observation time and a verification state.
-- No fabricated values: unavailable sales, budgets, addresses, awards or fees remain unknown / not disclosed.
-- Modular monolith first: one web application and an independently running background worker; no premature microservices.
-- Incremental ingestion: rate limits, checkpoints, retries, deduplication and review queues.
-- Open development: public issues, pull requests, documentation and reproducible local setup.
-- Separate rights: application code, datasets, logos, game artwork, map tiles and third-party libraries have separate licence obligations.
+- **Source-backed information:** every important fact has provenance, observation time and a verification state.
+- **No fabricated values:** unavailable sales, budgets, addresses, awards or fees remain unknown / not disclosed.
+- **Modular monolith first:** one web application and an independently running background worker; no premature microservices.
+- **Incremental ingestion:** rate limits, checkpoints, retries, deduplication and review queues.
+- **Open development:** public issues, pull requests, documentation and reproducible local setup.
+- **Separate rights:** application code, datasets, logos, game artwork, map tiles and third-party libraries have separate licence obligations.
 
-## Current contents
+## Repository contents
 
-This bootstrap currently contains:
+- Full product and architecture specification: `docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md`
+- Pre-implementation architecture audit: `docs/product/AUDYT_PRZED_IMPLEMENTACJĄ.md`
+- Architecture Decision Records: `docs/architecture/`
+- Repository contribution and security policies.
+- Documentation validation script and GitHub Actions workflow.
+- User-supplied project logo and asset provenance register.
 
-- the audited product and architecture specification;
-- architecture decision records;
-- repository contribution and security policies;
-- a documentation validation script and GitHub Actions workflow;
-- the user-supplied logo in the product documentation assets folder.
-
-It does **not** yet contain the runnable Next.js application, database migrations, collectors or a deployed service. Those are the next implementation stages and must be added with tests before being presented as implemented.
-
-## Repository structure
-
-```text
-apps/                  # application code (added after Sprint 0)
-packages/               # shared packages (added with implementation)
-docs/product/           # PRD and product documentation
-docs/architecture/      # architecture decisions
-scripts/                # repository validation scripts
-.github/workflows/      # CI workflows
-```
+The repository is being bootstrapped in verified stages. The Next.js application, database migrations, collectors and deployed service are not yet present; they must be implemented and tested before being described as available.
 
 ## Documentation
 
 - [Full specification](docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md)
 - [Pre-implementation audit](docs/product/AUDYT_PRZED_IMPLEMENTACJĄ.md)
-- [ADR-0001: Modular monolith](docs/architecture/ADR-0001-modular-monolith.md)
-- [ADR-0002: Source evidence and data rights](docs/architecture/ADR-0002-source-evidence-and-data-rights.md)
-- [ADR-0003: AI is not a source of truth](docs/architecture/ADR-0003-ai-is-not-source-of-truth.md)
+- [Architecture decisions](docs/architecture/README.md)
+- [Bootstrap validation status](docs/engineering/BOOTSTRAP_STATUS.md)
 - [Asset register](ASSET_REGISTER.md)
 - [Data licensing policy](DATA_LICENSES.md)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-## Local validation
+## Local documentation validation
 
-Requirements for this documentation-only bootstrap: Python 3.10+.
+Requirements: Python 3.10+.
 
 ```bash
-python scripts/validate_docs.py
+python3 scripts/validate_docs.py
 ```
 
-The documentation workflow runs the same check on pull requests and pushes to `main`.
+GitHub Actions runs this check on pull requests and pushes to `main`.
 
-## Application runtime (planned, not yet installed)
+## Planned application runtime
 
-The current architecture decision is Next.js / React / TypeScript, PostgreSQL + PostGIS and Graphile Worker. The specification pins the worker baseline to Node.js 22.18+ and a supported PostgreSQL major version. Exact package versions and lockfiles must be committed only after the actual application scaffold is installed and verified.
+The selected architecture is Next.js / React / TypeScript, PostgreSQL + PostGIS and an independently running background worker. Exact dependency versions and lockfiles will be committed only after the actual application scaffold is installed and verified. Graphile Worker requires a compatible Node.js runtime; the worker environment baseline is Node.js 22.18+.
 
-## Data and asset rights
+## Licensing and assets
 
-The proposed application-code licence is GNU AGPL-3.0. This does not relicense third-party datasets, store listings, market data, company logos, game covers, screenshots, trailers or the user-supplied project logo. See [DATA_LICENSES.md](DATA_LICENSES.md) and [ASSET_REGISTER.md](ASSET_REGISTER.md). The logo is included in this local bootstrap because it was supplied for the project; public redistribution rights should be confirmed before a public upload.
+Original application code is licensed under [GNU AGPL-3.0-only](LICENSE). This licence does not relicense third-party datasets, store listings, company logos, game artwork, screenshots, trailers, map tiles, market feeds or news content.
+
+The project logo was supplied for GAME INDUSTRY ATLAS and is included at the repository owner's request. Its provenance is recorded in [ASSET_REGISTER.md](ASSET_REGISTER.md); the repository owner remains responsible for ensuring they hold the necessary publication rights.
+
+Read [DATA_LICENSES.md](DATA_LICENSES.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) before adding external content.
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before making changes. All implementation work should happen on a feature branch and be reviewed through a pull request. Never push unverified application code directly to `main`.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before making changes. Implementation work should happen on feature branches and be reviewed through pull requests. Never push unverified application code directly to `main`.
