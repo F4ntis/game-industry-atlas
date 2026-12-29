@@ -102,8 +102,13 @@ def main() -> int:
         try:
             from PIL import Image
             im = Image.open(LOGO)
-            if im.size != (512, 512) or im.mode != "RGBA" or im.format != "WEBP":
+            if im.size != (128, 128) or im.mode != "RGBA" or im.format != "WEBP":
                 fail(f"unexpected logo metadata: {im.format} {im.size} {im.mode}")
+            logo_hash = hashlib.sha256(LOGO.read_bytes()).hexdigest()
+            if logo_hash != "0ef0d26d234ed1b087b1d5d2f7620b597eed4517dad23b05e5601a8ac45dee11":
+                fail(f"unexpected logo SHA-256: {logo_hash}")
+            if LOGO.stat().st_size != 2856:
+                fail(f"unexpected logo size: {LOGO.stat().st_size}")
         except ImportError:
             pass
         except Exception as exc:

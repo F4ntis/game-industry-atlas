@@ -84,7 +84,7 @@ if (fs.existsSync(logoPath)) {
   if (bytes.subarray(0, 4).toString("ascii") !== "RIFF" || bytes.subarray(8, 12).toString("ascii") !== "WEBP") {
     errors.push("Project logo is not a valid RIFF/WEBP file");
   }
-  if (hash !== "5538e6a645c9e2cc69ff2fde0dcc02fb96816a3b9246a3325741f5ee540ead94") {
+  if (hash !== "0ef0d26d234ed1b087b1d5d2f7620b597eed4517dad23b05e5601a8ac45dee11") {
     errors.push(`Project logo SHA-256 mismatch: ${hash}`);
   }
 }

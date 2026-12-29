@@ -8,8 +8,8 @@
 ## Logo metadata
 
 - Original user-supplied image: 2048 × 2048 px WebP.
-- Repository derivative: 512 × 512 px WebP, RGBA.
-- SHA-256 of both optimized repository copies: `5538e6a645c9e2cc69ff2fde0dcc02fb96816a3b9246a3325741f5ee540ead94`.
+- Repository derivative: 128 × 128 px WebP, RGBA, suitable for the 42 px navigation mark and favicon.
+- SHA-256 of both optimized repository copies: `0ef0d26d234ed1b087b1d5d2f7620b597eed4517dad23b05e5601a8ac45dee11`.
 - The derivative preserves the monochrome geometric mark and transparency.
 - Do not recolor, crop, vectorize or generate alternate variants without a separate approved brand task.
 
