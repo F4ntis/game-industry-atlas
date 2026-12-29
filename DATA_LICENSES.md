@@ -28,6 +28,8 @@ Important facts must link to source evidence. When a provider forbids storing ra
 |---|---|
 | Wikidata | Respect CC0 and preserve source identifiers for provenance. |
 | OpenStreetMap | Follow ODbL attribution and database share-alike requirements where applicable; use a tile provider whose usage policy supports the application scale. |
+| OpenFreeMap / OpenMapTiles | The current map uses the public OpenFreeMap style/tiles. Display `OpenFreeMap © OpenMapTiles · Data from OpenStreetMap`; re-check current Terms of Service, attribution and no-SLA status before production. Map tiles remain third-party content, not part of the application-code licence. |
+| MapLibre GL JS | Runtime map renderer is pinned to 6.23.1 and is licensed under BSD-3-Clause; preserve the dependency's licence and notices. |
 | IGDB | Follow current API terms and visible attribution requirements; verify commercial/partner terms before launch. |
 | Steam APIs | Follow Steam Web API / Steamworks terms and endpoint-specific access. Partner-only sales reports are not a public global sales feed. |
 | Market data | Confirm display and redistribution rights separately for realtime, delayed and end-of-day data. |

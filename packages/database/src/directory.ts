@@ -280,3 +280,126 @@ export async function listGames(
 
   return toDirectoryPage(items, Number(countResult.rows[0]?.total ?? 0), pagination.page, pagination.pageSize);
 }
+
+export type MapLocationFilters = {
+  role?: OrganizationDirectoryRole;
+  countryCode?: string;
+  query?: string;
+  bounds?: {
+    west: number;
+    south: number;
+    east: number;
+    north: number;
+  };
+  limit?: number;
+};
+
+export type MapLocationItem = {
+  id: string;
+  organizationId: string;
+  displayName: string;
+  roles: string[];
+  locationKind: string;
+  coordinatePrecision: string;
+  cityName: string | null;
+  countryCode: string | null;
+  countryName: string | null;
+  longitude: number;
+  latitude: number;
+  sourceName: string;
+  sourceAttribution: string | null;
+  attributionRequired: boolean;
+};
+
+export async function listMapLocations(
+  filters: MapLocationFilters = {},
+  executor: Queryable = getDatabasePool(),
+): Promise<{ items: MapLocationItem[]; truncated: boolean }> {
+  const limit = Math.min(500, Math.max(1, Math.trunc(filters.limit ?? 250)));
+  const role = filters.role ?? null;
+  const countryCode = filters.countryCode ?? null;
+  const query = normalizeQuery(filters.query);
+  const bounds = filters.bounds;
+
+  const result = await executor.query<{
+    id: string;
+    organization_id: string;
+    display_name: string;
+    roles: string[];
+    location_kind: string;
+    coordinate_precision: string;
+    city_name: string | null;
+    country_code: string | null;
+    country_name: string | null;
+    longitude: number;
+    latitude: number;
+    source_name: string;
+    source_attribution: string | null;
+    attribution_required: boolean;
+  }>(
+    "SELECT location.id, organization.id AS organization_id, organization.display_name, " +
+    "ARRAY(SELECT organization_role.role FROM gia.organization_roles organization_role " +
+    "  WHERE organization_role.organization_unit_id = organization.id ORDER BY organization_role.role) AS roles, " +
+    "location.location_kind, location.coordinate_precision, city.name AS city_name, " +
+    "country.iso_alpha2 AS country_code, country.name_en AS country_name, " +
+    "ST_X(location.coordinates::geometry) AS longitude, " +
+    "ST_Y(location.coordinates::geometry) AS latitude, " +
+    "source.display_name AS source_name, source.attribution_text AS source_attribution, " +
+    "source.attribution_required " +
+    "FROM gia.organization_locations location " +
+    "JOIN gia.organization_units organization ON organization.id = location.organization_unit_id " +
+    "JOIN gia.evidence_records evidence ON evidence.id = location.evidence_record_id " +
+    "JOIN gia.data_sources source ON source.id = evidence.source_id " +
+    "LEFT JOIN gia.cities city ON city.id = location.city_id " +
+    "LEFT JOIN gia.countries country ON country.iso_alpha2 = city.country_code " +
+    "WHERE location.is_public = true " +
+    "AND location.coordinates IS NOT NULL " +
+    "AND location.coordinate_precision <> 'unknown' " +
+    "AND evidence.rights_status = 'allowed' " +
+    "AND source.redistribution_status = 'allowed' " +
+    "AND (source.attribution_required = false OR NULLIF(trim(source.attribution_text), '') IS NOT NULL) " +
+    "AND EXISTS (SELECT 1 FROM gia.field_evidence field " +
+    "  WHERE field.entity_kind = 'location' AND field.entity_id = location.id " +
+    "    AND field.field_path = 'coordinates' AND field.evidence_record_id = evidence.id " +
+    "    AND field.review_status = 'approved') " +
+    "AND ($1::text IS NULL OR EXISTS (" +
+    "  SELECT 1 FROM gia.organization_roles selected_role " +
+    "  WHERE selected_role.organization_unit_id = organization.id AND selected_role.role = $1)) " +
+    "AND ($2::varchar IS NULL OR city.country_code = $2) " +
+    "AND ($3::text IS NULL OR position(lower($3) in lower(organization.display_name)) > 0) " +
+    "AND ($4::double precision IS NULL OR ST_Intersects(" +
+    "  location.coordinates, ST_MakeEnvelope($4, $5, $6, $7, 4326)::geography)) " +
+    "ORDER BY lower(organization.display_name), location.id LIMIT $8",
+    [
+      role,
+      countryCode,
+      query,
+      bounds?.west ?? null,
+      bounds?.south ?? null,
+      bounds?.east ?? null,
+      bounds?.north ?? null,
+      limit + 1,
+    ],
+  );
+
+  const truncated = result.rows.length > limit;
+  const items = result.rows.slice(0, limit).map((row) => ({
+    id: row.id,
+    organizationId: row.organization_id,
+    displayName: row.display_name,
+    roles: row.roles,
+    locationKind: row.location_kind,
+    coordinatePrecision: row.coordinate_precision,
+    cityName: row.city_name,
+    countryCode: row.country_code,
+    countryName: row.country_name,
+    longitude: Number(row.longitude),
+    latitude: Number(row.latitude),
+    sourceName: row.source_name,
+    sourceAttribution: row.source_attribution,
+    attributionRequired: row.attribution_required,
+  }));
+
+  return { items, truncated };
+}
+

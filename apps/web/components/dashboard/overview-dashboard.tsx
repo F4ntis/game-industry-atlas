@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { WorldMapPreview } from "@/components/dashboard/world-map-preview";
+import { GlobalIndustryMap } from "@/components/dashboard/global-industry-map";
 
 const metrics = [
   { label: "COMPANIES INDEXED", value: "—", detail: "Awaiting verified records", icon: Building2 },
@@ -90,12 +90,9 @@ export function OverviewDashboard() {
         <article className="min-w-0 rounded-xl border border-white/[0.07] bg-[#101013] p-4 sm:p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <PanelTitle eyebrow="GEOGRAPHIC DISCOVERY" title="Global atlas" action="WORLD VIEW" />
-            <div className="flex items-center gap-1.5">
-              <span className="rounded-md border border-white/[0.07] bg-white/[0.025] px-2.5 py-1.5 text-[9px] text-zinc-500">Developers</span>
-              <span className="rounded-md border border-white/[0.07] bg-white/[0.025] px-2.5 py-1.5 text-[9px] text-zinc-500">Publishers</span>
-            </div>
+            <div className="text-[9px] text-zinc-600">POSTGIS · PUBLIC LOCATIONS</div>
           </div>
-          <WorldMapPreview />
+          <GlobalIndustryMap />
         </article>
 
         <article className="rounded-xl border border-white/[0.07] bg-[#101013] p-4 sm:p-5">

@@ -1,8 +1,16 @@
 # Third-party notices
 
-No third-party source code or bundled runtime dependency is included in this documentation-only bootstrap.
+GAME INDUSTRY ATLAS is licensed under GNU AGPL-3.0-only. This licence does not cover third-party datasets, map tiles, visual styles, company/game artwork or external source content.
 
-The following repositories are design/engineering references, not copied source code:
+## Runtime dependencies with separate notices
+
+- **MapLibre GL JS 6.23.1** — BSD-3-Clause. The licence text is included with the installed `maplibre-gl` package and must be retained for redistributed builds. Source: https://github.com/maplibre/maplibre-gl-js/blob/main/LICENSE.txt
+- **OpenFreeMap public tiles/styles** — OpenFreeMap Terms of Service apply to its public tile service: https://openfreemap.org/tos/
+- **OpenMapTiles / OpenStreetMap map data** — attribution displayed by the application: `OpenFreeMap © OpenMapTiles · Data from OpenStreetMap`. Data licensing is separate from application code; review the applicable OpenStreetMap ODbL and OpenMapTiles terms.
+
+## Design and engineering references
+
+These repositories are design/engineering references, not copied source code:
 
 - https://github.com/Kiranism/next-shadcn-dashboard-starter
 - https://github.com/satnaing/shadcn-admin

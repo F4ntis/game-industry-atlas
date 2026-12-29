@@ -17,6 +17,8 @@ REQUIRED = [
     "docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md",
     "docs/product/AUDYT_PRZED_IMPLEMENTACJĄ.md",
     "docs/engineering/DATABASE_FOUNDATION.md", "docs/engineering/DIRECTORY_API.md",
+    "docs/engineering/WORLD_MAP.md",
+    "docs/architecture/ADR-0005-interactive-world-map.md",
     "docs/architecture/ADR-0001-modular-monolith.md",
     "docs/architecture/ADR-0002-source-evidence-and-data-rights.md",
     "docs/architecture/ADR-0003-ai-is-not-source-of-truth.md",
@@ -129,6 +131,7 @@ def main() -> int:
         "DATABASE_URL=postgresql://gia:gia_local_dev_only@localhost:5432/gia_dev",
         "DATABASE_SSL=false",
         "POSTGRES_PASSWORD=gia_local_dev_only",
+        "NEXT_PUBLIC_MAP_STYLE_URL=https://tiles.openfreemap.org/styles/dark",
     }
     for line in env.splitlines():
         if re.search(r"=(?!$).+", line) and not line.startswith("#") and line not in allowed_local_values:
