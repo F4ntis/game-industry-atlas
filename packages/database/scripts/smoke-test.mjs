@@ -1,0 +1,259 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import pg from "pg";
+
+const { Pool } = pg;
+const DATABASE_URL = process.env.DATABASE_URL;
+
+if (!DATABASE_URL) {
+  console.error("DATABASE_URL is required for database smoke tests.");
+  process.exit(2);
+}
+
+const pool = new Pool({
+  connectionString: DATABASE_URL,
+  max: 1,
+  connectionTimeoutMillis: 5_000,
+  application_name: "gia-database-smoke-test",
+});
+const client = await pool.connect();
+
+async function insertId(statement, values = []) {
+  const result = await client.query(statement, values);
+  return result.rows[0].id;
+}
+
+try {
+  await client.query("BEGIN");
+
+  const extensions = await client.query(
+    "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'postgis') AS postgis_enabled, " +
+    "PostGIS_Full_Version() AS postgis_version",
+  );
+  assert.equal(extensions.rows[0].postgis_enabled, true, "PostGIS extension must be enabled");
+
+  const migrations = await client.query(
+    "SELECT migration_id FROM gia.schema_migrations ORDER BY migration_id",
+  );
+  assert.deepEqual(
+    migrations.rows.map((row) => row.migration_id),
+    ["001_core.sql", "002_industry_intelligence.sql"],
+    "Both core and intelligence migrations must be applied",
+  );
+
+  const countryId = await insertId(
+    "INSERT INTO gia.countries (iso_alpha2, iso_alpha3, name_en, region_name) " +
+    "VALUES ('XZ', 'XZZ', 'Synthetic Test Country', 'Test Region') RETURNING iso_alpha2 AS id",
+  );
+
+  const sourceId = await insertId(
+    "INSERT INTO gia.data_sources (source_key, display_name, source_category, access_model, " +
+    "redistribution_status, raw_retention_mode) " +
+    "VALUES ('ci-smoke-test', 'CI Synthetic Source', 'manual', 'manual_review', 'unknown', 'none') RETURNING id",
+  );
+
+  const evidenceId = await insertId(
+    "INSERT INTO gia.evidence_records (source_id, evidence_url, evidence_kind, rights_status, factual_note) " +
+    "VALUES ($1, 'https://example.invalid/synthetic-source', 'manual_review', 'unknown', " +
+    "'Temporary CI-only test evidence') RETURNING id",
+    [sourceId],
+  );
+
+  const cityId = await insertId(
+    "INSERT INTO gia.cities (country_code, name, centroid, centroid_precision) " +
+    "VALUES ($1, 'Synthetic Test City', ST_SetSRID(ST_MakePoint(-0.1276, 51.5072), 4326)::geography, 'city') " +
+    "RETURNING id",
+    [countryId],
+  );
+
+  const legalEntityId = await insertId(
+    "INSERT INTO gia.legal_entities (legal_name, jurisdiction_country_code, entity_type) " +
+    "VALUES ('Synthetic Test Legal Entity Ltd', $1, 'limited_company') RETURNING id",
+    [countryId],
+  );
+
+  const studioId = await insertId(
+    "INSERT INTO gia.organization_units (legal_entity_id, display_name, unit_type, operating_status) " +
+    "VALUES ($1, 'Synthetic Test Studio', 'studio', 'active') RETURNING id",
+    [legalEntityId],
+  );
+
+  await client.query(
+    "INSERT INTO gia.organization_roles (organization_unit_id, role, is_primary) VALUES ($1, 'developer', true)",
+    [studioId],
+  );
+
+  const locationId = await insertId(
+    "INSERT INTO gia.organization_locations (organization_unit_id, city_id, location_kind, " +
+    "coordinates, coordinate_precision, is_public, evidence_record_id) " +
+    "VALUES ($1, $2, 'studio', ST_SetSRID(ST_MakePoint(-0.1276, 51.5072), 4326)::geography, " +
+    "'city', true, $3) RETURNING id",
+    [studioId, cityId, evidenceId],
+  );
+
+  const gameId = await insertId(
+    "INSERT INTO gia.games (canonical_title, development_status, first_announced_on, announcement_date_precision) " +
+    "VALUES ('Synthetic CI Game', 'announced', DATE '2026-01-15', 'day') RETURNING id",
+  );
+
+  const platformId = await insertId(
+    "INSERT INTO gia.platforms (platform_key, display_name, platform_family) " +
+    "VALUES ('ci-test-pc', 'CI Test PC', 'pc') RETURNING id",
+  );
+
+  await client.query(
+    "INSERT INTO gia.game_releases (game_id, platform_id, region_country_code, release_status, " +
+    "date_precision, source_evidence_id) VALUES ($1, $2, $3, 'announced', 'unknown', $4)",
+    [gameId, platformId, countryId, evidenceId],
+  );
+
+  await client.query(
+    "INSERT INTO gia.game_organization_roles (game_id, organization_unit_id, role, source_evidence_id) " +
+    "VALUES ($1, $2, 'developer', $3)",
+    [gameId, studioId, evidenceId],
+  );
+
+  await client.query(
+    "INSERT INTO gia.field_evidence (entity_kind, entity_id, field_path, evidence_record_id, confidence, review_status) " +
+    "VALUES ('game', $1, 'canonical_title', $2, 1.0, 'approved')",
+    [gameId, evidenceId],
+  );
+
+  await client.query(
+    "INSERT INTO gia.external_identifiers (entity_kind, entity_id, namespace, external_id, source_id) " +
+    "VALUES ('game', $1, 'gia-ci', 'synthetic-game-001', $2)",
+    [gameId, sourceId],
+  );
+
+  const awardProgramId = await insertId(
+    "INSERT INTO gia.award_programs (program_key, display_name) " +
+    "VALUES ('ci-test-award', 'Synthetic CI Awards') RETURNING id",
+  );
+
+  const awardEditionId = await insertId(
+    "INSERT INTO gia.award_editions (award_program_id, edition_label, award_year, source_evidence_id) " +
+    "VALUES ($1, '2026', 2026, $2) RETURNING id",
+    [awardProgramId, evidenceId],
+  );
+
+  const awardCategoryId = await insertId(
+    "INSERT INTO gia.award_categories (award_edition_id, category_name) " +
+    "VALUES ($1, 'Synthetic Test Category') RETURNING id",
+    [awardEditionId],
+  );
+
+  await client.query(
+    "INSERT INTO gia.award_nominations (award_category_id, game_id, outcome, source_evidence_id) " +
+    "VALUES ($1, $2, 'nominee', $3)",
+    [awardCategoryId, gameId, evidenceId],
+  );
+
+  const storeId = await insertId(
+    "INSERT INTO gia.storefronts (store_key, display_name, storefront_kind) " +
+    "VALUES ('ci-test-store', 'Synthetic Test Store', 'pc') RETURNING id",
+  );
+
+  await client.query(
+    "INSERT INTO gia.storefront_terms (storefront_id, terms_kind, revenue_share_percent, " +
+    "revenue_share_basis, effective_from, source_evidence_id) " +
+    "VALUES ($1, 'revenue_share', 12.5, 'net_receipts', DATE '2026-01-01', $2)",
+    [storeId, evidenceId],
+  );
+
+  await client.query(
+    "INSERT INTO gia.store_offers (game_id, storefront_id, region_country_code, currency_code, " +
+    "list_price_minor, sale_price_minor, availability, observed_at, source_evidence_id) " +
+    "VALUES ($1, $2, $3, 'USD', 1999, 1499, 'available', now(), $4)",
+    [gameId, storeId, countryId, evidenceId],
+  );
+
+  const exchangeId = await insertId(
+    "INSERT INTO gia.market_exchanges (mic_code, display_name, country_code) " +
+    "VALUES ('XTST', 'Synthetic Test Exchange', $1) RETURNING id",
+    [countryId],
+  );
+
+  const securityId = await insertId(
+    "INSERT INTO gia.listed_securities (legal_entity_id, exchange_id, ticker, currency_code, source_evidence_id) " +
+    "VALUES ($1, $2, 'GIA', 'USD', $3) RETURNING id",
+    [legalEntityId, exchangeId, evidenceId],
+  );
+
+  await client.query(
+    "INSERT INTO gia.market_observations (security_id, observed_at, market_timestamp, observation_kind, " +
+    "numeric_value, currency_code, feed_timing, source_evidence_id) " +
+    "VALUES ($1, now(), now(), 'close', 42.50, 'USD', 'historical', $2)",
+    [securityId, evidenceId],
+  );
+
+  await client.query(
+    "INSERT INTO gia.financial_observations (entity_kind, entity_id, metric_key, measurement_kind, " +
+    "value_numeric, value_unit, currency_code, period_start, period_end, source_evidence_id) " +
+    "VALUES ('legal_entity', $1, 'revenue', 'actual', 100000, 'currency', 'USD', " +
+    "DATE '2026-01-01', DATE '2026-12-31', $2)",
+    [legalEntityId, evidenceId],
+  );
+
+  const newsId = await insertId(
+    "INSERT INTO gia.news_items (canonical_url, source_id, headline, summary, editorial_status, " +
+    "rights_status, source_evidence_id) VALUES ('https://example.invalid/synthetic-news', $1, " +
+    "'Synthetic CI headline', 'Temporary CI-only summary.', 'pending_review', 'unknown', $2) RETURNING id",
+    [sourceId, evidenceId],
+  );
+
+  await client.query(
+    "INSERT INTO gia.news_entity_relations (news_item_id, entity_kind, entity_id, relation_kind) " +
+    "VALUES ($1, 'game', $2, 'about')",
+    [newsId, gameId],
+  );
+
+  await client.query(
+    "INSERT INTO gia.monthly_industry_reports (report_key, period_start, period_end, data_cutoff_at, " +
+    "methodology_version, title) VALUES ('2026-01', DATE '2026-01-01', DATE '2026-01-31', now(), " +
+    "'ci-test-v1', 'Synthetic CI Report')",
+  );
+
+  await client.query(
+    "INSERT INTO gia.source_checkpoints (source_id, connector_key, next_scheduled_at) " +
+    "VALUES ($1, 'ci-smoke-test', now() + interval '1 day')",
+    [sourceId],
+  );
+
+  await client.query(
+    "INSERT INTO gia.entity_change_events (entity_kind, entity_id, change_kind, field_path, " +
+    "source_evidence_id, actor_kind) VALUES ('game', $1, 'created', 'canonical_title', $2, 'importer')",
+    [gameId, evidenceId],
+  );
+
+  const spatial = await client.query(
+    "SELECT ST_Distance(location.coordinates, city.centroid) AS distance_meters " +
+    "FROM gia.organization_locations AS location " +
+    "JOIN gia.cities AS city ON city.id = location.city_id WHERE location.id = $1",
+    [locationId],
+  );
+  assert.equal(Number(spatial.rows[0].distance_meters), 0, "PostGIS geography point query must return zero distance");
+
+  const counts = await client.query(
+    "SELECT " +
+    "(SELECT count(*) FROM gia.legal_entities WHERE id = $1) AS legal_entities, " +
+    "(SELECT count(*) FROM gia.organization_units WHERE id = $2) AS organizations, " +
+    "(SELECT count(*) FROM gia.games WHERE id = $3) AS games, " +
+    "(SELECT count(*) FROM gia.award_nominations WHERE award_category_id = $4) AS awards, " +
+    "(SELECT count(*) FROM gia.storefront_terms WHERE storefront_id = $5) AS store_terms, " +
+    "(SELECT count(*) FROM gia.market_observations WHERE security_id = $6) AS market_observations, " +
+    "(SELECT count(*) FROM gia.financial_observations WHERE entity_id = $1) AS financial_observations, " +
+    "(SELECT count(*) FROM gia.news_items WHERE id = $7) AS news",
+    [legalEntityId, studioId, gameId, awardCategoryId, storeId, securityId, newsId],
+  );
+
+  for (const value of Object.values(counts.rows[0])) {
+    assert.equal(Number(value), 1, "Each synthetic relation should be visible inside its transaction");
+  }
+
+  console.log("Database smoke test passed: source evidence, organizations, geography, games, awards, stores, markets, finance and newsroom.");
+  console.log("PostGIS: " + extensions.rows[0].postgis_version);
+} finally {
+  await client.query("ROLLBACK").catch(() => undefined);
+  client.release();
+  await pool.end();
+}

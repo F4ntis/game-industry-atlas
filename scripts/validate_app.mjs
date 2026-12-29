@@ -6,6 +6,7 @@ import crypto from "node:crypto";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const web = path.join(root, "apps/web");
+const database = path.join(root, "packages/database");
 const errors = [];
 const webRequire = createRequire(path.join(web, "package.json"));
 const rootRequire = createRequire(path.join(root, "package.json"));
@@ -23,7 +24,7 @@ try {
 }
 
 let parsedSourceFiles = 0;
-const requiredFiles = [
+const requiredWebFiles = [
   "package.json",
   "tsconfig.json",
   "next.config.ts",
@@ -31,6 +32,7 @@ const requiredFiles = [
   "eslint.config.mjs",
   "app/layout.tsx",
   "app/globals.css",
+  "app/api/health/route.ts",
   "app/(dashboard)/layout.tsx",
   "app/(dashboard)/page.tsx",
   "app/(dashboard)/[section]/page.tsx",
@@ -44,23 +46,50 @@ const requiredFiles = [
   "lib/sections.ts",
   "public/brand/game-industry-atlas-logo.webp",
 ];
+const requiredDatabaseFiles = [
+  "package.json",
+  "tsconfig.json",
+  "src/index.ts",
+  "scripts/migrate.mjs",
+  "scripts/smoke-test.mjs",
+  "migrations/001_core.sql",
+  "migrations/002_industry_intelligence.sql",
+];
 
-for (const relative of requiredFiles) {
-  if (!fs.existsSync(path.join(web, relative))) errors.push(`Missing required web file: ${relative}`);
+for (const relative of requiredWebFiles) {
+  if (!fs.existsSync(path.join(web, relative))) errors.push("Missing required web file: " + relative);
+}
+for (const relative of requiredDatabaseFiles) {
+  if (!fs.existsSync(path.join(database, relative))) errors.push("Missing required database file: " + relative);
 }
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const webPackage = JSON.parse(fs.readFileSync(path.join(web, "package.json"), "utf8"));
-if (!packageJson.workspaces?.includes("apps/*")) errors.push("Root npm workspaces do not include apps/*");
+const databasePackage = JSON.parse(fs.readFileSync(path.join(database, "package.json"), "utf8"));
+if (!packageJson.workspaces?.includes("apps/*") || !packageJson.workspaces?.includes("packages/*")) {
+  errors.push("Root npm workspaces must include apps/* and packages/*");
+}
 if (webPackage.dependencies?.next !== "16.5.2") errors.push("Next.js must remain pinned to the audited 16.5.2 release");
-if (webPackage.dependencies?.react !== "19.3.1" || webPackage.dependencies?.["react-dom"] !== "19.3.1") errors.push("React and react-dom versions must be pinned and aligned");
-if (!webPackage.scripts?.build || !webPackage.scripts?.typecheck || !webPackage.scripts?.lint) errors.push("Required web scripts are missing");
+if (webPackage.dependencies?.react !== "19.3.1" || webPackage.dependencies?.["react-dom"] !== "19.3.1") {
+  errors.push("React and react-dom versions must be pinned and aligned");
+}
+if (webPackage.dependencies?.["@gia/database"] !== "0.1.0") errors.push("Web workspace must depend on @gia/database 0.1.0");
+if (databasePackage.name !== "@gia/database" || databasePackage.dependencies?.pg !== "8.23.1") {
+  errors.push("Database workspace package name or pg driver version is incorrect");
+}
+if (!packageJson.scripts?.["db:migrate"] || !packageJson.scripts?.["db:test"]) {
+  errors.push("Root database migration and smoke-test scripts are missing");
+}
+if (!webPackage.scripts?.build || !webPackage.scripts?.typecheck || !webPackage.scripts?.lint) {
+  errors.push("Required web scripts are missing");
+}
 
-function walk(directory) {
+function walkSourceTree(directory) {
+  if (!fs.existsSync(directory)) return;
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
     if (["node_modules", ".next", ".git"].includes(entry.name)) continue;
     const full = path.join(directory, entry.name);
-    if (entry.isDirectory()) walk(full);
+    if (entry.isDirectory()) walkSourceTree(full);
     else if (/\.(tsx?|mts|cts)$/.test(entry.name)) {
       const source = fs.readFileSync(full, "utf8");
       parsedSourceFiles += 1;
@@ -68,14 +97,15 @@ function walk(directory) {
       const sourceFile = ts.createSourceFile(full, source, ts.ScriptTarget.Latest, true, scriptKind);
       for (const diagnostic of sourceFile.parseDiagnostics) {
         if (diagnostic.category === ts.DiagnosticCategory.Error) {
-          errors.push(`${path.relative(root, full)}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, " ")}`);
+          errors.push(path.relative(root, full) + ": " + ts.flattenDiagnosticMessageText(diagnostic.messageText, " "));
         }
       }
     }
   }
 }
 
-walk(web);
+walkSourceTree(web);
+walkSourceTree(path.join(database, "src"));
 
 const logoPath = path.join(web, "public/brand/game-industry-atlas-logo.webp");
 if (fs.existsSync(logoPath)) {
@@ -85,12 +115,14 @@ if (fs.existsSync(logoPath)) {
     errors.push("Project logo is not a valid RIFF/WEBP file");
   }
   if (hash !== "0ef0d26d234ed1b087b1d5d2f7620b597eed4517dad23b05e5601a8ac45dee11") {
-    errors.push(`Project logo SHA-256 mismatch: ${hash}`);
+    errors.push("Project logo SHA-256 mismatch: " + hash);
   }
 }
 
 const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
-if (!readme.includes("docs/product/assets/game-industry-atlas-logo.webp")) errors.push("Root README does not reference the documentation logo path");
+if (!readme.includes("docs/product/assets/game-industry-atlas-logo.webp")) {
+  errors.push("Root README does not reference the documentation logo path");
+}
 
 const navigationSource = fs.readFileSync(path.join(web, "lib/navigation.ts"), "utf8");
 const sectionSource = fs.readFileSync(path.join(web, "lib/sections.ts"), "utf8");
@@ -101,22 +133,36 @@ const knownSections = new Set([
 ]);
 for (const match of navigationSource.matchAll(/href:\s*"\/([^"]*)"/g)) {
   const slug = match[1];
-  if (slug && !knownSections.has(slug)) errors.push(`Navigation target has no page configuration: /${slug}`);
+  if (slug && !knownSections.has(slug)) errors.push("Navigation target has no page configuration: /" + slug);
   if (!slug && !navigationSource.includes('label: "Overview"')) errors.push("Root overview navigation item is missing");
 }
 for (const slug of knownSections) {
-  const hasUnquotedKey = sectionSource.includes(`${slug}: {`);
-  const hasQuotedKey = sectionSource.includes(`"${slug}": {`) || sectionSource.includes(`'${slug}': {`);
-  if (!hasUnquotedKey && !hasQuotedKey) errors.push(`Section configuration is missing: ${slug}`);
+  const hasUnquotedKey = sectionSource.includes(slug + ": {");
+  const hasQuotedKey = sectionSource.includes('"' + slug + '": {') || sectionSource.includes("'" + slug + "': {");
+  if (!hasUnquotedKey && !hasQuotedKey) errors.push("Section configuration is missing: " + slug);
+}
+
+const migrationDirectory = path.join(database, "migrations");
+if (fs.existsSync(migrationDirectory)) {
+  const migrations = fs.readdirSync(migrationDirectory).filter((name) => name.endsWith(".sql")).sort();
+  if (migrations.length !== 2 || migrations[0] !== "001_core.sql" || migrations[1] !== "002_industry_intelligence.sql") {
+    errors.push("Expected exactly the two ordered foundation SQL migrations");
+  }
+  for (const name of migrations) {
+    if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(name)) errors.push("Invalid migration filename: " + name);
+    const sql = fs.readFileSync(path.join(migrationDirectory, name), "utf8");
+    if (!sql.includes("CREATE TABLE gia.")) errors.push("Migration contains no gia schema tables: " + name);
+  }
 }
 
 if (errors.length) {
   console.error("Application scaffold validation FAILED:");
-  for (const error of errors) console.error(` - ${error}`);
+  for (const error of errors) console.error(" - " + error);
   process.exit(1);
 }
 
 console.log("Application scaffold validation PASSED");
-console.log(`Required files: ${requiredFiles.length}`);
-console.log(`TypeScript / TSX files parsed: ${parsedSourceFiles}`);
-console.log(`Logo SHA-256: ${crypto.createHash("sha256").update(fs.readFileSync(logoPath)).digest("hex")}`);
+console.log("Web required files: " + requiredWebFiles.length);
+console.log("Database required files: " + requiredDatabaseFiles.length);
+console.log("TypeScript / TSX files parsed: " + parsedSourceFiles);
+console.log("Logo SHA-256: " + crypto.createHash("sha256").update(fs.readFileSync(logoPath)).digest("hex"));

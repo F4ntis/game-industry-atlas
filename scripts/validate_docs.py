@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate documentation-only GAME INDUSTRY ATLAS bootstrap files."""
+"""Validate GAME INDUSTRY ATLAS documentation and repository assets."""
 from __future__ import annotations
 
 import hashlib
@@ -12,18 +12,25 @@ LOGO = ROOT / "docs/product/assets/game-industry-atlas-logo.webp"
 REQUIRED = [
     "README.md", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md",
     "DATA_LICENSES.md", "ASSET_REGISTER.md", "THIRD_PARTY_NOTICES.md",
-    "CHANGELOG.md", ".env.example", ".github/workflows/docs-check.yml",
+    "CHANGELOG.md", ".env.example", "docker-compose.yml",
+    ".github/workflows/docs-check.yml", ".github/workflows/web-checks.yml",
     "docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md",
     "docs/product/AUDYT_PRZED_IMPLEMENTACJĄ.md",
+    "docs/engineering/DATABASE_FOUNDATION.md",
     "docs/architecture/ADR-0001-modular-monolith.md",
     "docs/architecture/ADR-0002-source-evidence-and-data-rights.md",
     "docs/architecture/ADR-0003-ai-is-not-source-of-truth.md",
+    "docs/architecture/ADR-0004-postgis-and-sql-migrations.md",
+    "packages/database/migrations/001_core.sql",
+    "packages/database/migrations/002_industry_intelligence.sql",
     "LICENSE",
 ]
 ERRORS: list[str] = []
 
+
 def fail(message: str) -> None:
     ERRORS.append(message)
+
 
 def check_frontmatter(path: Path, text: str) -> None:
     if not text.startswith("---\n"):
@@ -34,13 +41,14 @@ def check_frontmatter(path: Path, text: str) -> None:
     if path == SPEC and 'version: "1.4.0"' not in text.split("\n---\n", 1)[0]:
         fail("Specification frontmatter version is not 1.4.0")
 
+
 def check_fences(path: Path, text: str) -> None:
     fence = None
     start_line = None
     for number, line in enumerate(text.splitlines(), start=1):
         stripped = line.lstrip()
-        if stripped.startswith(chr(96) * 3) or stripped.startswith('~~~'):
-            marker = chr(96) if stripped.startswith(chr(96)) else '~'
+        if stripped.startswith(chr(96) * 3) or stripped.startswith("~~~"):
+            marker = chr(96) if stripped.startswith(chr(96)) else "~"
             count = len(stripped) - len(stripped.lstrip(marker))
             if fence is None:
                 fence, start_line = (marker, count), number
@@ -48,6 +56,7 @@ def check_fences(path: Path, text: str) -> None:
                 fence, start_line = None, None
     if fence:
         fail(f"{path.relative_to(ROOT)}: unclosed code fence opened on line {start_line}")
+
 
 def check_embeds(path: Path, text: str) -> None:
     for match in re.finditer(r"!\[\[([^\]]+)\]\]", text):
@@ -58,6 +67,7 @@ def check_embeds(path: Path, text: str) -> None:
         candidate = (path.parent / target).resolve()
         if not candidate.exists():
             fail(f"{path.relative_to(ROOT)}: missing embedded asset: {target}")
+
 
 def main() -> int:
     for rel in REQUIRED:
@@ -115,10 +125,14 @@ def main() -> int:
             fail(f"cannot inspect logo: {exc}")
 
     env = (ROOT / ".env.example").read_text(encoding="utf-8")
+    allowed_local_values = {
+        "DATABASE_URL=postgresql://gia:gia_local_dev_only@localhost:5432/gia_dev",
+        "DATABASE_SSL=false",
+        "POSTGRES_PASSWORD=gia_local_dev_only",
+    }
     for line in env.splitlines():
-        if re.search(r"=(?!$).+", line) and not line.startswith("#"):
-            if not line.startswith("DATABASE_URL=postgresql://gia:gia@localhost:5432/gia_dev"):
-                fail(".env.example contains a populated secret or unexpected value")
+        if re.search(r"=(?!$).+", line) and not line.startswith("#") and line not in allowed_local_values:
+            fail(".env.example contains an unexpected populated value; only local development defaults are allowed")
 
     if ERRORS:
         print("Documentation validation FAILED:")

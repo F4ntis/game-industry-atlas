@@ -1,0 +1,21 @@
+services:
+  database:
+    image: postgis/postgis:18-3.7
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gia
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gia_local_dev_only}
+      POSTGRES_DB: gia_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - gia_postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gia -d gia_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+volumes:
+  gia_postgres_data:
