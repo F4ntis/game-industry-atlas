@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": null,
+  "mode": "static-preview",
+  "notice": "This Pages build contains the full static interface. Server-backed records and ingestion are not connected in this preview.",
+  "organizations": [],
+  "games": [],
+  "countries": [],
+  "cities": [],
+  "mapLocations": [],
+  "sources": [
+    {
+      "key": "igdb",
+      "name": "IGDB",
+      "category": "Games and companies",
+      "status": "not_configured",
+      "rights": "Needs provider setup and terms review"
+    },
+    {
+      "key": "steam-news",
+      "name": "Steam News",
+      "category": "Game announcements",
+      "status": "not_configured",
+      "rights": "Official public endpoints; terms review pending"
+    },
+    {
+      "key": "company-sources",
+      "name": "Company sources",
+      "category": "Official websites and public registers",
+      "status": "not_configured",
+      "rights": "Reviewed source by source"
+    },
+    {
+      "key": "market-data",
+      "name": "Market data",
+      "category": "Listed companies and financial observations",
+      "status": "review_required",
+      "rights": "Commercial use and redistribution must be confirmed"
+    }
+  ],
+  "activity": []
+}

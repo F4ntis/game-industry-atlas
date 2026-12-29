@@ -1,30 +1,57 @@
-# GitHub Pages project website
+# GitHub Pages workspace
 
 ## What is published
 
-The `site/` directory is a separate, static project website. It introduces GAME INDUSTRY ATLAS, explains the product modules, documents the trust model and shows the implementation roadmap.
-
-Expected project URL:
+The `site/` directory publishes the complete static workspace UI for GAME INDUSTRY ATLAS at:
 
 `https://f4ntis.github.io/game-industry-atlas/`
 
-The website is published by `.github/workflows/pages.yml` to the `github-pages` environment after a push to `main`. Pull requests validate and package the static site but do not deploy it.
+The root page is the dashboard-style workspace, not a marketing-only landing page. It includes the same product areas as the main application:
+- overview dashboard and module navigation;
+- interactive MapLibre global basemap and a place for reviewed public location markers;
+- developer, publisher, country, city and game directories;
+- release calendar, updates, awards and franchises;
+- financial insights, public markets, storefronts, newsroom and monthly reports;
+- data-source registry and ingestion activity pages;
+- client-side global module search, directory filters and responsive mobile navigation.
 
-## What GitHub Pages cannot host
+The original product introduction remains available at `/about.html`.
 
-The main application is a Next.js server application with dynamic Route Handlers, PostgreSQL/PostGIS queries and planned background workers. GitHub Pages serves static HTML, CSS and JavaScript; it does not run the Node.js application server, API routes or database.
+## Static preview and server-backed services
 
-Therefore this Pages website is not the live atlas dashboard. The full application requires a separate deployment with:
-- a Node.js-capable host for the Next.js application and API;
+GitHub Pages is a static host. It serves the dashboard interface, CSS, browser-side JavaScript and a versioned JSON snapshot at `site/data/snapshot.json`.
+
+The following features work in the Pages build:
+- navigation across all product modules;
+- browser-side search of module names;
+- directory filter controls for any records included in the static snapshot;
+- interactive map navigation, zoom and rendering of reviewed public locations included in the snapshot;
+- source-status and data-activity views based on the snapshot.
+
+The current snapshot intentionally contains empty organization, game, country, city and map-location arrays. The PostgreSQL database has not yet been populated with reviewed catalogue records. The website displays explicit empty states rather than fabricated records.
+
+GitHub Pages cannot run the Next.js Node.js server, dynamic API routes, PostgreSQL/PostGIS queries or background workers. Consequently, the Pages build cannot provide live database writes, real-time API results, automated ingestion or the server-backed directory APIs. Those remain in the canonical application and require separate hosting.
+
+The full server-backed application still consists of:
+- a Node.js host for the Next.js application and API;
 - a managed PostgreSQL instance with PostGIS;
-- a separate worker process for scheduled ingestion;
-- secure environment variables and a database backup policy.
+- a worker process for scheduled ingestion;
+- secure environment variables, backups and operational monitoring.
 
-The Pages site may link to the future application URL once a server deployment has been configured.
+When that backend is deployed, the static Pages workspace can consume published JSON snapshots or a separately hosted API. The Pages site itself remains static.
+
+## Data snapshot contract
+
+`site/data/snapshot.json` is generated content consumed by `site/assets/app.js`. It must have:
+- `schemaVersion: 1`;
+- `mode: "static-preview"` for the manually maintained preview file;
+- array properties for `organizations`, `games`, `countries`, `cities`, `mapLocations`, `sources` and `activity`.
+
+A future publishing pipeline may replace the static-preview value with a generated snapshot mode only after the records have passed source evidence, review and redistribution-rights checks. The browser only renders points already present in the published snapshot.
 
 ## Local preview
 
-From the repository root, copy the logo asset into the static site and serve `site/` with any static file server:
+From the repository root, copy the existing project logo and serve `site/`:
 
 ```bash
 mkdir -p site/assets
@@ -36,11 +63,11 @@ Open `http://localhost:8000`.
 
 ## Deployment workflow
 
-The workflow:
+The `.github/workflows/pages.yml` workflow:
 1. checks out the repository;
-2. configures GitHub Pages;
-3. copies the user-provided logo into the published artifact;
-4. validates local references, responsive CSS, accessibility basics and the sitemap;
+2. copies the existing project logo into the artifact;
+3. validates local references, dashboard routes, accessibility basics, CSS, snapshot JSON and sitemap;
+4. runs `node --check` on the browser application;
 5. uploads `site/` as a Pages artifact;
 6. deploys on pushes to `main`, never on pull requests.
 
@@ -48,8 +75,10 @@ The workflow uses pinned official GitHub Pages Actions and least-privilege job p
 
 ## First-time repository setting
 
-For a repository that has never used GitHub Pages, open **Settings → Pages** and select **GitHub Actions** as the publishing source if GitHub has not enabled the custom workflow automatically. The workflow run and Pages deployment URL are shown in the Actions and Deployments tabs.
+GitHub Pages must be enabled once by a repository administrator. Open **Settings → Pages** and select **GitHub Actions** as the publishing source. The connected GitHub integration used for repository changes does not have repository-administration permission to change this setting automatically.
+
+After the setting is saved, a subsequent push to `main` or a manual workflow run from `main` will deploy the page. The deployment URL is shown in the Actions run and the `github-pages` environment.
 
 ## Ownership and limitations
 
-The site is static and contains no credentials, secrets or private source data. The logo is copied from the repository's existing, user-provided asset. The project code remains AGPL-3.0-only; third-party map/data licences remain separate.
+The site is static and contains no credentials, secrets or private source data. The logo is copied from the repository's existing asset. The project code remains AGPL-3.0-only; third-party map/data licences remain separate.

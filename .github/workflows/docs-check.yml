@@ -26,3 +26,5 @@ jobs:
           touch site/.nojekyll
       - name: Validate static project website
         run: python3 scripts/validate_site.py
+      - name: Check dashboard JavaScript syntax
+        run: node --check site/assets/app.js

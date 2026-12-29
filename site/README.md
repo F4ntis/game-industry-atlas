@@ -1,7 +1,9 @@
-# GAME INDUSTRY ATLAS — static project website
+# GAME INDUSTRY ATLAS — GitHub Pages workspace
 
-This directory contains the public project website deployed through GitHub Pages.
+The root of this directory is the static dashboard workspace published through GitHub Pages.
 
-The site is static HTML, CSS and JavaScript. It is not the Next.js dashboard and does not contain the database or dynamic APIs.
+The workspace includes all 18 product areas, client-side routing and search, directory filter controls, source status, ingestion activity views and an interactive MapLibre basemap. The original project presentation page is available at [about.html](./about.html).
 
-For deployment details, see [GitHub Pages architecture](../docs/engineering/GITHUB_PAGES.md).
+The published JSON snapshot lives at [data/snapshot.json](./data/snapshot.json). It is deliberately explicit about being a static preview and currently contains no unverified studio, game or location records.
+
+GitHub Pages does not run the canonical Next.js API, PostgreSQL/PostGIS database or ingestion worker. See [GitHub Pages architecture](../docs/engineering/GITHUB_PAGES.md) for the deployment boundary and backend requirements.
