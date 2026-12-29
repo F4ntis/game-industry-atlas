@@ -181,7 +181,7 @@ export function GlobalIndustryMap() {
           zoom: 1.65,
           minZoom: 1,
           maxZoom: 18,
-          attributionControl: true,
+          attributionControl: { compact: true },
           cooperativeGestures: true,
           renderWorldCopies: true,
         });
@@ -273,7 +273,8 @@ export function GlobalIndustryMap() {
             if (!feature) return;
 
             const clusterId = Number(feature.properties?.cluster_id);
-            const coordinates = (feature.geometry as { coordinates: [number, number] }).coordinates;
+            if (feature.geometry.type !== "Point") return;
+            const coordinates = feature.geometry.coordinates as [number, number];
             const geoSource = map.getSource(SOURCE_ID) as GeoJSONSource;
 
             void geoSource.getClusterExpansionZoom(clusterId).then((zoom) => {
@@ -285,7 +286,8 @@ export function GlobalIndustryMap() {
             const feature = map.queryRenderedFeatures(event.point, { layers: [POINT_LAYER_ID] })[0];
             if (!feature?.properties) return;
             const properties = feature.properties;
-            const coordinates = (feature.geometry as { coordinates: [number, number] }).coordinates;
+            if (feature.geometry.type !== "Point") return;
+            const coordinates = feature.geometry.coordinates as [number, number];
 
             setSelected({
               id: String(properties.id),
