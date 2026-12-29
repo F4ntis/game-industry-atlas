@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Github, X } from "lucide-react";
+import { Code2, X } from "lucide-react";
 import { Brand } from "@/components/dashboard/brand";
 import { navigationGroups } from "@/lib/navigation";
 
@@ -87,7 +87,7 @@ export function Sidebar({
             rel="noreferrer"
             className="flex h-9 items-center gap-2 rounded-lg px-3 text-[11px] text-zinc-600 transition hover:bg-white/[0.04] hover:text-zinc-300"
           >
-            <Github className="size-3.5" />
+            <Code2 className="size-3.5" />
             <span>Open-source repository</span>
             <span className="ml-auto text-[9px] text-zinc-700">↗</span>
           </a>
