@@ -1,0 +1,76 @@
+import {
+  Activity,
+  Award,
+  BarChart3,
+  BookOpen,
+  Building2,
+  CalendarDays,
+  ChartCandlestick,
+  Database,
+  FileBarChart,
+  Gamepad2,
+  Globe2,
+  Layers3,
+  Map,
+  MapPin,
+  Newspaper,
+  ShoppingBag,
+  Trophy,
+  type LucideIcon,
+} from "lucide-react";
+
+export type NavigationItem = {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  description: string;
+};
+
+export type NavigationGroup = {
+  label: string;
+  items: NavigationItem[];
+};
+
+export const navigationGroups: NavigationGroup[] = [
+  {
+    label: "DISCOVER",
+    items: [
+      { label: "Overview", href: "/", icon: BarChart3, description: "Global industry dashboard" },
+      { label: "Explore map", href: "/explore", icon: Map, description: "Companies and studios around the world" },
+      { label: "Developers", href: "/developers", icon: Gamepad2, description: "Game development studios and teams" },
+      { label: "Publishers", href: "/publishers", icon: Building2, description: "Publishers and publishing labels" },
+      { label: "Countries", href: "/countries", icon: Globe2, description: "Country and regional explorer" },
+      { label: "Cities", href: "/cities", icon: MapPin, description: "Game industry cities and offices" },
+    ],
+  },
+  {
+    label: "GAME DATABASE",
+    items: [
+      { label: "Games library", href: "/games", icon: BookOpen, description: "Searchable game encyclopedia" },
+      { label: "Release calendar", href: "/releases", icon: CalendarDays, description: "Upcoming and historical releases" },
+      { label: "Game updates", href: "/updates", icon: Activity, description: "Patches, hotfixes and announcements" },
+      { label: "Awards", href: "/awards", icon: Trophy, description: "Awards, nominations and winners" },
+      { label: "Franchises", href: "/franchises", icon: Layers3, description: "Series and connected universes" },
+    ],
+  },
+  {
+    label: "INDUSTRY INTELLIGENCE",
+    items: [
+      { label: "Financial insights", href: "/financials", icon: BarChart3, description: "Sales, revenue and company financials" },
+      { label: "Public companies", href: "/markets", icon: ChartCandlestick, description: "Listed companies, tickers and filings" },
+      { label: "Stores & distribution", href: "/stores", icon: ShoppingBag, description: "Storefronts, fees and distribution" },
+      { label: "Newsroom", href: "/newsroom", icon: Newspaper, description: "Verified gaming industry news" },
+      { label: "Monthly reports", href: "/reports", icon: FileBarChart, description: "Monthly industry research and analysis" },
+    ],
+  },
+  {
+    label: "SYSTEM",
+    items: [
+      { label: "Data sources", href: "/data-sources", icon: Database, description: "Connectors, provenance and freshness" },
+      { label: "Data activity", href: "/data-activity", icon: Activity, description: "Imports, validation and review queue" },
+      { label: "Recognition", href: "/recognition", icon: Award, description: "Industry awards and recognitions" },
+    ],
+  },
+];
+
+export const allNavigationItems = navigationGroups.flatMap((group) => group.items);

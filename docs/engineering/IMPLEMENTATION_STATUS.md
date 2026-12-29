@@ -1,27 +1,27 @@
 # Implementation status
 
-## Current milestone
-
-**Milestone:** repository bootstrap
+## Current milestone: dashboard UI scaffold
 
 ### Completed
-- [x] Public repository created.
-- [x] Product specification and pre-implementation audit prepared.
-- [x] Architecture decisions recorded.
-- [x] Data provenance and rights policies added.
-- [x] Documentation validation script added.
-- [x] GitHub Actions documentation check added.
-- [x] User-supplied logo optimized and registered.
-- [x] AGPL-3.0-only licence text added for original application code.
+- [x] Public repository and audited product specification.
+- [x] Architecture decisions and data-rights documentation.
+- [x] User-supplied project logo registered and copied to the web runtime.
+- [x] Next.js App Router workspace manifest and configuration.
+- [x] Responsive dashboard shell and navigation groups.
+- [x] Global section search with `Ctrl/Cmd + K`.
+- [x] Overview dashboard with explicit no-live-data states.
+- [x] Route scaffolds for all first-level product modules.
+- [x] Local documentation and TypeScript syntax validator.
+- [x] GitHub Actions workflow for lint, typecheck and production build.
 
 ### Not implemented yet
-- [ ] Next.js application and dashboard UI.
-- [ ] PostgreSQL schema and migrations.
-- [ ] MapLibre map integration.
-- [ ] Company / studio / game domain services.
-- [ ] Source connectors and ingestion worker.
-- [ ] Awards, storefront, market data and finance integrations.
+- [ ] PostgreSQL + PostGIS schema and migrations.
+- [ ] Live MapLibre integration and licensed tile provider.
+- [ ] Company / studio / game domain services and data access layer.
+- [ ] IGDB / Steam / official-source connectors.
+- [ ] Background worker and ingestion queue.
+- [ ] Awards, storefront, market data and financial integrations.
 - [ ] Newsroom and monthly report workflow.
 - [ ] Authentication and administration.
 
-No feature marked as not implemented may be presented in the README or UI as live or production-ready.
+The user interface intentionally displays empty states and em dashes until verified data is available. The map is labelled illustrative and must not be interpreted as a live geographic visualization.

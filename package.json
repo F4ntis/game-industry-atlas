@@ -1,0 +1,20 @@
+{
+  "name": "game-industry-atlas",
+  "version": "0.2.0",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @gia/web",
+    "build": "npm run build --workspace @gia/web",
+    "start": "npm run start --workspace @gia/web",
+    "lint": "npm run lint --workspace @gia/web",
+    "typecheck": "npm run typecheck --workspace @gia/web",
+    "validate:docs": "python3 scripts/validate_docs.py",
+    "validate:app": "node scripts/validate_app.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}
