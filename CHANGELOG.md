@@ -2,6 +2,19 @@
 
 All notable project changes are recorded here. This project follows Keep a Changelog conventions where practical.
 
+## [0.7.0] - 2026-12-30
+
+### Added
+- Full dashboard-style GitHub Pages workspace with all product navigation sections.
+- Browser-side module search, hash routing, responsive mobile navigation and static directory filters.
+- Interactive MapLibre map rendering reviewed public locations from a versioned JSON snapshot.
+- Separate project presentation page at `/about.html`.
+- Snapshot contract and validation for the static dashboard.
+
+### Changed
+- The repository's GitHub Pages root now opens the workspace, not only the marketing overview.
+- GitHub Pages documentation distinguishes working static UI features from server-backed APIs and database operations.
+
 ## [0.6.0] - 2026-12-30
 
 ### Added

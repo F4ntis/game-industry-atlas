@@ -8,7 +8,7 @@
 
 **Current milestone: interactive world map.** The dashboard now includes PostgreSQL-backed directories and a MapLibre world map that displays only public, evidence-approved locations with explicitly allowed redistribution rights. The catalogue still awaits verified world/company/game imports.
 
-**Project website:** [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/) — a static GitHub Pages overview. It is separate from the live Next.js dashboard, which requires a Node.js host and PostgreSQL/PostGIS.
+**Project website:** [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/) — the full static dashboard workspace with all product modules, client-side navigation/search, directory filters and an interactive map. The original presentation page is available at [about.html](https://f4ntis.github.io/game-industry-atlas/about.html). GitHub Pages serves the browser interface and static data snapshot; the live Next.js API, PostgreSQL/PostGIS and background worker still require separate server hosting.
 
 ## Project principles
 

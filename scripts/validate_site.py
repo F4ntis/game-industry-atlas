@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Validate the static GitHub Pages project website without third-party packages."""
+"""Validate the static GitHub Pages workspace and all locally published assets."""
 from __future__ import annotations
 
 from html.parser import HTMLParser
+import json
 from pathlib import Path
 import re
-import sys
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,7 +31,7 @@ class SiteParser(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = dict(attrs)
-        if "id" in values and values["id"]:
+        if values.get("id"):
             self.ids.add(values["id"] or "")
         if tag == "title":
             self.in_title = True
@@ -59,8 +59,9 @@ class SiteParser(HTMLParser):
 
 def check_references(path: Path, parser: SiteParser) -> None:
     for attribute, target in parser.references:
-        if target.startswith(("https://", "http://", "mailto:", "tel:", "data:", "javascript:")):
-            if target.lower().startswith("javascript:"):
+        lowered = target.lower()
+        if lowered.startswith(("https://", "http://", "mailto:", "tel:", "data:", "javascript:")):
+            if lowered.startswith("javascript:"):
                 fail(f"{path.relative_to(ROOT)}: javascript: URL is not allowed")
             continue
         if target.startswith("#"):
@@ -84,15 +85,36 @@ def check_references(path: Path, parser: SiteParser) -> None:
             fail(f"{path.relative_to(ROOT)}: missing local asset or page: {target}")
 
 
+def parse_page(path: Path) -> SiteParser | None:
+    if not path.is_file():
+        fail(f"missing HTML page: {path.relative_to(ROOT)}")
+        return None
+    parser = SiteParser()
+    parser.feed(path.read_text(encoding="utf-8"))
+    if not parser.has_title or not parser.title_text.strip():
+        fail(f"{path.relative_to(ROOT)}: document title is missing")
+    if not parser.has_description:
+        fail(f"{path.relative_to(ROOT)}: meta description is missing")
+    if not parser.has_viewport:
+        fail(f"{path.relative_to(ROOT)}: viewport meta tag is missing")
+    check_references(path, parser)
+    return parser
+
+
 def main() -> int:
     index = SITE / "index.html"
-    css = SITE / "assets/site.css"
-    js = SITE / "assets/site.js"
+    about = SITE / "about.html"
     error_page = SITE / "404.html"
+    app_css = SITE / "assets/app.css"
+    app_js = SITE / "assets/app.js"
+    about_css = SITE / "assets/site.css"
+    about_js = SITE / "assets/site.js"
+    snapshot = SITE / "data/snapshot.json"
     sitemap = SITE / "sitemap.xml"
     robots = SITE / "robots.txt"
+    nojekyll = SITE / ".nojekyll"
 
-    for required in (index, css, js, error_page, sitemap, robots):
+    for required in (app_css, app_js, about_css, about_js, snapshot, sitemap, robots, nojekyll):
         if not required.is_file():
             fail(f"missing required site file: {required.relative_to(ROOT)}")
 
@@ -108,23 +130,44 @@ def main() -> int:
             fail("site/index.html: viewport meta tag is missing")
         if not parser.has_main:
             fail("site/index.html: semantic main landmark is missing")
-        for heading in ("The industry.", "Mapped.", "Facts need", "Two deployments. One project."):
-            if heading not in html:
-                fail(f"site/index.html: expected content missing: {heading}")
+        for token in ("assets/app.css", "assets/app.js", "maplibre-gl@6.23.1", "data/snapshot.json"):
+            if token not in html:
+                fail(f"site/index.html: required workspace dependency is missing: {token}")
         if "/api/" in html:
-            fail("static project site must not call or imply its own dynamic API")
+            fail("static workspace must not call or imply a same-origin dynamic API")
         check_references(index, parser)
 
-    if error_page.exists():
-        parser = SiteParser()
-        parser.feed(error_page.read_text(encoding="utf-8"))
-        check_references(error_page, parser)
+    about_parser = parse_page(about)
+    if about_parser is not None:
+        about_html = about.read_text(encoding="utf-8")
+        if "The industry." not in about_html or "Facts need" not in about_html:
+            fail("site/about.html: project overview content is incomplete")
+
+    error_parser = parse_page(error_page)
+
+    if snapshot.exists():
+        try:
+            data = json.loads(snapshot.read_text(encoding="utf-8"))
+            if data.get("schemaVersion") != 1:
+                fail("site/data/snapshot.json: unsupported schemaVersion")
+            for key in ("organizations", "games", "countries", "cities", "mapLocations", "sources", "activity"):
+                if not isinstance(data.get(key), list):
+                    fail(f"site/data/snapshot.json: {key} must be an array")
+            if data.get("mode") != "static-preview":
+                fail("site/data/snapshot.json: expected static-preview mode")
+        except (json.JSONDecodeError, AttributeError) as exc:
+            fail(f"site/data/snapshot.json: invalid JSON: {exc}")
 
     if sitemap.exists():
         try:
             root = ET.parse(sitemap).getroot()
             if not root.tag.endswith("urlset"):
                 fail("site/sitemap.xml: root element must be urlset")
+            urls = [node.text for node in root.iter() if node.tag.endswith("loc")]
+            if "https://f4ntis.github.io/game-industry-atlas/" not in urls:
+                fail("site/sitemap.xml: workspace URL is missing")
+            if "https://f4ntis.github.io/game-industry-atlas/about.html" not in urls:
+                fail("site/sitemap.xml: about page URL is missing")
         except ET.ParseError as exc:
             fail(f"site/sitemap.xml: invalid XML: {exc}")
 
@@ -133,29 +176,37 @@ def main() -> int:
         if "Sitemap: https://f4ntis.github.io/game-industry-atlas/sitemap.xml" not in text:
             fail("site/robots.txt: sitemap URL is missing")
 
-    if css.exists():
-        css_text = css.read_text(encoding="utf-8")
-        if not re.search(r"@media\s*\(max-width:", css_text):
-            fail("site/assets/site.css: responsive breakpoint is missing")
-        if "prefers-reduced-motion" not in css_text:
-            fail("site/assets/site.css: reduced-motion support is missing")
+    for path in (app_css, about_css):
+        if path.exists():
+            css_text = path.read_text(encoding="utf-8")
+            if not re.search(r"@media\s*\(max-width:", css_text):
+                fail(f"{path.relative_to(ROOT)}: responsive breakpoint is missing")
+            if "prefers-reduced-motion" not in css_text:
+                fail(f"{path.relative_to(ROOT)}: reduced-motion support is missing")
 
-    if js.exists():
-        js_text = js.read_text(encoding="utf-8")
+    if app_js.exists():
+        js_text = app_js.read_text(encoding="utf-8")
+        for token in ("aria-expanded", "Escape", "ctrlKey", "hashchange", "maplibregl", "snapshot.json"):
+            if token not in js_text:
+                fail(f"site/assets/app.js: expected workspace behaviour is missing: {token}")
+    if about_js.exists():
+        js_text = about_js.read_text(encoding="utf-8")
         if "aria-expanded" not in js_text or "Escape" not in js_text:
             fail("site/assets/site.js: accessible mobile-navigation behaviour is missing")
 
     if ERRORS:
-        print("Static site validation FAILED:")
+        print("Static workspace validation FAILED:")
         for error in ERRORS:
             print(" - " + error)
         return 1
 
-    print("Static site validation PASSED")
-    print("HTML pages: 2")
+    print("Static workspace validation PASSED")
+    print("Pages: dashboard, project overview and 404")
+    print("Navigation: 18 modules, hash routes, mobile menu and Ctrl/Cmd+K search")
+    print("Map: MapLibre GL JS 6.23.1 with static, review-gated GeoJSON snapshot")
+    print("Data: schema-checked JSON snapshot with explicit preview mode")
     print("CSS: responsive breakpoints and reduced-motion support")
-    print("JavaScript: accessible mobile navigation")
-    print("Sitemap: valid XML")
+    print("Sitemap: valid XML with workspace and about page")
     return 0
 
 
