@@ -1,4 +1,4 @@
-import { buildCatalogueParams, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, safeExternalUrl, safeGgDealsUrl } from "./core.js";
+import { buildCatalogueParams, buildPriceLookupParams, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, safeExternalUrl, safeGgDealsUrl } from "./core.js";
 
 const STORAGE_KEY = "gia.desktop.backendUrl";
 const requestGates = {
@@ -10,7 +10,7 @@ const navButtons = [...document.querySelectorAll("[data-view]")];
 const state = {
   view:"overview", backendUrl:readStoredUrl(), health:null, connectionError:null,
   games:{items:[],pagination:null}, developers:{items:[],pagination:null}, publishers:{items:[],pagination:null},
-  platforms:[], query:"", page:1, filters:{status:"",country:"",platform:""}
+  platforms:[], selectedPriceGames:[], query:"", page:1, filters:{status:"",country:"",platform:""}
 };
 
 function readStoredUrl() {
@@ -33,7 +33,10 @@ async function apiRequest(path) {
       if (response.status === 503 && payload?.error === "gg_deals_not_configured") {
         throw new Error("GG.deals is not configured on the backend yet.");
       }
-      throw new Error(payload?.message || payload?.error || "The backend returned HTTP " + response.status + ".");
+      const error=new Error(payload?.message || payload?.error || "The backend returned HTTP " + response.status + ".");
+      error.status=response.status;
+      error.retryAfterSeconds=Number(response.headers.get("Retry-After"))||null;
+      throw error;
     }
     return payload;
   } catch (error) {
@@ -136,6 +139,64 @@ function directoryView(kind) {
     '<div id="profile-result" aria-live="polite"></div>';
 }
 
+function updatePriceSelectionUi() {
+  const count=state.selectedPriceGames.length;
+  const label=document.getElementById("price-selection-count");
+  const button=document.getElementById("compare-selected-prices");
+  if (label) label.textContent=count+" of 10 games selected";
+  if (button) {
+    button.disabled=count===0 || count>10;
+    button.textContent=count?"Compare "+count+" selected "+(count===1?"game":"games"):"Compare selected prices";
+  }
+  document.querySelectorAll("[data-price-select]").forEach(input=>{
+    input.disabled=!input.checked && count>=10;
+  });
+}
+
+function renderPriceComparison(selected,response) {
+  const results=Array.isArray(response.data)?response.data:[];
+  const byGameId=new Map(results.map(item=>[item.gameId,item]));
+  const rows=selected.map(game=>{
+    const item=byGameId.get(game.id);
+    if (!item) {
+      return '<tr><td>'+escapeHtml(game.title)+'</td><td><span class="tag">NO PRICE DATA</span></td><td>—</td><td>—</td><td>—</td></tr>';
+    }
+    const url=safeGgDealsUrl(item.ggDealsUrl);
+    const link=url?'<a class="inline-link" href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">GG.deals ↗</a>':"—";
+    return '<tr><td>'+escapeHtml(item.title||game.title)+'</td><td><span class="tag">OFFICIAL RETAIL</span></td>'+
+      '<td><strong class="price-value">'+escapeHtml(formatMoney(item.currentRetailPrice,item.currency))+'</strong></td>'+
+      '<td>'+escapeHtml(formatMoney(item.historicalRetailPrice,item.currency))+'</td><td>'+link+'</td></tr>';
+  }).join("");
+  const found=results.length;
+  return '<section class="price-comparison"><div class="price-comparison-heading"><div><p class="eyebrow">GG.DEALS / POLAND</p><h2>Official-retail price comparison</h2><p>'+found+' of '+selected.length+' selected games returned price records. A missing result is not treated as a zero price.</p></div><span class="tag">AGGREGATED RETAIL</span></div>'+
+    '<div class="table-wrap"><table class="data-table"><thead><tr><th>Game</th><th>Availability</th><th>Current lowest retail</th><th>Historical retail low</th><th>Source</th></tr></thead><tbody>'+
+    rows+'</tbody></table></div><p class="price-comparison-note">Prices represent GG.deals’ aggregated lowest official-retail offer for Poland. They do not identify separate Steam, GOG or Epic prices, and keyshop offers are excluded.</p></section>';
+}
+
+async function compareSelectedPrices() {
+  const selected=state.selectedPriceGames.slice(0,10);
+  const target=document.getElementById("price-result");
+  const button=document.getElementById("compare-selected-prices");
+  if (!target || !selected.length) return;
+  const requestId=requestGates.price.next();
+  const requestedView=state.view;
+  if (button) button.disabled=true;
+  target.innerHTML='<div class="loading-state"><span class="loader"></span><p>Comparing official-retail prices for '+selected.length+' games…</p></div>';
+  try {
+    const params=buildPriceLookupParams(selected.map(game=>game.id),"pl");
+    const response=await apiRequest("/api/desktop/prices?"+params.toString());
+    if (!requestGates.price.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
+    target.innerHTML=renderPriceComparison(selected,response);
+  } catch(error) {
+    if (!requestGates.price.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
+    const retry=Number(error?.retryAfterSeconds);
+    const retryNote=Number.isFinite(retry)&&retry>0?" Retry after approximately "+retry+" seconds.":"";
+    target.innerHTML='<div class="notice error">'+escapeHtml((error.message||"Price comparison failed.")+retryNote)+' <button class="button subtle" type="button" data-action="retry-price-comparison">Retry comparison</button></div>';
+  } finally {
+    if (button && state.view==="prices") updatePriceSelectionUi();
+  }
+}
+
 function renderPager(pagination) {
   if (!pagination || pagination.totalPages <= 1) return "";
   const first = pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.pageSize + 1;
@@ -175,8 +236,9 @@ function pricesView() {
     '<div class="notice">The standard GG.deals API returns an aggregated lowest official-retail price, not separate Steam, GOG or Epic price rows. The client never requests or displays keyshop prices.</div>'+
     '<div class="toolbar" style="margin-top:16px"><form class="search-form" id="directory-search"><input class="input" name="q" value="'+
     escapeHtml(state.query)+'" maxlength="100" placeholder="Search games for a price check" aria-label="Search games for a price check"><button class="button" type="submit">Search</button></form><span class="tag">REGION: PL</span></div>'+
+    '<div class="price-selection-toolbar"><div><strong id="price-selection-count">0 of 10 games selected</strong><span>Select several games to compare official-retail prices in one request.</span></div><button class="button primary" id="compare-selected-prices" type="button" disabled>Compare selected prices</button></div>'+
     '<section class="panel" id="directory-panel"><div class="loading-state"><span class="loader"></span><p>Loading games</p></div></section>'+
-    '<div id="profile-result" aria-live="polite"></div><div id="price-result"></div><div class="price-attribution"><span>Price data provided by GG.deals. Values are refreshed by the provider; check the linked source for the current offer.</span><a class="inline-link" href="https://gg.deals/" target="_blank" rel="noopener noreferrer">GG.deals — data source ↗</a></div>';
+    '<div id="profile-result" aria-live="polite"></div><div id="price-result" aria-live="polite"></div><div class="price-attribution"><span>Price data provided by GG.deals. Values are refreshed by the provider; check the linked source for the current offer.</span><a class="inline-link" href="https://gg.deals/" target="_blank" rel="noopener noreferrer">GG.deals — data source ↗</a></div>';
 }
 
 function settingsItem(title,detail) {
@@ -287,12 +349,15 @@ async function loadDirectory(kind,page=state.page) {
       panel.querySelectorAll("tbody tr").forEach((row,index)=>{
         const game=(data.data||[])[index];
         if (!game) return;
+        const selected=state.selectedPriceGames.some(item=>item.id===game.id);
         const cell=document.createElement("td");
-        cell.innerHTML='<button class="table-action" type="button" data-price-gameid="'+escapeHtml(game.id)+'" data-price-title="'+escapeHtml(game.title)+'">Check official price</button>';
+        cell.innerHTML='<div class="price-row-actions"><label class="price-select-label"><input type="checkbox" data-price-select data-price-gameid="'+escapeHtml(game.id)+'" data-price-title="'+escapeHtml(game.title)+'"'+(selected?" checked":"")+'><span>Select</span></label>'+
+          '<button class="table-action" type="button" data-price-gameid="'+escapeHtml(game.id)+'" data-price-title="'+escapeHtml(game.title)+'">Check price</button></div>';
         row.appendChild(cell);
       });
       const head=panel.querySelector("thead tr");
-      if (head) head.insertAdjacentHTML("beforeend","<th>Price lookup</th>");
+      if (head) head.insertAdjacentHTML("beforeend","<th>Price actions</th>");
+      updatePriceSelectionUi();
     }
     panel.insertAdjacentHTML("beforeend",renderPager(data.pagination));
   } catch(error) {
@@ -427,7 +492,8 @@ async function showPrice(gameId,title,button) {
   if (button) button.disabled=true;
   target.innerHTML='<div class="loading-state"><span class="loader"></span><p>Checking official-store data for '+escapeHtml(title)+'</p></div>';
   try {
-    const response=await apiRequest("/api/desktop/prices?gameIds="+encodeURIComponent(gameId)+"&region=pl");
+    const params=buildPriceLookupParams([gameId],"pl");
+    const response=await apiRequest("/api/desktop/prices?"+params.toString());
     if (!requestGates.price.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
     const item=response.data?.[0];
     if (!item) {
@@ -449,6 +515,7 @@ async function showPrice(gameId,title,button) {
 
 function setView(view) {
   if (!["overview","games","developers","publishers","prices","settings"].includes(view)) return;
+  state.selectedPriceGames=[];
   requestGates.directory.invalidate();
   requestGates.profile.invalidate();
   requestGates.price.invalidate();
@@ -493,6 +560,7 @@ document.addEventListener("click",async event=>{
   if (action) {
     if (action.dataset.action==="settings") setView("settings");
     if (action.dataset.action==="retry-directory") loadDirectory(state.view==="prices"?"prices":state.view, state.page);
+    if (action.dataset.action==="retry-price-comparison") compareSelectedPrices();
     if (action.dataset.action==="reset-filters") {
       state.query="";
       state.page=1;
@@ -519,8 +587,30 @@ document.addEventListener("click",async event=>{
       }
     }
   }
+  if (event.target.closest("#compare-selected-prices")) compareSelectedPrices();
   const priceButton=event.target.closest("[data-price-gameid]");
-  if (priceButton) showPrice(priceButton.dataset.priceGameid,priceButton.dataset.priceTitle,priceButton);
+  if (priceButton && priceButton.tagName!=="INPUT") showPrice(priceButton.dataset.priceGameid,priceButton.dataset.priceTitle,priceButton);
+});
+
+document.addEventListener("change",event=>{
+  const checkbox=event.target.closest("[data-price-select]");
+  if (!checkbox) return;
+  const game={id:checkbox.dataset.priceGameid,title:checkbox.dataset.priceTitle||"Untitled game"};
+  const existing=state.selectedPriceGames.findIndex(item=>item.id===game.id);
+  if (checkbox.checked && existing<0) {
+    if (state.selectedPriceGames.length>=10) {
+      checkbox.checked=false;
+      updatePriceSelectionUi();
+      return;
+    }
+    state.selectedPriceGames.push(game);
+  } else if (!checkbox.checked && existing>=0) {
+    state.selectedPriceGames.splice(existing,1);
+  }
+  requestGates.price.invalidate();
+  const result=document.getElementById("price-result");
+  if (result) result.innerHTML="";
+  updatePriceSelectionUi();
 });
 
 document.addEventListener("submit",event=>{
@@ -529,6 +619,11 @@ document.addEventListener("submit",event=>{
     event.preventDefault();
     const formData=new FormData(event.target);
     state.query=String(formData.get("q")||"").trim();
+    if (state.view==="prices") {
+      state.selectedPriceGames=[];
+      const result=document.getElementById("price-result");
+      if (result) result.innerHTML="";
+    }
     state.filters={
       status:String(formData.get("status")||""),
       country:String(formData.get("country")||"").trim().toUpperCase(),
