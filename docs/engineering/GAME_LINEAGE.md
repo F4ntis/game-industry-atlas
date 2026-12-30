@@ -58,7 +58,7 @@ The dashboard route `/lineage-review` provides the protected operator workflow. 
 The API is `/api/game-lineage`:
 - `GET ?lookup=games&q=...` searches canonical game titles and slugs (2–100 characters, maximum 15 results).
 - `GET ?lookup=evidence&q=...` searches evidence URLs, source IDs and factual notes (2–200 characters, maximum 15 results).
-- `GET ?status=pending|approved|rejected|all` lists up to 200 relationships with game titles and their evidence/source policy state.
+- `GET ?status=pending|approved|rejected|all` lists up to 200 relationships with game titles and their evidence/source policy state. The UI includes a status filter and displays saved review notes/timestamps for completed decisions.
 - `POST` creates a pending relationship using selected game and evidence UUIDs.
 - `PATCH` changes one pending relationship to approved or rejected and accepts an optional review note.
 
