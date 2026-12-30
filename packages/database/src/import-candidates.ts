@@ -197,6 +197,7 @@ export type ImportCandidateReviewItem = {
   firstSeenAt: string;
   lastSeenAt: string;
   reviewedAt: string | null;
+  reviewedByLabel: string | null;
   sourceDisplayName: string;
   licenseName: string | null;
   redistributionStatus: string;
@@ -224,6 +225,7 @@ type CandidateReviewRow = {
   first_seen_at: Date;
   last_seen_at: Date;
   reviewed_at: Date | null;
+  reviewed_by_label: string | null;
   source_display_name: string;
   license_name: string | null;
   redistribution_status: string;
@@ -258,6 +260,7 @@ function mapCandidateReviewRow(row: CandidateReviewRow): ImportCandidateReviewIt
     firstSeenAt: row.first_seen_at.toISOString(),
     lastSeenAt: row.last_seen_at.toISOString(),
     reviewedAt: row.reviewed_at?.toISOString() ?? null,
+    reviewedByLabel: row.reviewed_by_label,
     sourceDisplayName: row.source_display_name,
     licenseName: row.license_name,
     redistributionStatus: row.redistribution_status,
@@ -345,6 +348,10 @@ export async function reviewImportCandidate(
     throw new Error("A review decision must be approved, rejected or duplicate");
   }
 
+  const reviewerLabel = decision.reviewerLabel.trim();
+  if (reviewerLabel.length < 1 || reviewerLabel.length > 120) {
+    throw new Error("Reviewer identity must contain 1–120 characters");
+  }
   const reviewNote = decision.reviewNote?.trim() || null;
   if (reviewNote && reviewNote.length > 1000) {
     throw new Error("Review notes must be 1,000 characters or fewer");
@@ -369,21 +376,28 @@ export async function reviewImportCandidate(
   }
 
   const result = await executor.query<CandidateReviewRow>(
+    "WITH updated AS (" +
     "UPDATE gia.source_import_candidates candidate SET " +
     "review_status = $2, review_note = $3, resolved_organization_unit_id = $4::uuid, " +
-    "reviewed_at = now(), updated_at = now() " +
+    "reviewed_by_label = $5, reviewed_at = now(), updated_at = now() " +
     "FROM gia.data_sources source, gia.evidence_records evidence " +
     "WHERE candidate.id = $1::uuid AND candidate.review_status = 'pending' " +
     "AND source.id = candidate.source_id AND evidence.id = candidate.evidence_record_id " +
     "RETURNING candidate.id, candidate.source_external_id, candidate.source_url, candidate.canonical_name, " +
     "candidate.candidate_roles, candidate.candidate_data, candidate.candidate_sha256, " +
     "candidate.review_status, candidate.review_note, candidate.resolved_organization_unit_id, " +
-    "candidate.first_seen_at, candidate.last_seen_at, candidate.reviewed_at, " +
+    "candidate.first_seen_at, candidate.last_seen_at, candidate.reviewed_at, candidate.reviewed_by_label, " +
     "candidate.publication_status, candidate.publication_action, candidate.published_organization_unit_id, candidate.published_at, " +
     "source.display_name AS source_display_name, source.license_name, source.redistribution_status, " +
     "source.enabled AS source_enabled, source.policy_reviewed_at AS source_policy_reviewed_at, " +
-    "evidence.rights_status AS evidence_rights_status, evidence.observed_at AS evidence_observed_at",
-    [candidateId, decision.reviewStatus, reviewNote, resolvedId],
+    "evidence.rights_status AS evidence_rights_status, evidence.observed_at AS evidence_observed_at" +
+    "), audit AS (" +
+    "INSERT INTO gia.source_import_candidate_review_events " +
+    "(candidate_id, from_status, to_status, reviewer_label, review_note) " +
+    "SELECT id, 'pending', review_status, reviewed_by_label, review_note FROM updated " +
+    "RETURNING candidate_id" +
+    ") SELECT * FROM updated",
+    [candidateId, decision.reviewStatus, reviewNote, resolvedId, reviewerLabel],
   );
   return result.rows[0] ? mapCandidateReviewRow(result.rows[0]) : null;
 }
