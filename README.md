@@ -8,7 +8,7 @@
 
 **Current milestone: source-backed discovery and protected editorial review.** The dashboard includes PostgreSQL-backed directories, a rights-gated MapLibre world map, an organization candidate inbox, game-lineage curation and a manual newsroom editorial workflow. Wikidata discoveries remain staged for human review; no worker auto-publishes organizations, offices, map points or news.
 
-**Project website:** [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/) — the full static dashboard workspace with all product modules, client-side navigation/search, directory filters and an interactive map. The original presentation page is available at [about.html](https://f4ntis.github.io/game-industry-atlas/about.html). GitHub Pages serves the browser interface and static data snapshot; the live Next.js API, PostgreSQL/PostGIS and background worker still require separate server hosting.
+**GitHub Pages deployment target:** [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/) — the complete static dashboard workspace with module navigation, client-side search, directory filters and an interactive map. The build and artifact validation pass in Actions; the first deployment still requires the one-time repository setting described in [GitHub Pages deployment](docs/engineering/GITHUB_PAGES.md). The original presentation page is available at [about.html](https://f4ntis.github.io/game-industry-atlas/about.html). The live Next.js API, PostgreSQL/PostGIS and background worker require separate server hosting.
 
 ## Project principles
 
