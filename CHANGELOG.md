@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.9.20] - 2026-12-30
+
+### Added
+- GitHub OAuth sign-in through Auth.js and PostgreSQL-backed application accounts keyed by immutable numeric GitHub user IDs.
+- Pending/active/suspended account lifecycle and explicit administrator, submitter, reviewer, publisher and source-manager roles.
+- Protected administrator account-management workspace with role grants/revocations, account suspension/reactivation and rationale-backed immutable audit history.
+- Server-side permission checks on review, source-governance, canonical-publication, newsroom, game-lineage and field-proposal APIs; moderation actors are sourced from the authenticated GitHub session.
+- Append-only authenticated actor history for newsroom events and Wikidata candidate review events, with legacy decisions clearly retaining unknown identity.
+- Role and account lifecycle integration tests, last-administrator safeguards, same-origin mutation checks and no-store API responses.
+- GitHub OAuth bootstrap, deployment and access-control documentation with ADR-0019.
+
+### Security
+- Removed the shared `GIA_REVIEW_TOKEN` workflow from interactive moderation panels and actor labels supplied by browser requests.
+- New GitHub sign-ins remain pending until an administrator grants a role; the first administrator is provisioned only from an explicit server-side numeric GitHub-ID allowlist.
+- The final active administrator cannot be removed through account administration, and administrators cannot revoke or suspend their own administrator account.
+
 ## [0.9.19] - 2026-12-30
 
 ### Added
