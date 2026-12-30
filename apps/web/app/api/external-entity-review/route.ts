@@ -1,4 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
 import { isDatabaseConfigured } from "@gia/database";
 import {
   ExternalEntityCandidateError,
@@ -10,58 +9,12 @@ import {
   type ExternalEntityCandidateKind,
   type ExternalEntityCandidateReviewStatus,
 } from "@gia/database/external-candidates";
+import { authorizeApiRequest, hasAppPermission } from "@/lib/api-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const noStore = { "Cache-Control": "no-store" };
-
-function authState(request: Request): "authorized" | "unauthorized" | "not_configured" {
-  const expected = process.env.GIA_REVIEW_TOKEN?.trim();
-  if (!expected || expected.length < 32) return "not_configured";
-
-  const authorization = request.headers.get("authorization") ?? "";
-  const provided = authorization.match(/^Bearer (.+)$/i)?.[1];
-  if (!provided) return "unauthorized";
-
-  const expectedBytes = Buffer.from(expected, "utf8");
-  const providedBytes = Buffer.from(provided, "utf8");
-  if (expectedBytes.length !== providedBytes.length) return "unauthorized";
-  return timingSafeEqual(expectedBytes, providedBytes) ? "authorized" : "unauthorized";
-}
-
-function authFailure(state: "unauthorized" | "not_configured") {
-  return Response.json(
-    {
-      error: state === "not_configured" ? "review_access_not_configured" : "unauthorized",
-      message: state === "not_configured"
-        ? "External candidate review access is not configured on this server."
-        : "A valid review token is required.",
-    },
-    { status: state === "not_configured" ? 503 : 401, headers: noStore },
-  );
-}
-
-function hasSameOrigin(request: Request) {
-  const origin = request.headers.get("origin");
-  return !origin || origin === new URL(request.url).origin;
-}
-
-function authorizedRequest(request: Request, mutation = false) {
-  const state = authState(request);
-  if (state !== "authorized") return authFailure(state);
-  if (mutation && !hasSameOrigin(request)) {
-    return Response.json({ error: "origin_not_allowed", message: "Cross-origin review requests are not allowed." }, {
-      status: 403, headers: noStore,
-    });
-  }
-  if (!isDatabaseConfigured()) {
-    return Response.json({ error: "database_not_configured", message: "The external candidate review database is not configured." }, {
-      status: 503, headers: noStore,
-    });
-  }
-  return null;
-}
 
 function errorResponse(error: unknown) {
   if (error instanceof ExternalEntityCandidateError) {
@@ -79,8 +32,8 @@ function errorResponse(error: unknown) {
 }
 
 export async function GET(request: Request) {
-  const failure = authorizedRequest(request);
-  if (failure) return failure;
+  const session = await authorizeApiRequest(request, "read_review_queues");
+  if (session instanceof Response) return session;
 
   const params = new URL(request.url).searchParams;
   const lookup = params.get("lookup");
@@ -170,8 +123,8 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const failure = authorizedRequest(request, true);
-  if (failure) return failure;
+  const session = await authorizeApiRequest(request, "read_review_queues", true);
+  if (session instanceof Response) return session;
 
   const contentLength = Number(request.headers.get("content-length") ?? "0");
   if (contentLength > 8_192) {
@@ -202,13 +155,15 @@ export async function PATCH(request: Request) {
   }
 
   if (body.action === "link") {
+    if (!hasAppPermission(session.user.roles, "publish_canonical")) {
+      return Response.json({ error: "permission_denied", message: "Publisher permission is required to link canonical entities." }, { status: 403, headers: noStore });
+    }
     if (
       typeof body.candidateId !== "string" ||
       typeof body.canonicalEntityId !== "string" ||
-      typeof body.evidenceRecordId !== "string" ||
-      typeof body.reviewerLabel !== "string"
+      typeof body.evidenceRecordId !== "string"
     ) {
-      return Response.json({ error: "invalid_request", message: "candidateId, canonicalEntityId, evidenceRecordId and reviewerLabel are required for linking." }, {
+      return Response.json({ error: "invalid_request", message: "candidateId, canonicalEntityId and evidenceRecordId are required for linking." }, {
         status: 400, headers: noStore,
       });
     }
@@ -222,7 +177,7 @@ export async function PATCH(request: Request) {
         candidateId: body.candidateId,
         canonicalEntityId: body.canonicalEntityId,
         evidenceRecordId: body.evidenceRecordId,
-        reviewerLabel: body.reviewerLabel,
+        reviewerLabel: session.user.githubLogin,
         linkNote: typeof body.linkNote === "string" ? body.linkNote : null,
       });
       return Response.json({ data }, { status: 200, headers: noStore });
@@ -237,8 +192,11 @@ export async function PATCH(request: Request) {
       status: 400, headers: noStore,
     });
   }
-  if (typeof body.candidateId !== "string" || typeof body.reviewerLabel !== "string") {
-    return Response.json({ error: "invalid_request", message: "candidateId and reviewerLabel are required." }, {
+  if (!hasAppPermission(session.user.roles, "review_candidates")) {
+    return Response.json({ error: "permission_denied", message: "Reviewer permission is required to decide external candidates." }, { status: 403, headers: noStore });
+  }
+  if (typeof body.candidateId !== "string") {
+    return Response.json({ error: "invalid_request", message: "candidateId is required." }, {
       status: 400, headers: noStore,
     });
   }
@@ -252,7 +210,7 @@ export async function PATCH(request: Request) {
     const data = await reviewExternalEntityCandidate({
       candidateId: body.candidateId,
       reviewStatus: body.reviewStatus as "approved" | "rejected" | "duplicate",
-      reviewerLabel: body.reviewerLabel,
+      reviewerLabel: session.user.githubLogin,
       reviewNote: typeof body.reviewNote === "string" ? body.reviewNote : null,
     });
     return Response.json({ data }, { status: 200, headers: noStore });
