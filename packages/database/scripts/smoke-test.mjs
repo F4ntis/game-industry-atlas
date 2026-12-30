@@ -594,7 +594,7 @@ try {
   assert.equal(overviewMetrics.organizationsIndexed, 2, "The original studio and newly published minimal studio should be indexed");
   assert.equal(overviewMetrics.gamesInLibrary, 1);
   assert.equal(overviewMetrics.countriesCovered, 1);
-  assert.equal(overviewMetrics.sourceBackedUpdates30d, 2, "The profile fixture and candidate publication audit event should be counted");
+  assert.equal(overviewMetrics.sourceBackedUpdates30d, 3, "The profile fixture and both candidate publication audit events should be counted");
 
   const spatial = await client.query(
     "SELECT ST_Distance(location.coordinates, city.centroid) AS distance_meters " +
