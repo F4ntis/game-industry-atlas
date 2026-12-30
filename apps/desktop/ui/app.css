@@ -235,3 +235,10 @@ h1 { margin: 0; font-size: clamp(29px, 3vw, 39px); line-height: 1.1; font-weight
   .price-selection-toolbar .button { width:100%; }
   .price-comparison-heading { flex-direction:column; padding:16px; }
 }
+
+.price-region-label { display:flex; align-items:center; gap:9px; color:#a3a8ae; font-size:10px; white-space:nowrap; }
+.price-region-label .input { min-width:175px; min-height:36px; }
+@media (max-width:640px) {
+  .price-region-label { justify-content:space-between; }
+  .price-region-label .input { flex:1; min-width:0; }
+}
