@@ -63,6 +63,10 @@
     "./store-prices": {
       "types": "./src/store-prices.ts",
       "default": "./src/store-prices.ts"
+    },
+    "./api-usage": {
+      "types": "./src/api-usage.ts",
+      "default": "./src/api-usage.ts"
     }
   },
   "scripts": {
