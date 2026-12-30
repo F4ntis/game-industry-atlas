@@ -17,17 +17,21 @@ The installer targets 64-bit Windows. It uses the Microsoft Edge WebView2 runtim
 
 ## What is included
 
-The installer bundles the current public static workspace from `site/`:
+The installer bundles the current static workspace from `site/`. Device-local records are saved in the desktop WebView storage and persist between launches on that installation:
 - dashboard and all public module views;
-- client-side module search and directory filters;
-- the local published JSON snapshot;
-- the interactive MapLibre map interface.
+- global search and filters across published and device-local records;
+- local create, edit and delete operations for catalogue modules;
+- JSON import/export backups and filtered CSV export;
+- local studio/city coordinates on the interactive MapLibre map;
+- the public JSON snapshot.
 
 The application runs as a native Windows desktop window and does not open a browser tab. It does not bundle the production Next.js server, PostgreSQL/PostGIS database or ingestion worker. Consequently, server-backed live queries, GitHub sign-in, user roles and protected moderation/publication workflows remain unavailable until the separate backend is deployed and connected. The desktop wrapper does not fake those operations.
 
-The current public snapshot contains empty catalogue arrays by design. Studios, games, locations and other facts must not be invented to make the application appear populated.
+The public snapshot contains empty catalogue arrays by design. The app can still be used as a personal workspace by adding records locally. Those entries are not shared across devices and do not enter the canonical database or public snapshot. Export a JSON backup before removing app data or reinstalling Windows. Studios, games, locations and other public facts must not be invented or presented as verified.
 
 ## Reproducible desktop builds
+
+The Windows app icon is generated from `docs/product/assets/game-industry-atlas-logo.webp`; the multi-resolution `.ico` is used for the app, installer and uninstaller icons. The desktop workflow regenerates the icon before packaging.
 
 The Rust dependency graph is pinned in `apps/desktop/src-tauri/Cargo.lock`. The Windows pull-request workflow regenerates the lockfile before validation and checks that the committed version is synchronized. This keeps local builds, CI and GitHub Release builds aligned.
 
@@ -69,6 +73,6 @@ The desktop application version is defined in:
 - `apps/desktop/src-tauri/Cargo.toml`;
 - `apps/desktop/src-tauri/tauri.conf.json`.
 
-Keep these versions aligned. A tag named `desktop-v<version>` starts the Windows release workflow, creates/updates the matching GitHub Release and uploads the installer with the stable asset name `GAME-INDUSTRY-ATLAS-Setup.exe`.
+Keep these versions aligned at `0.1.1`. A tag named `desktop-v<version>` starts the Windows release workflow, creates/updates the matching GitHub Release and uploads the installer with the stable asset name `GAME-INDUSTRY-ATLAS-Setup.exe`.
 
 Pull requests build the installer on Windows and retain the generated setup executable as a workflow artifact. The release workflow is separate from GitHub Pages deployment.
