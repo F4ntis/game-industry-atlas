@@ -27,6 +27,10 @@ The application runs as a native Windows desktop window and does not open a brow
 
 The current public snapshot contains empty catalogue arrays by design. Studios, games, locations and other facts must not be invented to make the application appear populated.
 
+## Reproducible desktop builds
+
+The Rust dependency graph is pinned in `apps/desktop/src-tauri/Cargo.lock`. The Windows pull-request workflow regenerates the lockfile before validation and checks that the committed version is synchronized. This keeps local builds, CI and GitHub Release builds aligned.
+
 ## Windows security and signing
 
 Releases are built by the repository's Windows GitHub Actions runner. The executable is currently unsigned because the project does not configure a commercial code-signing certificate. Windows may therefore show a SmartScreen or unknown-publisher warning. Check that the installer was downloaded from the official GAME INDUSTRY ATLAS GitHub Releases page; do not install files from unofficial mirrors.
