@@ -76,8 +76,6 @@ function candidateClaim(candidate: Candidate, key: string) {
 }
 
 export function ReviewInbox() {
-  const [draftToken, setDraftToken] = useState("");
-  const [token, setToken] = useState("");
   const [connected, setConnected] = useState(false);
   const [status, setStatus] = useState<ReviewStatus>("pending");
   const [query, setQuery] = useState("");
@@ -94,14 +92,13 @@ export function ReviewInbox() {
   const [selectedOrganizations, setSelectedOrganizations] = useState<Record<string, OrganizationOption>>({});
   const [searchingOrganizationId, setSearchingOrganizationId] = useState<string | null>(null);
 
-  const loadCandidates = useCallback(async (activeToken: string, activeStatus: ReviewStatus, search: string, page = 1) => {
+  const loadCandidates = useCallback(async (activeStatus: ReviewStatus, search: string, page = 1) => {
     setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams({ status: activeStatus, page: String(page), pageSize: "20" });
       if (search) params.set("q", search);
       const response = await fetch("/api/review-candidates?" + params.toString(), {
-        headers: { Authorization: "Bearer " + activeToken },
         cache: "no-store",
       });
       const payload = await response.json() as ApiResponse;
@@ -110,33 +107,22 @@ export function ReviewInbox() {
       setPagination(payload.pagination ?? { page: 1, pageSize: 20, total: 0, totalPages: 0 });
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "The review inbox could not be loaded.");
-      if (loadError instanceof Error && /token|required|unauthorized|access is not configured/i.test(loadError.message)) {
-        setConnected(false);
-        setToken("");
-      }
+
     } finally {
       setLoading(false);
     }
   }, []);
 
-  function connect(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const value = draftToken.trim();
-    if (value.length < 32) {
-      setError("Enter the review token configured on the server (at least 32 characters).");
-      return;
-    }
+  function connect(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
     setError(null);
     setNotice(null);
-    setToken(value);
     setConnected(true);
-    void loadCandidates(value, status, appliedQuery, 1);
+    void loadCandidates(status, appliedQuery, 1);
   }
 
   function disconnect() {
     setConnected(false);
-    setDraftToken("");
-    setToken("");
     setCandidates([]);
     setPagination({ page: 1, pageSize: 20, total: 0, totalPages: 0 });
     setNotes({});
@@ -190,7 +176,6 @@ export function ReviewInbox() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: "Bearer " + token,
         },
         body: JSON.stringify({
           candidateId,
@@ -217,7 +202,7 @@ export function ReviewInbox() {
         delete next[candidateId];
         return next;
       });
-      await loadCandidates(token, status, appliedQuery, pagination.page);
+      await loadCandidates(status, appliedQuery, pagination.page);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "The review decision could not be saved.");
     } finally {
@@ -234,8 +219,7 @@ export function ReviewInbox() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: "Bearer " + token,
-        },
+          },
         body: JSON.stringify({ candidateId }),
       });
       const payload = await response.json() as {
@@ -257,7 +241,7 @@ export function ReviewInbox() {
     event.preventDefault();
     const nextQuery = query.trim();
     setAppliedQuery(nextQuery);
-    void loadCandidates(token, status, nextQuery, 1);
+    void loadCandidates(status, nextQuery, 1);
   }
 
   return (
@@ -291,16 +275,12 @@ export function ReviewInbox() {
               <p className="mt-1 text-[10px] text-zinc-600">Connect with the private token configured by the server operator.</p>
             </div>
           </div>
-          <form onSubmit={connect} className="mt-5 space-y-3">
-            <label htmlFor="review-token" className="block text-[10px] font-medium text-zinc-500">Review token</label>
-            <input id="review-token" type="password" autoComplete="off" value={draftToken} onChange={(event) => setDraftToken(event.target.value)} placeholder="Paste server review token" className="h-10 w-full rounded-lg border border-white/[0.09] bg-[#09090b] px-3 text-[12px] text-zinc-200 outline-none placeholder:text-zinc-700 focus:border-red-500/40 focus:ring-2 focus:ring-red-500/10" />
-            <button type="submit" className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#c92d33] px-4 text-[10px] font-semibold text-white transition hover:bg-[#dc373d]">
-              Connect to inbox <ArrowUpRight className="size-3.5" />
+          <div className="mt-5 rounded-lg border border-white/[0.06] bg-white/[0.025] p-3">
+            <p className="text-[10px] leading-relaxed text-zinc-500">Sign in with GitHub to use this queue. Candidate decisions require the reviewer role; canonical publication requires the publisher role.</p>
+            <button type="button" onClick={() => connect()} className="mt-3 inline-flex h-9 items-center gap-2 rounded-lg bg-[#c92d33] px-4 text-[10px] font-semibold text-white transition hover:bg-[#dc373d]">
+              Load review inbox <ArrowUpRight className="size-3.5" />
             </button>
-          </form>
-          <p className="mt-4 border-t border-white/[0.06] pt-4 text-[10px] leading-relaxed text-zinc-600">
-            The token is sent only to this application server and stays in this browser tab&apos;s memory. It is not saved to local storage or cookies. Use this review tool only over HTTPS.
-          </p>
+          </div>
         </section>
       ) : (
         <>
@@ -316,7 +296,7 @@ export function ReviewInbox() {
                 {statusOptions.map((option) => (
                   <button key={option.value} type="button" onClick={() => {
                     setStatus(option.value);
-                    void loadCandidates(token, option.value, appliedQuery, 1);
+                    void loadCandidates(option.value, appliedQuery, 1);
                   }} aria-pressed={status === option.value} className={`h-8 rounded-md border px-3 text-[10px] font-medium transition ${status === option.value ? "border-red-500/30 bg-red-500/[0.1] text-red-200" : "border-white/[0.07] text-zinc-500 hover:bg-white/[0.035] hover:text-zinc-200"}`}>
                     {option.label}
                   </button>
@@ -513,8 +493,8 @@ export function ReviewInbox() {
             <div className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#101013] px-4 py-3">
               <span className="text-[10px] text-zinc-600">Page {pagination.page} of {pagination.totalPages} · {pagination.total.toLocaleString("en-US")} candidates</span>
               <div className="flex gap-2">
-                <button type="button" disabled={pagination.page <= 1 || loading} onClick={() => void loadCandidates(token, status, appliedQuery, pagination.page - 1)} className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.08] px-2.5 text-[10px] text-zinc-400 disabled:opacity-30"><ArrowDownRight className="size-3 rotate-90" /> Previous</button>
-                <button type="button" disabled={pagination.page >= pagination.totalPages || loading} onClick={() => void loadCandidates(token, status, appliedQuery, pagination.page + 1)} className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.08] px-2.5 text-[10px] text-zinc-400 disabled:opacity-30">Next <ArrowUpRight className="size-3 rotate-90" /></button>
+                <button type="button" disabled={pagination.page <= 1 || loading} onClick={() => void loadCandidates(status, appliedQuery, pagination.page - 1)} className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.08] px-2.5 text-[10px] text-zinc-400 disabled:opacity-30"><ArrowDownRight className="size-3 rotate-90" /> Previous</button>
+                <button type="button" disabled={pagination.page >= pagination.totalPages || loading} onClick={() => void loadCandidates(status, appliedQuery, pagination.page + 1)} className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.08] px-2.5 text-[10px] text-zinc-400 disabled:opacity-30">Next <ArrowUpRight className="size-3 rotate-90" /></button>
               </div>
             </div>
           ) : null}
