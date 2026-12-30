@@ -670,7 +670,7 @@
   function renderActivity(items) {
     if (!items.length) return '<div class="activity-empty"><strong>No activity recorded</strong></div>';
     return '<div class="source-list">' + items.map((item) => {
-      const [state, klass] = statusLabel(item.status);
+      const [state, klass] = item.local ? ["LOCAL NOTE", "review"] : statusLabel(item.status);
       return `<div class="source-row"><div><div class="source-name">${escapeHtml(item.source || item.connector || "Import run")}</div><div class="source-type">${escapeHtml(item.startedAt || item.createdAt || "Date not recorded")}</div></div><span class="source-state ${klass}">${state}</span></div>`;
     }).join("") + '</div>';
   }
