@@ -521,6 +521,21 @@ try {
   );
 
 
+  const igdbOnlyEvidence = await client.query(
+    "SELECT evidence_record_id::text FROM gia.external_entity_candidates WHERE id = $1::uuid",
+    [igdbCandidateId],
+  );
+  await assert.rejects(
+    () => linkExternalEntityCandidateOnClient(client, {
+      candidateId: igdbCandidateId,
+      canonicalEntityId: gameId,
+      evidenceRecordId: igdbOnlyEvidence.rows[0].evidence_record_id,
+      reviewerLabel: "CI rejected evidence linker",
+    }),
+    (error) => error?.code === "link_evidence_blocked",
+    "The candidate's own IGDB evidence must not be sufficient to link it to a canonical entity.",
+  );
+
   const reviewedGameLink = await linkExternalEntityCandidateOnClient(client, {
     candidateId: igdbCandidateId,
     canonicalEntityId: gameId,
