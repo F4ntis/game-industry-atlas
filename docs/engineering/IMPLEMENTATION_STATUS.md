@@ -1,5 +1,21 @@
 # Implementation status
 
+## Current milestone: source-backed workspace foundation and functional static clients
+
+### Static web and Windows clients
+- [x] Static browser workspace with all 18 catalogue and industry modules, responsive navigation, map, snapshot status and accessible search.
+- [x] Device-local CRUD across catalogue directories, with local records kept separate from reviewed public snapshot records.
+- [x] JSON backup import/export with record-ID merging, directory search/filtering, sortable columns and filtered CSV export.
+- [x] Local developer/publisher coordinates can appear on the map only when valid coordinates are entered; they remain explicitly local and unverified.
+- [x] Public snapshot refresh on launch, manual refresh, and 30-minute polling while the page is visible; failed refreshes preserve the last known snapshot.
+- [x] PWA shell and last valid public snapshot caching, with authenticated/API routes excluded from the service-worker cache.
+- [x] Tauri Windows wrapper and original-logo installer icon generation are included in the open feature PR.
+- [ ] Windows installer build and install/launch smoke test must pass on the final release commit.
+- [ ] Signed in-app updater release is not enabled until the repository public-key variable and private signing secret are configured.
+
+### Release 1.0 readiness
+The current static client is a usable offline/local workspace, not the complete shared production platform. The checked-in public snapshot is intentionally empty (`static-preview`); the server-backed capabilities below are not considered shipped until the required hosting, credentials, data and operational checks are completed. See [Version 1.0 release criteria](../product/V1.0_RELEASE_CRITERIA.md).
+
 ## Current milestone: source-backed industry intelligence dashboard
 
 ### Completed
