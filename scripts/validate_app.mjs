@@ -77,6 +77,7 @@ const requiredDatabaseFiles = [
   "src/country-reference.ts",
   "src/game-lineage.ts",
   "src/newsroom-editorial.ts",
+  "src/external-candidates.ts",
   "scripts/seed-countries.mjs",
   "scripts/migrate.mjs",
   "scripts/smoke-test.mjs",
@@ -89,6 +90,8 @@ const requiredDatabaseFiles = [
   "migrations/007_game_lineage_relations.sql",
   "migrations/008_news_editorial_events.sql",
   "migrations/009_game_lineage_bulk_import.sql",
+  "migrations/010_igdb_discovery_candidates.sql",
+  "src/external-candidates.ts",
 ];
 const requiredOperationExports = [
   "listAwardResults",
@@ -137,8 +140,13 @@ const requiredWorkerFiles = [
   "src/commands/wikidata-discovery.ts",
   "src/connectors/wikidata/query.ts",
   "src/connectors/wikidata/normalize.ts",
+  "src/connectors/igdb/client.ts",
+  "src/connectors/igdb/normalize.ts",
+  "src/commands/igdb-discovery.ts",
   "test/wikidata-query.test.mjs",
   "test/wikidata-normalize.test.mjs",
+  "test/igdb-client.test.mjs",
+  "test/igdb-normalize.test.mjs",
 ];
 
 for (const relative of requiredWebFiles) {
@@ -178,6 +186,9 @@ if (!databasePackage.exports?.["./operations"]?.types || !databasePackage.export
 if (!databasePackage.exports?.["./game-lineage"]?.types || !databasePackage.exports?.["./game-lineage"]?.default) {
   errors.push("Database game-lineage subpath exports are missing");
 }
+if (!databasePackage.exports?.["./external-candidates"]?.types || !databasePackage.exports?.["./external-candidates"]?.default) {
+  errors.push("Database external-candidates subpath exports are missing");
+}
 if (workerPackage.name !== "@gia/worker" || workerPackage.dependencies?.["@gia/database"] !== "0.1.0") {
   errors.push("Worker workspace package name or database dependency is incorrect");
 }
@@ -192,6 +203,12 @@ if (!packageJson.scripts?.["db:migrate"] || !packageJson.scripts?.["db:test"]) {
 }
 if (!packageJson.scripts?.["wikidata:preview"] || !packageJson.scripts?.["wikidata:stage"] || !packageJson.scripts?.["wikidata:test"]) {
   errors.push("Root Wikidata preview, stage and test scripts are missing");
+}
+if (!packageJson.scripts?.["igdb:preview"] || !packageJson.scripts?.["igdb:stage"] || !packageJson.scripts?.["igdb:test"]) {
+  errors.push("Root IGDB preview, stage and test scripts are missing");
+}
+if (!workerPackage.scripts?.["igdb:preview"] || !workerPackage.scripts?.["igdb:stage"]) {
+  errors.push("Worker IGDB preview or stage command is missing");
 }
 if (!packageJson.scripts?.typecheck?.includes("--workspace @gia/worker")) {
   errors.push("Root typecheck must include the worker workspace");
@@ -266,7 +283,7 @@ const migrationDirectory = path.join(database, "migrations");
 if (fs.existsSync(migrationDirectory)) {
   const migrations = fs.readdirSync(migrationDirectory).filter((name) => name.endsWith(".sql")).sort();
   if (
-    migrations.length !== 9 ||
+    migrations.length !== 10 ||
     migrations[0] !== "001_core.sql" ||
     migrations[1] !== "002_industry_intelligence.sql" ||
     migrations[2] !== "003_source_import_candidates.sql" ||
@@ -275,9 +292,10 @@ if (fs.existsSync(migrationDirectory)) {
     migrations[5] !== "006_country_reference_evidence.sql" ||
     migrations[6] !== "007_game_lineage_relations.sql" ||
     migrations[7] !== "008_news_editorial_events.sql" ||
-    migrations[8] !== "009_game_lineage_bulk_import.sql"
+    migrations[8] !== "009_game_lineage_bulk_import.sql" ||
+    migrations[9] !== "010_igdb_discovery_candidates.sql"
   ) {
-    errors.push("Expected exactly nine ordered foundation SQL migrations");
+    errors.push("Expected exactly ten ordered foundation SQL migrations");
   }
   for (const name of migrations) {
     if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(name)) errors.push("Invalid migration filename: " + name);
