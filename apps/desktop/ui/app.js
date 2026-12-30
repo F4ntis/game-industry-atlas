@@ -1,4 +1,4 @@
-import { escapeHtml, formatMoney, normalizeBackendUrl, safeGgDealsUrl } from "./core.js";
+import { escapeHtml, formatMoney, normalizeBackendUrl, safeExternalUrl, safeGgDealsUrl } from "./core.js";
 
 const STORAGE_KEY = "gia.desktop.backendUrl";
 const main = document.getElementById("app-main");
@@ -112,7 +112,8 @@ function directoryView(kind) {
     '" maxlength="100" placeholder="Search '+config.title.toLowerCase()+'" aria-label="Search '+config.title+'"><button class="button" type="submit">Search</button></form>';
   return heading(config.eyebrow,config.title,config.description)+
     '<div class="toolbar">'+search+'<span class="tag">'+config.label+'</span></div>'+
-    '<section class="panel" id="directory-panel"><div class="loading-state"><span class="loader"></span><p>Loading catalogue records</p></div></section>';
+    '<section class="panel" id="directory-panel"><div class="loading-state"><span class="loader"></span><p>Loading catalogue records</p></div></section>'+
+    '<div id="profile-result" aria-live="polite"></div>';
 }
 
 function renderPager(pagination) {
@@ -132,14 +133,15 @@ function directoryRows(kind,items) {
   let columns,rows;
   if (kind==="games") {
     columns=["Game","Development status","Platforms","Developers","First release"];
-    rows=items.map(item=>'<tr><td>'+escapeHtml(item.title)+(item.slug?'<span class="sub-cell">'+escapeHtml(item.slug)+'</span>': '')+
+    rows=items.map(item=>'<tr><td><button class="record-open" type="button" data-profile-kind="games" data-profile-id="'+escapeHtml(item.slug||item.id)+'">'+escapeHtml(item.title)+'</button>'+(item.slug?'<span class="sub-cell">'+escapeHtml(item.slug)+'</span>': '')+
       '</td><td><span class="tag">'+escapeHtml(String(item.developmentStatus||"unknown").replaceAll("_"," "))+'</span></td><td>'+
       escapeHtml((item.platforms||[]).slice(0,4).join(", ")||"—")+'</td><td>'+
       escapeHtml((item.developers||[]).slice(0,2).map(person=>person.name).join(", ")||"—")+'</td><td>'+
       escapeHtml(item.firstReleaseDate||"—")+'</td></tr>').join("");
   } else {
     columns=["Organisation","Location","Type","Operating status","Roles"];
-    rows=items.map(item=>'<tr><td>'+escapeHtml(item.displayName)+(item.legalName?'<span class="sub-cell">'+escapeHtml(item.legalName)+'</span>':'')+
+    const profileKind=kind==="developers"?"developers":"publishers";
+    rows=items.map(item=>'<tr><td><button class="record-open" type="button" data-profile-kind="'+profileKind+'" data-profile-id="'+escapeHtml(item.slug||item.id)+'">'+escapeHtml(item.displayName)+'</button>'+(item.legalName?'<span class="sub-cell">'+escapeHtml(item.legalName)+'</span>':'')+
       '</td><td>'+escapeHtml([item.cityName,item.countryName].filter(Boolean).join(", ")||"—")+'</td><td>'+
       escapeHtml(item.unitType||"—")+'</td><td><span class="tag">'+escapeHtml(String(item.operatingStatus||"unknown").replaceAll("_"," "))+
       '</span></td><td>'+escapeHtml((item.roles||[]).join(", ")||"—")+'</td></tr>').join("");
@@ -154,7 +156,7 @@ function pricesView() {
     '<div class="toolbar" style="margin-top:16px"><form class="search-form" id="directory-search"><input class="input" name="q" value="'+
     escapeHtml(state.query)+'" maxlength="100" placeholder="Search games for a price check" aria-label="Search games for a price check"><button class="button" type="submit">Search</button></form><span class="tag">REGION: PL</span></div>'+
     '<section class="panel" id="directory-panel"><div class="loading-state"><span class="loader"></span><p>Loading games</p></div></section>'+
-    '<div id="price-result"></div><div class="price-attribution"><span>Price data provided by GG.deals. Values are refreshed by the provider; check the linked source for the current offer.</span><a class="inline-link" href="https://gg.deals/" target="_blank" rel="noopener noreferrer">GG.deals — data source ↗</a></div>';
+    '<div id="profile-result" aria-live="polite"></div><div id="price-result"></div><div class="price-attribution"><span>Price data provided by GG.deals. Values are refreshed by the provider; check the linked source for the current offer.</span><a class="inline-link" href="https://gg.deals/" target="_blank" rel="noopener noreferrer">GG.deals — data source ↗</a></div>';
 }
 
 function settingsItem(title,detail) {
@@ -258,6 +260,120 @@ async function loadDirectory(kind,page=state.page) {
   }
 }
 
+
+function evidenceLink(source) {
+  if (!source) return "";
+  const name=escapeHtml(source.sourceName||"Source");
+  const url=safeExternalUrl(source.evidenceUrl);
+  return url
+    ? '<a class="profile-source" href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">'+name+' ↗</a>'
+    : '<span class="profile-source muted">'+name+'</span>';
+}
+
+function profileSection(title,content) {
+  if (!content) return "";
+  return '<section class="profile-section"><h3>'+escapeHtml(title)+'</h3>'+content+'</section>';
+}
+
+function profileTable(headers,rows) {
+  if (!rows.length) return '<p class="profile-empty">No verified records are available.</p>';
+  return '<div class="table-wrap profile-table-wrap"><table class="data-table"><thead><tr>'+
+    headers.map(header=>'<th>'+escapeHtml(header)+'</th>').join("")+
+    '</tr></thead><tbody>'+rows.join("")+'</tbody></table></div>';
+}
+
+function renderGameProfile(profile) {
+  const website=safeExternalUrl(profile.officialWebsiteUrl);
+  const genres=(profile.genres||[]).map(item=>'<span class="profile-chip">'+escapeHtml(item.name)+'</span>').join("");
+  const aliases=(profile.aliases||[]).map(item=>'<div class="profile-list-item"><div><strong>'+escapeHtml(item.alias)+'</strong><small>'+
+    escapeHtml([item.languageTag,item.aliasKind].filter(Boolean).join(" · ")||"Alternative title")+
+    '</small></div>'+evidenceLink(item.source)+'</div>').join("");
+  const credits=(profile.developersAndPublishers||[]).map(item=>'<tr><td>'+escapeHtml(item.organizationName)+
+    '</td><td>'+escapeHtml(item.role.replaceAll("_"," "))+'</td><td>'+escapeHtml(item.validFrom||"—")+
+    '</td><td>'+evidenceLink(item.source)+'</td></tr>');
+  const releases=(profile.releases||[]).map(item=>'<tr><td>'+escapeHtml(item.platformName)+
+    '</td><td>'+escapeHtml(item.countryName||"—")+'</td><td>'+escapeHtml(item.releaseDate||"—")+
+    '</td><td>'+escapeHtml(item.editionName||"—")+'</td><td><span class="tag">'+escapeHtml(item.releaseStatus.replaceAll("_"," "))+
+    '</span></td><td>'+evidenceLink(item.source)+'</td></tr>');
+  const franchises=(profile.franchises||[]).map(item=>'<div class="profile-list-item"><div><strong>'+escapeHtml(item.franchiseName)+
+    '</strong><small>'+escapeHtml([item.franchiseKind,item.relationKind,item.sequenceOrder===null?"":("Entry "+item.sequenceOrder)].filter(Boolean).join(" · "))+
+    '</small></div>'+evidenceLink(item.source)+'</div>').join("");
+  const lineage=(profile.lineage||[]).map(item=>'<div class="profile-list-item"><div><strong>'+escapeHtml(item.relatedGameTitle)+
+    '</strong><small>'+escapeHtml(item.direction+" · "+item.relationKind.replaceAll("_"," "))+
+    '</small></div>'+evidenceLink(item.source)+'</div>').join("");
+  return '<section class="profile-panel"><div class="profile-header"><div><p class="eyebrow">VERIFIED GAME PROFILE</p><h2>'+
+    escapeHtml(profile.title)+'</h2><p>'+escapeHtml([profile.gameType.replaceAll("_"," "),profile.developmentStatus.replaceAll("_"," "),profile.slug].filter(Boolean).join(" · "))+
+    '</p></div><div class="profile-header-actions">'+(website?'<a class="button subtle" href="'+escapeHtml(website)+'" target="_blank" rel="noopener noreferrer">Official website ↗</a>':'')+
+    '<button class="icon-button" type="button" data-action="close-profile" aria-label="Close profile">×</button></div></div>'+
+    '<div class="profile-body">'+
+      (profile.description?'<p class="profile-description">'+escapeHtml(profile.description)+'</p>':'<p class="profile-empty">No approved public description is available.</p>')+
+      '<div class="profile-facts">'+
+        '<div><span>First announced</span><strong>'+escapeHtml(profile.firstAnnouncedOn||"Not verified")+'</strong></div>'+
+        '<div><span>Identity verified</span><strong>'+escapeHtml(profile.identityVerifiedAt?new Date(profile.identityVerifiedAt).toLocaleDateString():"Not verified")+'</strong></div>'+
+        '<div><span>Game type</span><strong>'+escapeHtml(profile.gameType.replaceAll("_"," "))+'</strong></div>'+
+      '</div>'+
+      profileSection("Genres",genres?'<div class="profile-chips">'+genres+'</div>':"")+
+      profileSection("Development and publishing credits",profileTable(["Organisation","Role","From","Evidence"],credits))+
+      profileSection("Release history",profileTable(["Platform","Country","Release date","Edition","Status","Evidence"],releases))+
+      profileSection("Franchises",franchises)+
+      profileSection("Related games",lineage)+
+      profileSection("Alternative titles",aliases)+
+    '</div></section>';
+}
+
+function renderOrganizationProfile(profile,kind) {
+  const website=safeExternalUrl(profile.websiteUrl);
+  const locations=(profile.locations||[]).map(item=>'<div class="profile-list-item"><div><strong>'+
+    escapeHtml([item.cityName,item.countryName].filter(Boolean).join(", ")||item.locationKind.replaceAll("_"," "))+
+    '</strong><small>'+escapeHtml(item.locationKind.replaceAll("_"," ")+" · "+item.coordinatePrecision.replaceAll("_"," "))+
+    '</small></div>'+evidenceLink(item.source)+'</div>').join("");
+  const credits=(profile.gameCredits||[]).map(item=>'<tr><td>'+escapeHtml(item.gameTitle)+
+    '</td><td>'+escapeHtml(item.role.replaceAll("_"," "))+'</td><td>'+escapeHtml(item.validFrom||"—")+
+    '</td><td>'+escapeHtml(item.validUntil||"—")+'</td><td>'+evidenceLink(item.source)+'</td></tr>');
+  const relationships=(profile.relationships||[]).map(item=>'<div class="profile-list-item"><div><strong>'+
+    escapeHtml(item.organizationName)+'</strong><small>'+escapeHtml(item.direction+" · "+item.relationshipType.replaceAll("_"," "))+
+    '</small></div>'+evidenceLink(item.source)+'</div>').join("");
+  return '<section class="profile-panel"><div class="profile-header"><div><p class="eyebrow">'+
+    (kind==="developers"?"DEVELOPER PROFILE":"PUBLISHER PROFILE")+'</p><h2>'+escapeHtml(profile.displayName)+'</h2><p>'+
+    escapeHtml([profile.unitType.replaceAll("_"," "),profile.operatingStatus.replaceAll("_"," "),profile.slug].filter(Boolean).join(" · "))+
+    '</p></div><div class="profile-header-actions">'+(website?'<a class="button subtle" href="'+escapeHtml(website)+'" target="_blank" rel="noopener noreferrer">Official website ↗</a>':'')+
+    '<button class="icon-button" type="button" data-action="close-profile" aria-label="Close profile">×</button></div></div>'+
+    '<div class="profile-body">'+
+      (profile.description?'<p class="profile-description">'+escapeHtml(profile.description)+'</p>':'<p class="profile-empty">No approved public description is available.</p>')+
+      '<div class="profile-facts">'+
+        '<div><span>Founded</span><strong>'+escapeHtml(profile.foundedOn||"Not verified")+'</strong></div>'+
+        '<div><span>Legal entity</span><strong>'+escapeHtml(profile.legalName||"Not linked")+'</strong></div>'+
+        '<div><span>Jurisdiction</span><strong>'+escapeHtml(profile.jurisdictionCountry||"Not verified")+'</strong></div>'+
+        '<div><span>Roles</span><strong>'+escapeHtml((profile.roles||[]).join(", ")||"Not specified")+'</strong></div>'+
+      '</div>'+
+      profileSection("Public locations",locations)+
+      profileSection("Game credits",profileTable(["Game","Role","From","Until","Evidence"],credits))+
+      profileSection("Company relationships",relationships)+
+      '<p class="profile-verification">Last verified: '+escapeHtml(profile.lastVerifiedAt?new Date(profile.lastVerifiedAt).toLocaleDateString():"Not available")+'</p>'+
+    '</div></section>';
+}
+
+async function showProfile(kind,identifier,button) {
+  const target=document.getElementById("profile-result");
+  if (!target || !identifier) return;
+  document.querySelectorAll("[data-profile-id]").forEach(node=>node.classList.remove("selected"));
+  if (button) button.classList.add("selected");
+  target.innerHTML='<div class="profile-loading"><span class="loader"></span><span>Loading verified profile…</span></div>';
+  target.scrollIntoView({behavior:"smooth",block:"nearest"});
+  try {
+    const params=new URLSearchParams({kind,id:identifier});
+    const response=await apiRequest("/api/desktop/profile?"+params.toString());
+    const profile=response.data;
+    if (!profile) {
+      target.innerHTML='<div class="notice">No public profile is available for this record.</div>';
+      return;
+    }
+    target.innerHTML=kind==="games"?renderGameProfile(profile):renderOrganizationProfile(profile,kind);
+  } catch(error) {
+    target.innerHTML='<div class="notice error">'+escapeHtml(error.message||"The profile could not be loaded.")+'</div>';
+  }
+}
+
 async function showPrice(gameId,title,button) {
   const target=document.getElementById("price-result");
   if (!target) return;
@@ -310,7 +426,18 @@ document.addEventListener("click",async event=>{
     }
     return;
   }
+  const profileButton=event.target.closest("[data-profile-id]");
+  if (profileButton) {
+    showProfile(profileButton.dataset.profileKind,profileButton.dataset.profileId,profileButton);
+    return;
+  }
   const action=event.target.closest("[data-action]");
+  if (action && action.dataset.action==="close-profile") {
+    const target=document.getElementById("profile-result");
+    if (target) target.innerHTML="";
+    document.querySelectorAll("[data-profile-id]").forEach(node=>node.classList.remove("selected"));
+    return;
+  }
   if (action) {
     if (action.dataset.action==="settings") setView("settings");
     if (action.dataset.action==="disconnect") {
