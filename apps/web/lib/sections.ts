@@ -205,7 +205,7 @@ export const sectionConfigs: Record<string, SectionConfig> = {
     icon: Database,
     dataScope: "Connectors, source policies, rights, quotas and freshness rules",
     capabilities: ["Connector health", "Attribution and retention policies", "Per-source freshness status"],
-    columns: ["Source", "Connector", "Rights review", "Last sync", "Health"],
+    columns: ["Source", "Category", "Licence", "Redistribution", "Latest run"],
     emptyTitle: "No data connectors are active",
     emptyDescription: "Connectors will be enabled one by one after API, attribution, retention, rate-limit and redistribution checks.",
   },
