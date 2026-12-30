@@ -20,6 +20,7 @@ REQUIRED = [
     "docs/engineering/DATABASE_FOUNDATION.md", "docs/engineering/DIRECTORY_API.md",
     "docs/engineering/WORLD_MAP.md",
     "docs/engineering/GITHUB_PAGES.md",
+    "docs/engineering/WINDOWS_DESKTOP_APP.md",
     "docs/engineering/WIKIDATA_DISCOVERY.md",
     "docs/engineering/CANDIDATE_REVIEW.md",
     "docs/engineering/OPERATIONS_DASHBOARD.md",
