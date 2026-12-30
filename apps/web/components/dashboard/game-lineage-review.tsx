@@ -326,7 +326,7 @@ export function GameLineageReview() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-medium text-white">Add a game relationship</h2>
-                <p className="mt-1 text-xs text-zinc-500">Use canonical game UUIDs and an existing evidence record UUID. This action only creates a pending item.</p>
+                <p className="mt-1 text-xs text-zinc-500">Search for the two canonical games and the supporting evidence record. This action only creates a pending item.</p>
               </div>
               <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] px-2.5 text-[10px] text-zinc-400 hover:text-white disabled:opacity-40">
                 <RefreshCw className={"size-3 " + (loading ? "animate-spin" : "")} /> Refresh
