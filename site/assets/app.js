@@ -557,6 +557,7 @@
               <span id="snapshot-status-label">Static snapshot</span>
               <strong id="snapshot-status-time">Loading data status…</strong>
             </div>
+            <button type="button" class="small-button snapshot-refresh-control" id="snapshot-refresh">Refresh data</button>
             <button type="button" class="small-button desktop-update-check" id="desktop-update-check" hidden>Check for updates</button>
             <span class="topbar-separator"></span>
             <span class="topbar-project">OPEN DATA · SOURCE FIRST</span>
@@ -1087,7 +1088,7 @@
   }
 
   async function refreshSnapshot({ initial = false } = {}) {
-    if (snapshotRefreshInFlight) return false;
+    if (snapshotRefreshInFlight || document.querySelector(".local-record-dialog[open]")) return false;
     snapshotRefreshInFlight = true;
     try {
       const response = await fetch(DATA_URL, {
@@ -1141,6 +1142,21 @@
       document.querySelector("#mobile-overlay")?.classList.remove("is-visible");
       document.querySelector("#mobile-toggle")?.setAttribute("aria-expanded", "false");
       document.querySelector("#search-results")?.classList.remove("is-open");
+    }
+  });
+
+  document.addEventListener("click", async (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const button = target.closest("#snapshot-refresh");
+    if (!button) return;
+    button.disabled = true;
+    button.textContent = "Refreshing…";
+    await refreshSnapshot();
+    const currentButton = document.querySelector("#snapshot-refresh");
+    if (currentButton) {
+      currentButton.disabled = false;
+      currentButton.textContent = "Refresh data";
     }
   });
 
