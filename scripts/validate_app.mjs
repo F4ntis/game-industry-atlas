@@ -265,8 +265,11 @@ if (!workerPackage.scripts?.typecheck || !workerPackage.scripts?.test || !worker
 if (databasePackage.name !== "@gia/database" || databasePackage.dependencies?.pg !== "8.23.1") {
   errors.push("Database workspace package name or pg driver version is incorrect");
 }
-const desktopCargoVersion = desktopCargo.match(/^version\\s*=\\s*"([^"]+)"/m)?.[1];
-if (desktopPackage.name !== "@gia/desktop" || !/^\\d+\\.\\d+\\.\\d+$/.test(desktopPackage.version || "")) {
+const desktopCargoVersion = desktopCargo.split("\n").find((line) => line.startsWith('version = "'))?.split('"')[1];
+const desktopVersionParts = String(desktopPackage.version || "").split(".");
+const validDesktopVersion = desktopVersionParts.length === 3
+  && desktopVersionParts.every((part) => part.length > 0 && Number.isInteger(Number(part)) && String(Number(part)) === part);
+if (desktopPackage.name !== "@gia/desktop" || !validDesktopVersion) {
   errors.push("Desktop workspace package name or semantic version is incorrect");
 }
 if (desktopPackage.devDependencies?.["@tauri-apps/cli"] !== "2.13.1") {
