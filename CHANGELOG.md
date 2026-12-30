@@ -1,3 +1,13 @@
+## [0.9.27] - 2026-12-30
+
+### Changed
+- Corrected the README release badge to match the actually published Windows release (`desktop-v0.1.0`).
+- Aligned the updater changelog entry with the prepared 0.2.0 bootstrap and its signing-key prerequisite.
+- Added explicit version 1.0 acceptance criteria for public clients, production backend, data coverage, source governance and operations.
+
+### Validation
+- Documentation, web and static-site checks are running against the updated feature branch.
+
 # Changelog
 
 ## [0.9.26] - 2026-12-30
