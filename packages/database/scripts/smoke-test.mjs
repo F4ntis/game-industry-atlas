@@ -37,8 +37,8 @@ try {
   );
   assert.deepEqual(
     migrations.rows.map((row) => row.migration_id),
-    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql", "010_igdb_discovery_candidates.sql", "011_external_entity_candidate_review_audit.sql", "012_external_entity_candidate_canonical_links.sql", "013_external_entity_candidate_canonical_publication.sql", "014_data_source_policy_governance.sql", "015_official_page_discovery.sql", "016_official_field_proposals.sql", "017_user_accounts_and_roles.sql", "018_news_editorial_actor_identity.sql"],
-    "Core, source-import, official field proposal, user-access and newsroom identity migrations must be applied",
+    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql", "010_igdb_discovery_candidates.sql", "011_external_entity_candidate_review_audit.sql", "012_external_entity_candidate_canonical_links.sql", "013_external_entity_candidate_canonical_publication.sql", "014_data_source_policy_governance.sql", "015_official_page_discovery.sql", "016_official_field_proposals.sql", "017_user_accounts_and_roles.sql", "018_news_editorial_actor_identity.sql", "019_wikidata_candidate_review_identity.sql"],
+    "Core, source-import, official field proposal, user access, newsroom identity and Wikidata review identity migrations must be applied",
   );
 
   const igdbSourceLookup = await client.query(
@@ -360,6 +360,27 @@ try {
   assert.ok(reviewResult, "A pending candidate should accept one review decision");
   assert.equal(reviewResult.reviewStatus, "approved");
   assert.equal(reviewResult.resolvedOrganizationUnitId, studioId);
+  assert.equal(reviewResult.reviewedByLabel, "ci-wikidata-reviewer");
+  const wikidataReviewEvents = await client.query(
+    "SELECT from_status, to_status, reviewer_label, review_note FROM gia.source_import_candidate_review_events WHERE candidate_id = $1 ORDER BY created_at",
+    [candidateLookup.rows[0].id],
+  );
+  assert.deepEqual(wikidataReviewEvents.rows, [{
+    from_status: "pending",
+    to_status: "approved",
+    reviewer_label: "ci-wikidata-reviewer",
+    review_note: "CI reviewer decision",
+  }], "Wikidata candidate decisions must record the authenticated reviewer.");
+  await client.query("SAVEPOINT wikidata_review_audit_immutable");
+  await assert.rejects(
+    () => client.query(
+      "UPDATE gia.source_import_candidate_review_events SET review_note = 'Tampered' WHERE candidate_id = $1",
+      [candidateLookup.rows[0].id],
+    ),
+    /append-only/i,
+    "Wikidata review audit events must reject updates.",
+  );
+  await client.query("ROLLBACK TO SAVEPOINT wikidata_review_audit_immutable");
 
   const { publishApprovedImportCandidateOnClient } = await import("../src/import-candidates.ts");
   await assert.rejects(
@@ -453,12 +474,12 @@ try {
   assert.equal(pendingLookup.rows[0].review_status, "pending");
   const rejectedResult = await reviewImportCandidate(
     pendingLookup.rows[0].id,
-    { reviewStatus: "rejected", reviewNote: "Synthetic CI rejection test" },
+    { reviewStatus: "rejected", reviewerLabel: "ci-wikidata-reviewer", reviewNote: "Synthetic CI rejection test" },
     client,
   );
   assert.equal(rejectedResult?.reviewStatus, "rejected");
   assert.equal(
-    await reviewImportCandidate(pendingLookup.rows[0].id, { reviewStatus: "approved" }, client),
+    await reviewImportCandidate(pendingLookup.rows[0].id, { reviewStatus: "approved", reviewerLabel: "ci-wikidata-reviewer" }, client),
     null,
     "A reviewed candidate must not accept a second decision",
   );
@@ -479,7 +500,7 @@ try {
   );
   await reviewImportCandidate(
     createCandidateRow.rows[0].id,
-    { reviewStatus: "approved", reviewNote: "Synthetic create-publication test" },
+    { reviewStatus: "approved", reviewerLabel: "ci-wikidata-reviewer", reviewNote: "Synthetic create-publication test" },
     client,
   );
   const createdPublication = await publishApprovedImportCandidateOnClient(client, createCandidateRow.rows[0].id);
@@ -1922,6 +1943,7 @@ try {
   const gameUpdates = await listPublishedNews({ gameOnly: true }, client);
   assert.equal(gameUpdates.total, 1);
   const withdrawnNews = await reviewNewsItemOnClient(client, {
+    actorUserId: newsroomActorId,
     newsItemId: newsId,
     action: "withdraw",
     reviewNote: "Synthetic withdrawal test after public listing assertions.",
