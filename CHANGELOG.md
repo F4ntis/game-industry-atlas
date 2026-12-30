@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.9.15] - 2026-12-30
+
+### Added
+- Evidence-backed one-time linking from approved IGDB game/company candidates to existing canonical games and organization units.
+- Canonical target and eligible first-party/manual evidence search in the protected external-candidate review panel.
+- IGDB external identifier registration, approved field evidence and link audit records, with conflict and duplicate-link protection.
+
+### Data quality and rights
+- Canonical links require separate allowed evidence from an enabled, reviewed official API, official website, public register or manual source.
+- The IGDB candidate's own secondary evidence cannot verify its canonical identity.
+- Linking updates only the external identifier and candidate resolution metadata; it never copies candidate attributes into canonical records and does not publish unmatched candidates.
+- Added PostgreSQL coverage for game/company links, rights/evidence gates, one-time enforcement and provenance.
+
 ## [0.9.14] - 2026-12-30
 
 ### Added
