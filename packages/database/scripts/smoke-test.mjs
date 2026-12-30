@@ -37,7 +37,7 @@ try {
   );
   assert.deepEqual(
     migrations.rows.map((row) => row.migration_id),
-    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql", "010_igdb_discovery_candidates.sql", "011_external_entity_candidate_review_audit.sql", "012_external_entity_candidate_canonical_links.sql", "013_external_entity_candidate_canonical_publication.sql"],
+    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql", "010_igdb_discovery_candidates.sql", "011_external_entity_candidate_review_audit.sql", "012_external_entity_candidate_canonical_links.sql", "013_external_entity_candidate_canonical_publication.sql", "014_data_source_policy_governance.sql"],
     "Core, intelligence and source-import migrations must be applied",
   );
 
@@ -51,6 +51,120 @@ try {
   assert.equal(igdbSourceLookup.rows[0]?.policy_reviewed_at, null);
 
   const { listDataSources, listIngestionActivity } = await import("../src/operations.ts");
+
+  const {
+    SourceGovernanceError,
+    listSourceGovernanceSources,
+    listSourcePolicyEvents,
+    registerDataSourceOnClient,
+    reviewDataSourcePolicyOnClient,
+    setDataSourceEnabledOnClient,
+  } = await import("../src/source-governance.ts");
+
+  const governedSource = await registerDataSourceOnClient(client, {
+    sourceKey: "ci-source-governance",
+    displayName: "CI Source Governance Fixture",
+    sourceCategory: "official_website",
+    baseUrl: "https://source.example.invalid",
+    termsUrl: null,
+    licenseName: null,
+    licenseUrl: null,
+    accessModel: "public_page",
+    rawRetentionMode: "metadata_only",
+    attributionRequired: false,
+    attributionText: null,
+    rateLimitPerMinute: 60,
+  }, "CI source registrar", "Register a synthetic provider for governance integration coverage.");
+  const newGovernedSource = await client.query(
+    "SELECT enabled, redistribution_status, policy_reviewed_at FROM gia.data_sources WHERE id = $1",
+    [governedSource.id],
+  );
+  assert.equal(newGovernedSource.rows[0]?.enabled, false, "New sources must always start disabled.");
+  assert.equal(newGovernedSource.rows[0]?.redistribution_status, "unknown", "New sources must always start with unknown redistribution rights.");
+  assert.equal(newGovernedSource.rows[0]?.policy_reviewed_at, null, "Registration must not impersonate a policy review.");
+
+  await assert.rejects(
+    () => setDataSourceEnabledOnClient(client, governedSource.id, true, "CI source operator", "Attempt activation before a source policy review."),
+    (error) => error instanceof SourceGovernanceError && error.code === "source_policy_blocked",
+    "Unreviewed sources must not be enabled.",
+  );
+
+  await reviewDataSourcePolicyOnClient(client, governedSource.id, {
+    redistributionStatus: "allowed",
+    termsUrl: "https://source.example.invalid/terms",
+    licenseName: "Synthetic fixture policy",
+    licenseUrl: null,
+    rawRetentionMode: "hash_only",
+    attributionRequired: true,
+    attributionText: "Synthetic CI attribution text.",
+  }, "CI policy reviewer", "Reviewed the synthetic terms fixture and recorded its test-only rights decision.");
+  const reviewedGovernedSource = await client.query(
+    "SELECT enabled, redistribution_status, policy_reviewed_at, attribution_required, attribution_text " +
+    "FROM gia.data_sources WHERE id = $1",
+    [governedSource.id],
+  );
+  assert.equal(reviewedGovernedSource.rows[0]?.enabled, false, "A policy review must not auto-enable a connector.");
+  assert.equal(reviewedGovernedSource.rows[0]?.redistribution_status, "allowed");
+  assert.ok(reviewedGovernedSource.rows[0]?.policy_reviewed_at);
+  assert.equal(reviewedGovernedSource.rows[0]?.attribution_required, true);
+  assert.equal(reviewedGovernedSource.rows[0]?.attribution_text, "Synthetic CI attribution text.");
+
+  await assert.rejects(
+    () => setDataSourceEnabledOnClient(client, governedSource.id, true, "CI source operator", "Attempt activation with missing mandatory attribution."),
+    (error) => error instanceof SourceGovernanceError && error.code === "source_policy_blocked",
+    "Missing required attribution must block activation.",
+  );
+  await setDataSourceEnabledOnClient(client, governedSource.id, true, "CI source operator", "Enable the source after the reviewed test policy and attribution were recorded.");
+  const activeGovernedSource = await client.query(
+    "SELECT enabled FROM gia.data_sources WHERE id = $1",
+    [governedSource.id],
+  );
+  assert.equal(activeGovernedSource.rows[0]?.enabled, true);
+
+  await reviewDataSourcePolicyOnClient(client, governedSource.id, {
+    redistributionStatus: "prohibited",
+    termsUrl: "https://source.example.invalid/terms",
+    licenseName: "Synthetic fixture policy",
+    licenseUrl: null,
+    rawRetentionMode: "none",
+    attributionRequired: false,
+    attributionText: null,
+  }, "CI policy reviewer", "Updated fixture terms prohibit redistribution and require the source to remain inactive.");
+  const prohibitedGovernedSource = await client.query(
+    "SELECT enabled, redistribution_status FROM gia.data_sources WHERE id = $1",
+    [governedSource.id],
+  );
+  assert.equal(prohibitedGovernedSource.rows[0]?.enabled, false, "A new policy review must revoke previous activation.");
+  assert.equal(prohibitedGovernedSource.rows[0]?.redistribution_status, "prohibited");
+  await assert.rejects(
+    () => setDataSourceEnabledOnClient(client, governedSource.id, true, "CI source operator", "Attempt to activate a source with prohibited redistribution."),
+    (error) => error instanceof SourceGovernanceError && error.code === "source_policy_blocked",
+    "Prohibited sources must not be enabled.",
+  );
+
+  const governedSources = await listSourceGovernanceSources(client);
+  assert.ok(governedSources.some((source) => source.id === governedSource.id));
+  const policyEvents = await listSourcePolicyEvents(governedSource.id, client);
+  assert.deepEqual(
+    policyEvents.map((event) => event.action).reverse(),
+    ["registered", "policy_reviewed", "enabled", "policy_reviewed"],
+    "Source registration, policy review and activation decisions must be audited.",
+  );
+  assert.equal(policyEvents[0]?.actorLabel, "CI source registrar");
+  assert.equal(policyEvents[0]?.previousState, null);
+  assert.equal(policyEvents.length, 4);
+
+  await client.query("SAVEPOINT source_policy_audit_immutable");
+  await assert.rejects(
+    () => client.query(
+      "UPDATE gia.data_source_policy_events SET rationale = 'Tampered audit record' WHERE source_id = $1",
+      [governedSource.id],
+    ),
+    /append-only/i,
+    "Source policy audit records must reject updates.",
+  );
+  await client.query("ROLLBACK TO SAVEPOINT source_policy_audit_immutable");
+
 
   const countryId = await insertId(
     "INSERT INTO gia.countries (iso_alpha2, iso_alpha3, name_en, region_name) " +
