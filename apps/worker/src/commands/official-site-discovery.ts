@@ -38,6 +38,7 @@ function parseOptions(args: string[]): Options {
     index += 1;
   }
   if (values.has("--preview") && values.has("--stage")) throw new Error("Choose either --preview or --stage.");
+  if (values.has("--help")) return { mode: values.has("--stage") ? "stage" : "preview", sourceKey: "", entityKind: "game", entityId: "", urls: [], help: true };
   const one = (key: string) => {
     const entries = values.get(key) ?? [];
     if (entries.length !== 1) throw new Error(key + " must be supplied exactly once.");
