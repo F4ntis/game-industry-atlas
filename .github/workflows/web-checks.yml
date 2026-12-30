@@ -34,7 +34,7 @@ jobs:
       - name: Build native Tauri updater bundle
         run: npm run updater:bundle
       - name: Check generated updater bundle syntax
-        run: node --check site/assets/desktop-updater.bundle.js
+        run: node --check apps/web/public/desktop/desktop-updater.bundle.js
       - name: Validate application and repository documentation
         run: |
           npm run validate:app
@@ -52,6 +52,8 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
+      - name: Build the production desktop server image
+        run: docker build --tag gia-web-runtime:ci .
 
   database:
     name: PostgreSQL and PostGIS integration tests

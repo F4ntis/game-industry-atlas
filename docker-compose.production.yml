@@ -1,0 +1,60 @@
+services:
+  database:
+    image: postgis/postgis:18-3.7
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gia
+      POSTGRES_PASSWORD: ${GIA_DB_PASSWORD:?Set GIA_DB_PASSWORD in .env.production}
+      POSTGRES_DB: gia
+    volumes:
+      - gia_production_postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gia -d gia"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks:
+      - gia_private
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_URL: postgresql://gia:${GIA_DB_PASSWORD:?Set GIA_DB_PASSWORD in .env.production}@database:5432/gia
+      DATABASE_SSL: "false"
+      AUTH_GITHUB_ID: ${AUTH_GITHUB_ID:?Set AUTH_GITHUB_ID in .env.production}
+      AUTH_GITHUB_SECRET: ${AUTH_GITHUB_SECRET:?Set AUTH_GITHUB_SECRET in .env.production}
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in .env.production}
+      AUTH_TRUST_HOST: "true"
+      GIA_BOOTSTRAP_ADMIN_GITHUB_IDS: ${GIA_BOOTSTRAP_ADMIN_GITHUB_IDS:-}
+      NEXT_PUBLIC_MAP_STYLE_URL: ${NEXT_PUBLIC_MAP_STYLE_URL:-https://tiles.openfreemap.org/styles/dark}
+    ports:
+      - "127.0.0.1:${GIA_WEB_PORT:-3000}:3000"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then(async (response) => { const data = await response.json(); process.exit(response.ok && data.database?.status === 'connected' ? 0 : 1); }).catch(() => process.exit(1));"
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+    networks:
+      - gia_private
+
+volumes:
+  gia_production_postgres_data:
+
+networks:
+  gia_private:
+    driver: bridge

@@ -71,6 +71,9 @@ const requiredWebFiles = [
   "app/(dashboard)/field-proposals/page.tsx",
   "app/(dashboard)/access-control/page.tsx",
   "components/dashboard/dashboard-shell.tsx",
+  "components/dashboard/runtime-status.tsx",
+  "public/desktop/updater-config.js",
+  "public/desktop/desktop-updater.js",
   "components/dashboard/sidebar.tsx",
   "components/dashboard/command-search.tsx",
   "components/dashboard/overview-dashboard.tsx",
@@ -280,8 +283,29 @@ if (desktopPackage.devDependencies?.["@tauri-apps/cli"] !== "2.13.1") {
 if (desktopConfig.version !== desktopPackage.version || desktopCargoVersion !== desktopPackage.version || desktopConfig.productName !== "GAME INDUSTRY ATLAS") {
   errors.push("Tauri config, Cargo crate and desktop package versions must match");
 }
-if (desktopConfig.identifier !== "com.f4ntis.gameindustryatlas" || desktopConfig.build?.frontendDist !== "../../../site") {
-  errors.push("Tauri identifier or bundled static frontend path is incorrect");
+let desktopRuntimeUrl = null;
+try {
+  desktopRuntimeUrl = new URL(desktopConfig.build?.frontendDist || "");
+} catch {
+  errors.push("Tauri must use an external HTTPS desktop runtime URL, not a local/static site path.");
+}
+if (
+  desktopConfig.identifier !== "com.f4ntis.gameindustryatlas" ||
+  !desktopRuntimeUrl ||
+  desktopRuntimeUrl.protocol !== "https:" ||
+  !desktopConfig.build?.devUrl?.startsWith("http://localhost:3000") ||
+  desktopConfig.build?.beforeDevCommand?.script !== "npm run dev --workspace @gia/web" ||
+  desktopConfig.build?.beforeDevCommand?.cwd !== "../../.."
+) {
+  errors.push("Tauri must load the HTTPS Next.js runtime and start the same Next.js server for local development.");
+}
+const previewRuntime = desktopRuntimeUrl?.hostname === "preview.invalid";
+const remoteUrls = desktopCapabilities.remote?.urls || [];
+if (!previewRuntime && !remoteUrls.includes(desktopRuntimeUrl.origin + "/*")) {
+  errors.push("Production Tauri native permissions must be restricted to the configured HTTPS runtime origin.");
+}
+if (desktopConfig.app?.security?.csp !== null || desktopCapabilities.local !== true) {
+  errors.push("Remote desktop runtime must use server-delivered security headers and retain the intended local capability.");
 }
 if (!desktopConfig.bundle?.targets?.includes("nsis")) {
   errors.push("Windows desktop bundle must include the NSIS installer target");
@@ -326,6 +350,28 @@ if (desktopCargoLock && (!desktopCargoLock.includes('name = "tauri"') || !deskto
 if (desktopPackage.scripts?.tauri !== "tauri" || !desktopPackage.scripts?.build || !desktopPackage.scripts?.dev) {
   errors.push("Desktop Tauri, build or dev scripts are missing");
 }
+if (
+  !packageJson.scripts?.["desktop:build"]?.includes("configure-desktop-target.mjs --release") ||
+  !packageJson.scripts?.["desktop:build:preview"]?.includes("configure-desktop-target.mjs --preview")
+) {
+  errors.push("Root desktop build commands must explicitly configure a live-release or preview runtime target.");
+}
+for (const relative of [
+  "scripts/configure-desktop-target.mjs",
+  "Dockerfile",
+  ".dockerignore",
+  "docker-compose.production.yml",
+  "docs/engineering/DESKTOP_LIVE_RUNTIME.md",
+]) {
+  if (!fs.existsSync(path.join(root, relative))) {
+    errors.push("Missing live desktop runtime file: " + relative);
+  }
+}
+const nextConfigText = fs.readFileSync(path.join(web, "next.config.ts"), "utf8");
+if (!nextConfigText.includes('output: "standalone"') || !nextConfigText.includes("outputFileTracingRoot")) {
+  errors.push("Next.js must be configured for standalone server deployment.");
+}
+
 if (!packageJson.scripts?.["desktop:dev"] || !packageJson.scripts?.["desktop:build"]) {
   errors.push("Root desktop development and build commands are missing");
 }
