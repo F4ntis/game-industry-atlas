@@ -264,8 +264,7 @@ export function ExternalEntityReview() {
         q: search,
       });
       const response = await fetch("/api/external-entity-review?" + params.toString(), {
-        headers: { Authorization: "Bearer " + token },
-        cache: "no-store",
+                cache: "no-store",
       });
       const payload = await response.json() as ApiResponse<LinkTarget[]>;
       if (!response.ok) throw new Error(payload.message ?? "Canonical entity search failed.");
@@ -294,8 +293,7 @@ export function ExternalEntityReview() {
     try {
       const params = new URLSearchParams({ lookup: "evidence", q: search });
       const response = await fetch("/api/external-entity-review?" + params.toString(), {
-        headers: { Authorization: "Bearer " + token },
-        cache: "no-store",
+                cache: "no-store",
       });
       const payload = await response.json() as ApiResponse<LinkEvidence[]>;
       if (!response.ok) throw new Error(payload.message ?? "Verification evidence search failed.");
