@@ -26,7 +26,7 @@ function buildMetrics(values?: OverviewMetricValues) {
     { label: "STUDIOS & PUBLISHERS", value: format(values?.organizationsIndexed), detail: values ? "Canonical directory records" : "Database not connected", icon: Building2 },
     { label: "GAMES IN LIBRARY", value: format(values?.gamesInLibrary), detail: values ? "Canonical game records" : "Database not connected", icon: Gamepad2 },
     { label: "COUNTRIES ON THE MAP", value: format(values?.countriesCovered), detail: values ? "Public, rights-cleared locations" : "Database not connected", icon: Globe2 },
-    { label: "VERIFIED CHANGES · 30D", value: format(values?.sourceBackedUpdates30d), detail: values ? "Source-backed changes in the last 30 days" : "Database not connected", icon: Activity },
+    { label: "SOURCE-BACKED CHANGES · 30D", value: format(values?.sourceBackedUpdates30d), detail: values ? "Source-backed changes in the last 30 days" : "Database not connected", icon: Activity },
   ];
 }
 
