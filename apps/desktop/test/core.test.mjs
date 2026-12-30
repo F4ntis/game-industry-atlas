@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildCatalogueParams,escapeHtml,formatMoney,normalizeBackendUrl,safeExternalUrl,safeGgDealsUrl} from "../ui/core.js";
+import {buildCatalogueParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,safeExternalUrl,safeGgDealsUrl} from "../ui/core.js";
 
 test("normalizes secure backend URLs and removes trailing slashes",()=>{
   assert.equal(normalizeBackendUrl(" https://api.example.com/ "),"https://api.example.com");
@@ -52,4 +52,14 @@ test("ignores invalid country, status and platform query values",()=>{
   assert.equal(params.get("country"),null);
   assert.equal(params.get("status"),null);
   assert.equal(params.get("platform"),null);
+});
+
+test("latest request gate prevents stale responses from replacing newer results",()=>{
+  const gate=createRequestGate();
+  const first=gate.next();
+  const second=gate.next();
+  assert.equal(gate.isCurrent(first),false);
+  assert.equal(gate.isCurrent(second),true);
+  gate.invalidate();
+  assert.equal(gate.isCurrent(second),false);
 });
