@@ -4,7 +4,7 @@
 
 The first automated source connector discovers candidates for video game developers and publishers from Wikidata. It stages normalized metadata in the gia.source_import_candidates table for later review.
 
-The connector does **not** create canonical legal_entities, organization_units, organization roles, office locations or public map points. A Wikidata result is a research lead, not proof that a company is active, independent, correctly classified or located where a data statement suggests.
+The connector never creates canonical records during discovery. After a separate human review, an operator may explicitly publish an approved candidate through the protected dashboard. Publication creates or links a minimal organization and adds only reviewed name/role data; it does not create legal entities, office locations or public map points. A Wikidata result is a research lead, not proof that a company is active, independent, correctly classified or located where a data statement suggests.
 
 ## Provider and scope
 
@@ -56,7 +56,7 @@ The 003_source_import_candidates.sql migration creates:
 
 Every staged candidate has a gia.evidence_records row and is initially pending. Refreshing a pending candidate updates its normalized source data. Refreshing an approved, rejected or duplicate candidate updates its last-seen timestamp and evidence link but preserves the review status, reviewer note, resolved organization unit and reviewed field values.
 
-The worker never approves a candidate. The existing public organization and map APIs do not query the candidate table. A separate review process must check the canonical entity, official website, operating status, organization role, possible duplicates and any proposed locations before creating public records. The Next.js dashboard now provides a token-protected review inbox at `/review-inbox`. A review decision records the moderation outcome and note; even an approved candidate is not automatically converted into a public organization.
+The worker never approves or publishes a candidate. The existing public organization and map APIs do not query the candidate table. The Next.js dashboard provides a token-protected review inbox at `/review-inbox`. An operator can search existing organizations before approving a candidate, then explicitly publish it in a separate transaction. The publication operation re-checks the source/evidence rights policy, creates or links a minimal organization, adds the reviewed role(s), stores the external QID and writes an audit event. It deliberately omits unverified country, inception date, website, legal entity and location claims.
 
 ## Run locally
 
@@ -107,7 +107,7 @@ The source checkpoint stores the last successful/partial cursor, last attempt/su
 - It does not import games, releases, country reference tables or office locations.
 - It does not deduplicate across different source QIDs or legal entities.
 - The dashboard review inbox is protected by a single shared server-side bearer token (`GIA_REVIEW_TOKEN`); full account, reviewer identity and role management are not implemented.
-- A separate publishing transaction is still needed to turn approved candidates into canonical organizations. Review approval is not publication.
+- Review approval is not publication. Approved candidates can be published only through the separate protected action after source/evidence rights checks.
 - Any additional source must have its terms, rights, retention and rate policy reviewed independently.
 
 
