@@ -79,3 +79,16 @@ export function buildCatalogueParams(kind,query="",page=1,filters={}) {
   }
   return params;
 }
+
+export function buildPriceLookupParams(gameIds,region="pl") {
+  const ids=[...new Set((Array.isArray(gameIds)?gameIds:[])
+    .map(id=>String(id??"").trim().toLowerCase()).filter(Boolean))];
+  const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!ids.length || ids.length>10 || ids.some(id=>!uuidPattern.test(id))) {
+    throw new Error("Select between 1 and 10 valid catalogue games.");
+  }
+  const normalizedRegion=String(region??"").trim().toLowerCase();
+  const regions=new Set(["au","be","br","ca","ch","de","dk","es","eu","fi","fr","gb","ie","it","nl","no","pl","se","us"]);
+  if (!regions.has(normalizedRegion)) throw new Error("The selected price region is not supported.");
+  return new URLSearchParams({gameIds:ids.join(","),region:normalizedRegion});
+}
