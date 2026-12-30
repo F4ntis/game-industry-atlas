@@ -113,7 +113,7 @@ h1 { margin: 0; font-size: clamp(29px, 3vw, 39px); line-height: 1.1; font-weight
 .loader { display: inline-block; width: 18px; height: 18px; border: 2px solid #3c4146; border-top-color: var(--red); border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .pager { display: flex; justify-content: space-between; align-items: center; padding: 11px 13px; border-top: 1px solid var(--line); color: #858b91; font-size: 10px; }
-.pager-actions { display: flex; gap: 6px; }
+.pager-actions { display: flex; align-items: center; gap: 9px; }\n.pager-actions > span { min-width: 62px; text-align: center; }\n.pager .button { min-height: 29px; padding: 0 10px; font-size: 10px; }
 .notice { padding: 14px 16px; border: 1px solid #4c3b25; background: #201b14; color: #d7bd91; font-size: 11px; line-height: 1.7; }
 .notice.error { border-color: #54292e; background: #241719; color: #e0a1a5; }
 .notice.success { border-color: #294536; background: #15231b; color: #a4d8ba; }
