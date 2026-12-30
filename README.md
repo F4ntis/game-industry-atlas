@@ -82,7 +82,7 @@ The installer targets Windows 10/11 x64, installs for the current user and uses 
 
 **Windows security notice:** the published installer is not signed with a commercial code-signing certificate. Windows may display a SmartScreen or unknown-publisher warning. Download it only from the official repository Releases page.
 
-Versions 0.1.x do not contain the updater. The first updater-enabled release will be **v0.2.0**. Install that bootstrap version once using its setup executable; later signed versions can be checked, downloaded, signature-verified and installed from inside the application without manually downloading each installer. See the [one-time updater signing setup](docs/engineering/TAURI_UPDATER_SETUP.md).
+Versions 0.1.x do not contain the updater. The first updater-enabled release will be **v1.0.0**. Install that bootstrap version once using its setup executable; later signed versions can be checked, downloaded, signature-verified and installed from inside the application without manually downloading each installer. See the [one-time updater signing setup](docs/engineering/TAURI_UPDATER_SETUP.md).
 ### Browser version
 
 The same public workspace is available at [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/). It can also be installed as a desktop PWA through Microsoft Edge or Google Chrome.
@@ -105,8 +105,8 @@ The following distinction is important: the repository contains server-side appl
 
 | Component | Current state |
 | --- | --- |
-| Public web workspace | Published on GitHub Pages. |
-| Windows desktop app | v0.1.0 is the currently published build; updater-enabled bootstrap v0.2.0 is prepared pending signing configuration. |
+| Public web workspace | Published on GitHub Pages; 1.0.0 code changes are awaiting merge and deployment. |
+| Windows desktop app | Code/package version 1.0.0 is prepared; the published installer remains v0.1.0 until the updater signing variable and secret are configured. |
 | Public data snapshot | GitHub Pages serves a static JSON snapshot. A scheduled workflow exports a rights-cleared snapshot every 30 minutes when `GIA_DATABASE_URL` is configured; the checked-in fallback remains `static-preview`. |
 | Device-local workspace | Add, edit and delete records, filter and sort directories, and import/export JSON backups. Local data stays on this device and is not published or synchronized. |
 | Next.js API and authentication | Application code is in the repository; production hosting and connection to the public clients are separate deployment work. |
