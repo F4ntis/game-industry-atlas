@@ -60,10 +60,21 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.GIA_DATABASE_URL }}
           SNAPSHOT_OUTPUT: site/data/snapshot.json
-          SNAPSHOT_MAX_RECORDS: "5000"
+          SNAPSHOT_MAX_RECORDS: "10000"
         run: |
           if [ -z "$DATABASE_URL" ]; then
-            echo "GIA_DATABASE_URL is not configured; validating and deploying the checked-in static preview."
+            echo "GIA_DATABASE_URL is not configured; trying to preserve the last deployed snapshot."
+            previous="$RUNNER_TEMP/previous-public-snapshot.json"
+            if curl --fail --silent --show-error --location "https://f4ntis.github.io/game-industry-atlas/data/snapshot.json" --output "$previous"; then
+              if python3 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); sys.exit(0 if d.get("schemaVersion") == 1 and d.get("mode") in ("static-preview", "static-published") else 1)' "$previous"; then
+                cp "$previous" site/data/snapshot.json
+                echo "Retained the last deployed public snapshot."
+              else
+                echo "::warning::The previously deployed snapshot failed schema validation; using the checked-in preview."
+              fi
+            else
+              echo "No previous public snapshot could be downloaded; using the checked-in preview."
+            fi
           else
             npm run db:status
             npm run snapshot:export
