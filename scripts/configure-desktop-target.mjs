@@ -65,8 +65,10 @@ config.app.security.csp = null;
 
 const capability = JSON.parse(await readFile(capabilityPath, "utf8"));
 if (releaseBuild) {
+  capability.local = false;
   capability.remote = { urls: [appUrl.origin + "/*"] };
 } else {
+  capability.local = true;
   delete capability.remote;
 }
 

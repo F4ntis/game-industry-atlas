@@ -18,6 +18,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=dependencies /workspace/node_modules ./node_modules
 COPY . .
 
+RUN npm run updater:bundle
 RUN npm run build --workspace @gia/web
 
 FROM node:22.18-alpine AS runner

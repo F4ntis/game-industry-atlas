@@ -25,17 +25,18 @@ export function RuntimeStatus() {
 
     const refresh = async () => {
       controller?.abort();
-      controller = new AbortController();
+      const request = new AbortController();
+      controller = request;
       try {
         const response = await fetch("/api/health", {
           method: "GET",
           cache: "no-store",
           credentials: "same-origin",
           headers: { Accept: "application/json" },
-          signal: controller.signal,
+          signal: request.signal,
         });
         const payload = await response.json() as HealthPayload;
-        if (!active || controller.signal.aborted) return;
+        if (!active || request.signal.aborted) return;
 
         if (payload.database?.status === "not_configured") {
           setState("not-configured");
@@ -45,7 +46,7 @@ export function RuntimeStatus() {
           setState("unavailable");
         }
       } catch {
-        if (active && !controller.signal.aborted) setState("unavailable");
+        if (active && !request.signal.aborted) setState("unavailable");
       }
     };
 

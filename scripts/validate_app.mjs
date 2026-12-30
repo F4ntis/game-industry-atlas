@@ -301,11 +301,19 @@ if (
 }
 const previewRuntime = desktopRuntimeUrl?.hostname === "preview.invalid";
 const remoteUrls = desktopCapabilities.remote?.urls || [];
-if (!previewRuntime && !remoteUrls.includes(desktopRuntimeUrl.origin + "/*")) {
-  errors.push("Production Tauri native permissions must be restricted to the configured HTTPS runtime origin.");
+if (!previewRuntime && (!remoteUrls.includes(desktopRuntimeUrl.origin + "/*") || desktopCapabilities.local !== false)) {
+  errors.push("Production Tauri native permissions must be limited to the exact HTTPS runtime origin; local file/asset URLs must not inherit them.");
 }
-if (desktopConfig.app?.security?.csp !== null || desktopCapabilities.local !== true) {
-  errors.push("Remote desktop runtime must use server-delivered security headers and retain the intended local capability.");
+if (previewRuntime && (remoteUrls.length !== 0 || desktopCapabilities.local !== true)) {
+  errors.push("Preview Tauri builds must not grant remote native permissions and must retain only local development permissions.");
+}
+if (desktopConfig.app?.security?.csp !== null) {
+  errors.push("Remote desktop runtime must use server-delivered security headers rather than a bundled-site CSP.");
+}
+const updaterConfigText = fs.readFileSync(path.join(web, "public/desktop/updater-config.js"), "utf8");
+const updaterLoaderText = fs.readFileSync(path.join(web, "public/desktop/desktop-updater.js"), "utf8");
+if (!updaterConfigText.includes("enabled: true") || !updaterLoaderText.includes("__TAURI_INTERNALS__")) {
+  errors.push("The hosted Next.js runtime must deliver the updater bridge, enabled only when running inside Tauri.");
 }
 if (!desktopConfig.bundle?.targets?.includes("nsis")) {
   errors.push("Windows desktop bundle must include the NSIS installer target");

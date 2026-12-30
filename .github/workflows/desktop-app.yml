@@ -7,7 +7,6 @@ on:
     paths:
       - "apps/desktop/**"
       - "apps/web/**"
-      - "apps/web/**"
       - "Dockerfile"
       - ".dockerignore"
       - "docker-compose.production.yml"
@@ -55,12 +54,12 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check --quiet Pillow
           python scripts/generate_desktop_icon.py
-      - name: Configure a non-production desktop preview target
-        run: node scripts/configure-desktop-target.mjs --preview
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      - name: Configure a non-production desktop preview target
+        run: node scripts/configure-desktop-target.mjs --preview
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
@@ -138,14 +137,14 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check --quiet Pillow
           python scripts/generate_desktop_icon.py
-      - name: Configure the production Next.js runtime origin
-        env:
-          GIA_DESKTOP_APP_URL: ${{ vars.GIA_DESKTOP_APP_URL }}
-        run: node scripts/configure-desktop-target.mjs --release
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      - name: Configure the production Next.js runtime origin
+        env:
+          GIA_DESKTOP_APP_URL: ${{ vars.GIA_DESKTOP_APP_URL }}
+        run: node scripts/configure-desktop-target.mjs --release
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
