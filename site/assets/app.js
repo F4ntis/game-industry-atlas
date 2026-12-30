@@ -586,8 +586,8 @@
   function sourceRows() {
     const sources = snapshot.sources?.length ? snapshot.sources : defaultSources;
     return sources.map((source) => {
-      const [label, klass] = statusLabel(source.status);
-      return `<div class="source-row"><div><div class="source-name">${escapeHtml(source.name)}</div><div class="source-type">${escapeHtml(source.category || source.connector || "")}</div></div><span class="source-state ${klass}">${label}</span></div>`;
+      const [status, klass] = source.local ? ["LOCAL ENTRY", "review"] : statusLabel(source.status);
+      return `<div class="source-row"><div><div class="source-name">${escapeHtml(source.name)}</div><div class="source-type">${escapeHtml(source.category || source.connector || "")}</div></div><span class="source-state ${klass}">${status}</span></div>`;
     }).join("");
   }
 
@@ -613,7 +613,7 @@
       <div class="map-stage ${large ? "large" : ""}">
         <div class="map-canvas" id="${id}" role="img" aria-label="Interactive world map showing public game industry locations"></div>
         <span class="map-corner-label">WORLD VIEW · WGS84</span>
-        <div class="map-overlay"><b>${count.toLocaleString("en-US")} public locations</b>${count ? "Published public coordinates and device-local markers are shown together." : "The map is interactive. Public markers appear after location evidence is approved; local markers appear after you save coordinates."}</div>
+        <div class="map-overlay"><b>${count.toLocaleString("en-US")} locations on map</b>${count ? "Published public coordinates and device-local markers are shown together." : "The map is interactive. Public markers appear after location evidence is approved; local markers appear after you save coordinates."}</div>
         <div class="map-error" id="${id}-error" hidden>Map tiles could not be loaded. Navigation and the rest of the atlas are still available.</div>
       </div>`;
   }
@@ -699,7 +699,7 @@
       return [record.name, record.category, record.rights || "Not reviewed", record.lastSyncAt || "No sync", state];
     }
     if (slug === "data-activity") {
-      return [record.id || "Run", record.source || record.connector, record.startedAt || "Not recorded", String(record.recordsSeen ?? "—"), statusLabel(record.status)[0]];
+      return [record.id || "Run", record.source || record.connector, record.startedAt || "Not recorded", String(record.recordsSeen ?? "—"), record.local ? "LOCAL NOTE" : statusLabel(record.status)[0]];
     }
     return record.cells || [record.name || record.title || "Not disclosed", record.countryName || record.country || "—", record.status || "—", record.source || "—"];
   }
