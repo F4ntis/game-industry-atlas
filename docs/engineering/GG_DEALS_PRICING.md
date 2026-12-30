@@ -11,7 +11,7 @@ The standard GG.deals Prices API returns two aggregated categories:
 
 GIA intentionally uses only the retail fields. Keyshop values are not requested for display, stored, forwarded or exposed by the desktop API. The standard endpoint does **not** return separate price rows for Steam, GOG, Epic Games Store or other individual retailers. A store-by-store breakdown requires access to the provider's Premium API and agreement with GG.deals.
 
-The provider documents a limit of 100 game records per minute and 1,000 per hour. GIA limits each desktop price request to 10 game records and caches provider responses for one hour. GG.deals states that its underlying price catalogue is updated hourly; the desktop app does not claim that provider data is refreshed more frequently.
+The provider documents a limit of 100 game records per minute and 1,000 per hour. GIA limits each desktop price request to 10 game records and caches provider responses for one hour. In addition, the backend atomically reserves usage in PostgreSQL before every provider request: 80 records per minute and 900 per hour globally, plus 10 per minute and 100 per hour per client. Client identity is HMAC-hashed before storage; raw IP addresses are not written to the usage table. A rejected request receives HTTP 429 and a `Retry-After` header. The optional `API_RATE_LIMIT_SALT` secret can be configured on the backend; otherwise the GG.deals key is used as the HMAC secret. GG.deals states that its underlying price catalogue is updated hourly; the desktop app does not claim that provider data is refreshed more frequently.
 
 ## API key setup
 
@@ -41,6 +41,7 @@ A missing or unreviewed Steam mapping produces no price result. Do not insert gu
 - Supported regions follow the GG.deals API documentation; the desktop UI defaults to `pl`.
 - Responses expose only the provider title, GG.deals page URL, current retail low, historical retail low and currency.
 - The API validates that product links are HTTPS URLs on `gg.deals` before returning them.
+- GIA usage limits are reserved atomically in PostgreSQL before a provider call; exceeded limits return HTTP 429 with `Retry-After`.
 - Rate-limit, provider, configuration and timeout errors are returned without echoing upstream request URLs or the API key.
 
 The UI must keep a visible GG.deals attribution link on every view that displays price data. Product links use the GG.deals URL returned by the API; GIA does not turn these into direct retailer or keyshop links.
