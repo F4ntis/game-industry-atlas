@@ -28,6 +28,11 @@
 - [x] Database integration coverage for operational source and ingestion read models.
 - [x] Source-gated release-calendar query and dashboard view.
 - [x] Franchise and game-relation schema with mandatory source evidence, explicit relation kinds and rights-gated listing.
+- [x] Dynamic developer, publisher, organization and game profiles linked from their directory pages.
+- [x] Profile query services enforce approved field evidence and allowed source rights for descriptions, websites and selected dates.
+- [x] Public office locations on organization profiles are reduced to city/country and require the map's evidence/redistribution checks.
+- [x] Game profiles show source-backed credits, genres, aliases, releases and franchise relations.
+- [x] Transactional profile smoke tests cover slug lookups, role checks and evidence-gated content.
 - [x] Award programme and nomination read models, requiring rights-cleared nomination evidence.
 - [x] Storefront directory and public revenue-share terms, gated by public terms / approved evidence.
 - [x] Financial observation and public-security query services, preserving measurement kind, currency and market-feed timing.
