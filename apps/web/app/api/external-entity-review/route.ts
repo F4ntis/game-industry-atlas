@@ -3,7 +3,10 @@ import { isDatabaseConfigured } from "@gia/database";
 import {
   ExternalEntityCandidateError,
   listExternalEntityCandidates,
+  linkExternalEntityCandidate,
   reviewExternalEntityCandidate,
+  searchExternalEntityLinkEvidence,
+  searchExternalEntityLinkTargets,
   type ExternalEntityCandidateKind,
   type ExternalEntityCandidateReviewStatus,
 } from "@gia/database/external-candidates";
@@ -80,6 +83,36 @@ export async function GET(request: Request) {
   if (failure) return failure;
 
   const params = new URL(request.url).searchParams;
+  const lookup = params.get("lookup");
+  const lookupQuery = params.get("q")?.trim() ?? "";
+  if (lookup === "targets") {
+    const kind = params.get("kind");
+    if (kind !== "game" && kind !== "organization_unit") {
+      return Response.json({ error: "invalid_kind", message: "kind must be game or organization_unit." }, {
+        status: 400, headers: noStore,
+      });
+    }
+    try {
+      const data = await searchExternalEntityLinkTargets(kind, lookupQuery);
+      return Response.json({ data }, { status: 200, headers: noStore });
+    } catch (error) {
+      return errorResponse(error);
+    }
+  }
+  if (lookup === "evidence") {
+    try {
+      const data = await searchExternalEntityLinkEvidence(lookupQuery);
+      return Response.json({ data }, { status: 200, headers: noStore });
+    } catch (error) {
+      return errorResponse(error);
+    }
+  }
+  if (lookup !== null) {
+    return Response.json({ error: "invalid_lookup", message: "lookup must be targets or evidence." }, {
+      status: 400, headers: noStore,
+    });
+  }
+
   const statusValue = params.get("status") ?? "pending";
   const allowedStatuses: Array<ExternalEntityCandidateReviewStatus | "all"> = [
     "pending", "approved", "rejected", "duplicate", "all",
@@ -166,6 +199,36 @@ export async function PATCH(request: Request) {
     return Response.json({ error: "invalid_request", message: "Request body must be valid JSON." }, {
       status: 400, headers: noStore,
     });
+  }
+
+  if (body.action === "link") {
+    if (
+      typeof body.candidateId !== "string" ||
+      typeof body.canonicalEntityId !== "string" ||
+      typeof body.evidenceRecordId !== "string" ||
+      typeof body.reviewerLabel !== "string"
+    ) {
+      return Response.json({ error: "invalid_request", message: "candidateId, canonicalEntityId, evidenceRecordId and reviewerLabel are required for linking." }, {
+        status: 400, headers: noStore,
+      });
+    }
+    if (body.linkNote !== undefined && body.linkNote !== null && typeof body.linkNote !== "string") {
+      return Response.json({ error: "invalid_request", message: "linkNote must be a string or null." }, {
+        status: 400, headers: noStore,
+      });
+    }
+    try {
+      const data = await linkExternalEntityCandidate({
+        candidateId: body.candidateId,
+        canonicalEntityId: body.canonicalEntityId,
+        evidenceRecordId: body.evidenceRecordId,
+        reviewerLabel: body.reviewerLabel,
+        linkNote: typeof body.linkNote === "string" ? body.linkNote : null,
+      });
+      return Response.json({ data }, { status: 200, headers: noStore });
+    } catch (error) {
+      return errorResponse(error);
+    }
   }
 
   if (typeof body.reviewStatus !== "string" ||
