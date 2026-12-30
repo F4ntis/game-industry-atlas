@@ -6,7 +6,7 @@ A dedicated Tauri desktop client. Its frontend lives in `ui/` and calls the sepa
 - Test frontend helpers: `npm run desktop:test`
 - Build Windows installer: `npm run desktop:build`
 
-The desktop client includes live games, developer and publisher directories with pagination, status/platform/country filters, and evidence-backed record profiles. Platform filter options are loaded from the active database reference catalogue.
+The desktop client includes live games, developer and publisher directories with pagination, status/platform/country filters, and evidence-backed record profiles. Platform filter options are loaded from the active database reference catalogue. The Connection settings view provides API, PostgreSQL/PostGIS and GG.deals readiness diagnostics, including last-check time, response latency and degraded HTTP 503 details.
 
 The Connection settings view includes a diagnostics panel for API reachability, PostgreSQL/PostGIS availability, GG.deals provider configuration, last check time and API response latency. HTTP 503 health responses retain the degraded database details without exposing credentials.
 
