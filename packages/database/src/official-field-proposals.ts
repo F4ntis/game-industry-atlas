@@ -215,11 +215,12 @@ async function currentFieldValue(
   entityKind: OfficialFieldProposalEntityKind,
   entityId: string,
   fieldPath: string,
+  lock = false,
 ): Promise<string | null> {
   const spec = FIELD_SPECS[entityKind]?.[fieldPath];
   if (!spec) fail("unsupported_field", "The selected field is not supported for this entity type.");
   const result = await executor.query<{ value: string | null }>(
-    "SELECT " + spec.column + " AS value FROM gia." + spec.table + " WHERE id = $1::uuid",
+    "SELECT " + spec.column + " AS value FROM gia." + spec.table + " WHERE id = $1::uuid" + (lock ? " FOR UPDATE" : ""),
     [entityId],
   );
   if (!result.rows[0]) fail("entity_not_found", "The canonical target no longer exists.");
@@ -302,7 +303,7 @@ export async function createOfficialFieldProposal(input: {
   return withTransaction(async (client) => {
     const candidate = await eligibleCandidate(client, candidateId, true);
     const proposedValue = valueForField(candidate, input.fieldPath);
-    const currentValue = await currentFieldValue(client, candidate.entity_kind, candidate.entity_id, input.fieldPath);
+    const currentValue = await currentFieldValue(client, candidate.entity_kind, candidate.entity_id, input.fieldPath, true);
     if (currentValue === proposedValue) fail("no_change", "The canonical field already contains this value.");
     const result = await client.query<{ id: string }>(
       "INSERT INTO gia.official_field_proposals " +
@@ -504,7 +505,7 @@ export async function applyOfficialFieldProposal(
     }
     const spec = FIELD_SPECS[proposal.entity_kind]?.[proposal.field_path];
     if (!spec) fail("unsupported_field", "The selected field is no longer supported.");
-    const current = await currentFieldValue(client, proposal.entity_kind, proposal.entity_id, proposal.field_path);
+    const current = await currentFieldValue(client, proposal.entity_kind, proposal.entity_id, proposal.field_path, true);
     if (current !== proposal.current_value || current === proposal.proposed_value) {
       await client.query(
         "UPDATE gia.official_field_proposals SET status = 'stale', updated_at = now() WHERE id = $1::uuid",
