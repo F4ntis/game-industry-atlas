@@ -463,10 +463,14 @@
     importData: importLocalData,
     exportData: exportLocalData,
     clearLocalData() {
-      localStorage.removeItem(LOCAL_WORKSPACE_KEY);
-      refreshSnapshotFromLocal();
-      renderPage();
-      return { ok: true };
+      try {
+        localStorage.removeItem(LOCAL_WORKSPACE_KEY);
+        refreshSnapshotFromLocal();
+        renderPage();
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : "Local storage could not be cleared." };
+      }
     }
   };
 
