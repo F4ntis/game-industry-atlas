@@ -224,3 +224,59 @@ export async function listIngestionActivity(
     totalPages: Math.ceil(total / pageSize),
   };
 }
+
+
+export type IndustryOverviewMetrics = {
+  organizationsIndexed: number;
+  gamesInLibrary: number;
+  countriesCovered: number;
+  sourceBackedUpdates30d: number;
+};
+
+export async function getIndustryOverviewMetrics(
+  executor: Queryable = getDatabasePool(),
+): Promise<IndustryOverviewMetrics> {
+  const result = await executor.query<{
+    organizations_indexed: string;
+    games_in_library: string;
+    countries_covered: string;
+    source_backed_updates_30d: string;
+  }>(
+    "SELECT " +
+    "(SELECT count(*)::text FROM gia.organization_units organization " +
+    " WHERE EXISTS (SELECT 1 FROM gia.organization_roles role " +
+    "   WHERE role.organization_unit_id = organization.id " +
+    "   AND role.role IN ('developer', 'publisher'))) AS organizations_indexed, " +
+    "(SELECT count(*)::text FROM gia.games) AS games_in_library, " +
+    "(SELECT count(DISTINCT city.country_code)::text " +
+    " FROM gia.organization_locations location " +
+    " JOIN gia.cities city ON city.id = location.city_id " +
+    " JOIN gia.evidence_records evidence ON evidence.id = location.evidence_record_id " +
+    " JOIN gia.data_sources source ON source.id = evidence.source_id " +
+    " WHERE location.is_public = true AND location.coordinates IS NOT NULL " +
+    " AND location.coordinate_precision <> 'unknown' " +
+    " AND evidence.rights_status = 'allowed' AND source.redistribution_status = 'allowed' " +
+    " AND (source.attribution_required = false OR NULLIF(trim(source.attribution_text), '') IS NOT NULL) " +
+    " AND EXISTS (SELECT 1 FROM gia.field_evidence field " +
+    "   WHERE field.entity_kind = 'location' AND field.entity_id = location.id " +
+    "   AND field.field_path = 'coordinates' AND field.evidence_record_id = evidence.id " +
+    "   AND field.review_status = 'approved')) AS countries_covered, " +
+    "(SELECT count(*)::text FROM gia.entity_change_events event " +
+    " JOIN gia.evidence_records evidence ON evidence.id = event.source_evidence_id " +
+    " JOIN gia.data_sources source ON source.id = evidence.source_id " +
+    " WHERE event.occurred_at >= now() - interval '30 days' " +
+    " AND evidence.rights_status = 'allowed' AND source.redistribution_status = 'allowed') " +
+    " AS source_backed_updates_30d",
+  );
+  const row = result.rows[0];
+  const parseCount = (value: string | undefined) => {
+    const count = Number(value ?? "0");
+    return Number.isSafeInteger(count) && count >= 0 ? count : 0;
+  };
+  return {
+    organizationsIndexed: parseCount(row?.organizations_indexed),
+    gamesInLibrary: parseCount(row?.games_in_library),
+    countriesCovered: parseCount(row?.countries_covered),
+    sourceBackedUpdates30d: parseCount(row?.source_backed_updates_30d),
+  };
+}
