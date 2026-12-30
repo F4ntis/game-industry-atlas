@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -202,7 +202,7 @@ export function CanonicalPublication() {
     setDrafts(data ?? []);
   }
 
-  async function connect(event: React.FormEvent<HTMLFormElement>) {
+  async function connect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextToken = draftToken.trim();
     if (nextToken.length < 32) {
@@ -376,7 +376,7 @@ export function CanonicalPublication() {
     return { draftData, fieldEvidence };
   }
 
-  async function submitCandidate(event: React.FormEvent<HTMLFormElement>) {
+  async function submitCandidate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedCandidate) return;
     if (!submittedByLabel.trim()) {
@@ -499,7 +499,7 @@ export function CanonicalPublication() {
     }
   }
 
-  async function applySearch(event: React.FormEvent<HTMLFormElement>) {
+  async function applySearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAppliedQuery(query.trim());
     setBusy(true);
@@ -757,6 +757,11 @@ export function CanonicalPublication() {
                   )}
 
                   <div className="space-y-3 border-t border-white/[0.06] pt-4">
+                    {!sourceReady ? (
+                      <p className="rounded-lg border border-amber-500/15 bg-amber-500/[0.04] px-3 py-2 text-[10px] text-amber-200/70">
+                        Submission is blocked until the IGDB source itself is enabled, policy-reviewed and explicitly allowed, with candidate evidence rights allowed.
+                      </p>
+                    ) : null}
                     <div>
                       <h3 className="text-xs font-medium text-zinc-200">Field evidence</h3>
                       <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Search eligible official/manual evidence, then assign one supporting record to each populated field. Reuse a record only when it supports every mapped field.</p>
