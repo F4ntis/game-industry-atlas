@@ -40,7 +40,7 @@ The service takes row locks and performs each state change and event-log insert 
 ## Protected dashboard
 
 The operator page is `/newsroom-review`. It supports:
-- connection using the server review token;
+- sign-in with an active GitHub account with the appropriate newsroom role;
 - filtering by pending review, approved, published, rejected, withdrawn or all;
 - creating a draft from selected evidence, with an optional related game;
 - source/evidence rights inspection;
@@ -53,7 +53,7 @@ The token is held in component memory only. Disconnecting clears the token and l
 
 Base path: `/api/news-editorial`.
 
-All operations require a bearer token in the `Authorization` header. Responses are marked `Cache-Control: no-store`.
+All operations require an active GitHub OAuth session. Draft creation requires `submitter`; approval/rejection requires `reviewer`; publication/withdrawal requires `publisher` (administrators can perform all actions). Responses are marked `Cache-Control: no-store`.
 
 ### GET
 
@@ -84,9 +84,9 @@ Invalid transitions return a conflict response; missing records return not found
 
 ## Security and source policy
 
-The API reuses `GIA_REVIEW_TOKEN`, which must be configured as a server-side secret containing at least 32 characters. The API compares token bytes with a constant-time comparison, rejects cross-origin requests, validates JSON object bodies, enforces the request-size limit and avoids caching protected responses. Unknown internal errors are returned as generic service errors.
+The API uses the shared Auth.js session/role guard, rejects disallowed cross-origin mutations, validates JSON object bodies, enforces the request-size limit and avoids caching protected responses. Unknown internal errors are returned as generic service errors.
 
-Use HTTPS on any remotely accessible deployment. Never commit the token, place it in a public static-site build, or include it in URLs or logs. The current MVP uses a shared operator token; it does not yet provide individual accounts, role-based permissions or attributable reviewer identities. Editorial events record the actor kind as `human`, not a user account.
+Use HTTPS on any remotely accessible deployment and keep the GitHub OAuth credentials and `AUTH_SECRET` in the hosting provider's secret store. Each newsroom event records the database account ID and GitHub login supplied by the authenticated server session. See [authentication and application access](AUTHENTICATION_AND_ACCESS.md) for deployment setup.
 
 Source content is untrusted input. Store evidence references and write original concise headlines/summaries; do not copy source articles or redistribute artwork without permission. The editorial state is not a substitute for reviewing the upstream source licence and evidence rights.
 
