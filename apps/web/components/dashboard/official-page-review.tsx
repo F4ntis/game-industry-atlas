@@ -385,7 +385,7 @@ export function OfficialPageReview() {
                             {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}
                             Accept evidence
                           </button>
-                          <button type="button" onClick={() => review("rejected")} disabled={busy || !reviewerLabel.trim() || rationale.trim().length < 8} className={buttonClass + " border-red-500/20 text-red-300"}>
+                          <button type="button" onClick={() => review("rejected")} disabled={busy || rationale.trim().length < 8} className={buttonClass + " border-red-500/20 text-red-300"}>
                             <XCircle className="size-3.5" /> Reject snapshot
                           </button>
                         </div>
