@@ -125,3 +125,44 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   outline-offset: 3px;
 }
 ::selection { color: #fff; background: #9f2429; }
+
+
+/* Editorial workspace scale: larger type, controls and icons across every live module. */
+[class~="text-[8px]"] { font-size: 10px !important; }
+[class~="text-[9px]"] { font-size: 11px !important; }
+[class~="text-[10px]"] { font-size: 12px !important; }
+[class~="text-[11px]"] { font-size: 13px !important; }
+[class~="text-[12px]"] { font-size: 14px !important; }
+[class~="text-[13px]"] { font-size: 14px !important; }
+[class~="size-3"] { width: 16px !important; height: 16px !important; }
+[class~="size-3.5"] { width: 18px !important; height: 18px !important; }
+[class~="size-4"] { width: 20px !important; height: 20px !important; }
+[class~="size-5"] { width: 23px !important; height: 23px !important; }
+[class~="size-6"] { width: 26px !important; height: 26px !important; }
+[class~="h-8"] { min-height: 38px; }
+[class~="h-9"] { min-height: 42px; }
+[class~="rounded-lg"] { border-radius: 6px; }
+[class~="rounded-xl"] { border-radius: 7px; }
+
+/* Remove blue/green/amber dashboard accents; use neutral states and restrained red for warnings/actions. */
+[class*="text-emerald-"] { color: #dedede !important; }
+[class*="bg-emerald-"] { background-color: #171717 !important; }
+[class*="border-emerald-"] { border-color: #414141 !important; }
+[class*="text-sky-"] { color: #c9c9c9 !important; }
+[class*="bg-sky-"] { background-color: #171717 !important; }
+[class*="border-sky-"] { border-color: #414141 !important; }
+[class*="text-amber-"] { color: #ff8a8a !important; }
+[class*="bg-amber-"] { background-color: #1b1112 !important; }
+[class*="border-amber-"] { border-color: #603235 !important; }
+[class*="text-blue-"] { color: #d1d1d1 !important; }
+[class*="bg-blue-"] { background-color: #171717 !important; }
+[class*="border-blue-"] { border-color: #414141 !important; }
+
+/* Clear editorial hierarchy for module headers, forms and tables. */
+input, select, textarea { font-size: 14px; }
+button { min-height: 40px; }
+table th { font-size: 11px; }
+table td { font-size: 13px; }
+@media (max-width: 640px) {
+  [class~="text-[8px]"], [class~="text-[9px]"] { letter-spacing: .08em; }
+}
