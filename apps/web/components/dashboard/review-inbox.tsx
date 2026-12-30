@@ -168,8 +168,6 @@ export function ReviewInbox() {
     setAppliedQuery(query.trim());
   }
 
-  const pendingCount = status === "pending" ? pagination.total : null;
-
   return (
     <div className="space-y-6">
       <section className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
