@@ -102,10 +102,8 @@ try {
       "After approval, set enabled = true, redistribution_status = 'allowed' and " +
       "policy_reviewed_at = now() for source_key = 'annexare-countries-list', then rerun.",
     );
-    return;
-  }
-
-  const result = await seedCountryReferenceOnClient(client, source.id, {
+  } else {
+    const result = await seedCountryReferenceOnClient(client, source.id, {
     sourceVersion: datasetVersion,
     evidenceUrl: "https://www.npmjs.com/package/countries-list/v/3.4.1",
     payloadSha256,
@@ -117,8 +115,9 @@ try {
   console.log("Created: " + result.recordsCreated);
   console.log("Updated: " + result.recordsUpdated);
   console.log("Unchanged: " + result.recordsSkipped);
-  console.log("Evidence links added: " + result.fieldEvidenceLinks);
-  console.log("Ingestion run: " + result.ingestionRunId);
+    console.log("Evidence links added: " + result.fieldEvidenceLinks);
+    console.log("Ingestion run: " + result.ingestionRunId);
+  }
 } catch (error) {
   await client.query("ROLLBACK").catch(() => undefined);
   console.error(error instanceof Error ? error.message : "Country reference import failed.");
