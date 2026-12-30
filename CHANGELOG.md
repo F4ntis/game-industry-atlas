@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.9.26] - 2026-12-30
+
+### Added
+- Persistent device-local workspace records for developers, publishers, games, countries, cities and the other catalogue modules.
+- Local record creation, editing and deletion, JSON import/export backups, directory filtering, sortable columns and CSV export.
+- Local studio coordinates are added to the interactive map without being represented as reviewed or publicly verified records.
+- Windows application and installer icon are generated from the original GAME INDUSTRY ATLAS logo.
+- Windows desktop package version bumped to 0.1.1.
+
+### Validation
+- Static workspace validation checks local data controls, PWA shell caching and JavaScript syntax.
+- Desktop CI regenerates the multi-resolution Windows ICO from the original WebP logo before packaging.
+
+### Scope
+- Local records remain on the device and are not synchronized or published. Live API, authentication, moderation and ingestion still require the separately hosted backend.
+
 ## [0.9.25] - 2026-12-30
 
 ### Changed
