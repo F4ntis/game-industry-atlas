@@ -13,6 +13,8 @@ on:
       - "scripts/validate_app.mjs"
       - "scripts/generate_desktop_icon.py"
       - "scripts/configure-tauri-updater.mjs"
+      - "scripts/build-desktop-updater.mjs"
+      - "scripts/desktop-updater.entry.ts"
       - "scripts/validate_docs.py"
       - "README.md"
       - "CHANGELOG.md"
@@ -70,6 +72,8 @@ jobs:
         run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
       - name: Configure updater for the pull-request build
         run: node scripts/configure-tauri-updater.mjs
+      - name: Bundle the native updater JavaScript API
+        run: npm run updater:bundle
       - name: Validate repository and desktop configuration
         run: |
           npm run validate:app
@@ -164,6 +168,10 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: node scripts/configure-tauri-updater.mjs --release
+      - name: Bundle the signed native updater JavaScript API
+        run: npm run updater:bundle
+      - name: Check the updater bundle syntax
+        run: node --check site/assets/desktop-updater.bundle.js
       - name: Validate desktop release metadata
         run: npm run validate:app
       - name: Build and attach installer to GitHub Release
