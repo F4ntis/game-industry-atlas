@@ -47,11 +47,14 @@ function validateCandidate(candidate: ExternalEntityCandidateInput) {
     throw new ExternalEntityCandidateError("invalid_candidate_data", "Candidate metadata must be a JSON object.");
   }
 
-  let encoded: string;
+  let encoded: string | undefined;
   try {
     encoded = JSON.stringify(candidate.candidateData);
   } catch {
     throw new ExternalEntityCandidateError("invalid_candidate_data", "Candidate metadata must be JSON serializable.");
+  }
+  if (typeof encoded !== "string") {
+    throw new ExternalEntityCandidateError("invalid_candidate_data", "Candidate metadata must serialize to a JSON object.");
   }
   if (Buffer.byteLength(encoded, "utf8") > 16_384) {
     throw new ExternalEntityCandidateError("candidate_data_too_large", "Candidate metadata must be 16 KiB or smaller.");
