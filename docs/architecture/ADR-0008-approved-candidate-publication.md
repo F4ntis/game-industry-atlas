@@ -26,10 +26,10 @@ Publication may promote only the human-reviewed candidate label and its normaliz
 
 Every publication requires:
 - an enabled source;
-- a source redistribution status of \`allowed\`;
+- a source redistribution status of `allowed`;
 - a reviewed source policy;
-- an evidence rights status of \`allowed\`;
-- a candidate with a human \`approved\` decision.
+- an evidence rights status of `allowed`;
+- a candidate with a human `approved` decision.
 
 The original evidence and external QID remain linked to the canonical organization. The database transaction also records publication and entity-change audit events.
 
