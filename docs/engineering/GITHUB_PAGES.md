@@ -40,6 +40,16 @@ The full server-backed application still consists of:
 
 When that backend is deployed, the static Pages workspace can consume published JSON snapshots or a separately hosted API. The Pages site itself remains static.
 
+## Desktop installation and offline mode
+
+The static workspace is also an installable Progressive Web App (PWA). The root document links `manifest.webmanifest`; the manifest uses relative `start_url` and `scope` values so it remains inside the project-site path `/game-industry-atlas/`. The service worker is served from the same directory and therefore cannot control unrelated paths on the host.
+
+On desktop, open the deployed Pages URL in Microsoft Edge or Google Chrome and use the browser's **Install this site as an app / Install page as app** command. The installed app opens in a standalone window. The README contains browser-specific menu instructions.
+
+The service worker caches only same-origin public application files and the public JSON snapshot. It deliberately bypasses non-GET requests, requests carrying Authorization, credentialed requests and `/api/` paths. It does not cache cross-origin map tiles/styles. Offline mode therefore supports the application shell and last successfully loaded public snapshot; sign-in, live backend operations and map tiles still need a network connection.
+
+The PWA is not a native Windows `.exe` installer. A signed native package would be a separate Tauri-based distribution project. Before Pages is enabled and deployed, the install link in the README is a target URL rather than a working download.
+
 ## Data snapshot contract
 
 `site/data/snapshot.json` is generated content consumed by `site/assets/app.js`. It must have:
