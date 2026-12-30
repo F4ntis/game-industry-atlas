@@ -37,7 +37,7 @@ A pending candidate can receive exactly one moderation decision:
 - **Reject** — mark the candidate as unsuitable for the atlas.
 - **Mark duplicate** — mark the candidate as a duplicate research lead.
 
-A reviewer note of up to 1,000 characters is optional. The decision is one-way in this MVP: a second decision against an already-reviewed candidate returns HTTP 409.
+A reviewer note of up to 1,000 characters is optional. Before approving, the inbox can search the current developer/publisher directories by name. Selecting an existing record attaches its organization ID to the review decision; the separate publication step then links the Wikidata identifier and adds any missing approved roles instead of creating a duplicate. Leaving the selection empty creates a new minimal organization during publication. The decision is one-way in this MVP: a second decision against an already-reviewed candidate returns HTTP 409.
 
 ## Explicit publication step
 
