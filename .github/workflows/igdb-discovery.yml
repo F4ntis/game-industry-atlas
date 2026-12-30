@@ -1,0 +1,67 @@
+name: IGDB game and company discovery
+
+on:
+  schedule:
+    - cron: "45 3 * * *"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "IGDB records per endpoint page (1-250)"
+        required: false
+        default: "100"
+        type: string
+      pages:
+        description: "Maximum pages per endpoint in this run (1-10)"
+        required: false
+        default: "2"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: igdb-game-company-discovery
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    name: Stage IGDB game and company candidates
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GIA_DATABASE_URL: ${{ secrets.GIA_DATABASE_URL }}
+      IGDB_CLIENT_ID: ${{ secrets.IGDB_CLIENT_ID }}
+      IGDB_CLIENT_SECRET: ${{ secrets.IGDB_CLIENT_SECRET }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Skip when database or IGDB credentials are not configured
+        if: env.GIA_DATABASE_URL == '' || env.IGDB_CLIENT_ID == '' || env.IGDB_CLIENT_SECRET == ''
+        run: echo "Database or IGDB credentials are missing; no provider requests or database writes were attempted."
+      - name: Check database migration state and source policy
+        id: source-policy
+        if: env.GIA_DATABASE_URL != '' && env.IGDB_CLIENT_ID != '' && env.IGDB_CLIENT_SECRET != ''
+        env:
+          DATABASE_URL: ${{ secrets.GIA_DATABASE_URL }}
+        run: |
+          npm run db:status
+          node packages/database/scripts/check-igdb-source.mjs
+      - name: Stage discovery candidates
+        if: steps.source-policy.outputs.eligible == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.GIA_DATABASE_URL }}
+          IGDB_CLIENT_ID: ${{ secrets.IGDB_CLIENT_ID }}
+          IGDB_CLIENT_SECRET: ${{ secrets.IGDB_CLIENT_SECRET }}
+          IGDB_LIMIT: ${{ github.event.inputs.limit || '100' }}
+          IGDB_PAGES: ${{ github.event.inputs.pages || '2' }}
+        run: |
+          npm run igdb:stage -- --limit "$IGDB_LIMIT" --pages "$IGDB_PAGES"
+      - name: Report policy or configuration skip
+        if: env.GIA_DATABASE_URL != '' && steps.source-policy.outputs.eligible == 'false'
+        run: echo "IGDB preflight did not approve this run. No candidates were staged."
