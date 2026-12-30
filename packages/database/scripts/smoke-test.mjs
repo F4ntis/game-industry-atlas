@@ -724,11 +724,11 @@ try {
 
   const newsroomHistory = await listNewsForEditorial("all", client);
   assert.equal(newsroomHistory.length, 2, "Editorial history should include the published and rejected items");
-  const publicationAudit = await client.query(
+  const newsroomEditorialEvents = await client.query(
     "SELECT action_kind FROM gia.news_editorial_events WHERE news_item_id = $1 ORDER BY created_at, id",
     [newsId],
   );
-  assert.deepEqual(publicationAudit.rows.map((row) => row.action_kind), ["created", "approved", "published"]);
+  assert.deepEqual(newsroomEditorialEvents.rows.map((row) => row.action_kind), ["created", "approved", "published"]);
 
   await client.query(
     "INSERT INTO gia.news_entity_relations (news_item_id, entity_kind, entity_id, relation_kind) " +
