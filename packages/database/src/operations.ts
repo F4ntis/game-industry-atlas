@@ -472,12 +472,11 @@ export async function listStorefronts(
     "OR position(lower($1) in lower(store.store_key)) > 0 " +
     "OR position(lower($1) in lower(coalesce(operator.display_name, ''))) > 0) " +
     "AND ($2::text IS NULL OR store.storefront_kind = $2)";
-  const joins =
+  const fromSql =
     " FROM gia.storefronts store " +
-    "LEFT JOIN gia.organization_units operator ON operator.id = store.operator_organization_unit_id " +
-    "WHERE " + whereSql;
+    "LEFT JOIN gia.organization_units operator ON operator.id = store.operator_organization_unit_id ";
   const count = await executor.query<{ total: string }>(
-    "SELECT count(*)::text AS total" + joins,
+    "SELECT count(*)::text AS total" + fromSql + "WHERE " + whereSql,
     [query, kind],
   );
   const result = await executor.query<{
@@ -497,8 +496,8 @@ export async function listStorefronts(
     "operator.display_name AS operator_name, store.website_url, " +
     "terms.revenue_share_percent::text AS revenue_share_percent, terms.revenue_share_basis, " +
     "terms.revenue_share_region, terms.observed_at AS last_terms_observed_at, store.active" +
-    joins +
-    " LEFT JOIN LATERAL (" +
+    fromSql +
+    "LEFT JOIN LATERAL (" +
     "   SELECT term.revenue_share_percent, term.revenue_share_basis, " +
     "     country.name_en AS revenue_share_region, evidence.observed_at " +
     "   FROM gia.storefront_terms term " +
@@ -509,7 +508,8 @@ export async function listStorefronts(
     "     AND term.terms_kind = 'revenue_share' AND evidence.rights_status = 'allowed' " +
     "     AND source.redistribution_status = 'allowed' " +
     "   ORDER BY term.effective_from DESC NULLS LAST, evidence.observed_at DESC, term.id LIMIT 1" +
-    " ) terms ON true" +
+    " ) terms ON true " +
+    "WHERE " + whereSql +
     " ORDER BY store.active DESC, lower(store.display_name), store.store_key " +
     "LIMIT $3 OFFSET $4",
     [query, kind, pagination.pageSize, pagination.offset],
@@ -645,19 +645,22 @@ export async function listMarketSecurities(
   const listingStatus = filters.listingStatus?.trim() || null;
   const statuses = new Set(["active", "suspended", "delisted", "unknown"]);
   if (listingStatus && !statuses.has(listingStatus)) throw new Error("Unsupported listing status");
-  const joins =
-    " FROM gia.listed_securities security " +
-    "JOIN gia.legal_entities legal ON legal.id = security.legal_entity_id " +
-    "JOIN gia.market_exchanges exchange ON exchange.id = security.exchange_id " +
-    "LEFT JOIN gia.evidence_records listing_evidence ON listing_evidence.id = security.source_evidence_id " +
-    "LEFT JOIN gia.data_sources listing_source ON listing_source.id = listing_evidence.source_id " +
-    "WHERE ($1::text IS NULL OR position(lower($1) in lower(security.ticker)) > 0 " +
+  const whereSql =
+    "($1::text IS NULL OR position(lower($1) in lower(security.ticker)) > 0 " +
     "OR position(lower($1) in lower(legal.legal_name)) > 0 " +
     "OR position(lower($1) in lower(exchange.display_name)) > 0) " +
     "AND ($2::text IS NULL OR security.listing_status = $2) " +
-    "AND (security.source_evidence_id IS NULL OR (listing_evidence.rights_status = 'allowed' AND listing_source.redistribution_status = 'allowed'))";
+    "AND security.source_evidence_id IS NOT NULL " +
+    "AND listing_evidence.rights_status = 'allowed' " +
+    "AND listing_source.redistribution_status = 'allowed'";
+  const fromSql =
+    " FROM gia.listed_securities security " +
+    "JOIN gia.legal_entities legal ON legal.id = security.legal_entity_id " +
+    "JOIN gia.market_exchanges exchange ON exchange.id = security.exchange_id " +
+    "JOIN gia.evidence_records listing_evidence ON listing_evidence.id = security.source_evidence_id " +
+    "JOIN gia.data_sources listing_source ON listing_source.id = listing_evidence.source_id ";
   const count = await executor.query<{ total: string }>(
-    "SELECT count(*)::text AS total" + joins,
+    "SELECT count(*)::text AS total" + fromSql + "WHERE " + whereSql,
     [query, listingStatus],
   );
   const result = await executor.query<{
@@ -680,8 +683,8 @@ export async function listMarketSecurities(
     "security.currency_code, security.listing_status, latest.numeric_value::text AS observed_value, " +
     "latest.observation_kind, latest.currency_code AS observation_currency, latest.feed_timing, " +
     "latest.observed_at, latest.source_name" +
-    joins +
-    " LEFT JOIN LATERAL (" +
+    fromSql +
+    "LEFT JOIN LATERAL (" +
     "   SELECT observation.numeric_value, observation.observation_kind, observation.currency_code, " +
     "     observation.feed_timing, observation.observed_at, source.display_name AS source_name " +
     "   FROM gia.market_observations observation " +
@@ -690,7 +693,8 @@ export async function listMarketSecurities(
     "   WHERE observation.security_id = security.id AND evidence.rights_status = 'allowed' " +
     "     AND source.redistribution_status = 'allowed' " +
     "   ORDER BY observation.market_timestamp DESC NULLS LAST, observation.observed_at DESC, observation.id LIMIT 1" +
-    " ) latest ON true" +
+    " ) latest ON true " +
+    "WHERE " + whereSql +
     " ORDER BY lower(legal.legal_name), upper(security.ticker), security.id LIMIT $3 OFFSET $4",
     [query, listingStatus, pagination.pageSize, pagination.offset],
   );
