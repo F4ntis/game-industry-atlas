@@ -379,6 +379,19 @@ const nextConfigText = fs.readFileSync(path.join(web, "next.config.ts"), "utf8")
 if (!nextConfigText.includes('output: "standalone"') || !nextConfigText.includes("outputFileTracingRoot")) {
   errors.push("Next.js must be configured for standalone server deployment.");
 }
+const productionDockerfile = fs.readFileSync(path.join(root, "Dockerfile"), "utf8");
+const productionCompose = fs.readFileSync(path.join(root, "docker-compose.production.yml"), "utf8");
+if (
+  !productionDockerfile.includes("npm run updater:bundle") ||
+  !productionDockerfile.includes("USER nextjs") ||
+  !productionDockerfile.includes("packages/database/scripts/migrate.mjs") ||
+  !productionCompose.includes("postgis/postgis:18-3.7") ||
+  !productionCompose.includes("127.0.0.1:") ||
+  !productionCompose.includes("/api/health")
+) {
+  errors.push("Production deployment must ship the updater, run as non-root, apply migrations, and health-check a private PostGIS service.");
+}
+
 
 if (!packageJson.scripts?.["desktop:dev"] || !packageJson.scripts?.["desktop:build"]) {
   errors.push("Root desktop development and build commands are missing");

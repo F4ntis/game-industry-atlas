@@ -52,8 +52,54 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
-      - name: Build the production desktop server image
-        run: docker build --tag gia-web-runtime:ci .
+      - name: Boot the production server stack and verify live database health
+        env:
+          GIA_DB_PASSWORD: gia_ci_password_0123456789abcdef0123456789abcdef
+          AUTH_GITHUB_ID: gia-ci-github-client
+          AUTH_GITHUB_SECRET: gia-ci-github-secret
+          AUTH_SECRET: gia-ci-auth-secret-for-disposable-workflow-only-0123456789abcdef
+        run: |
+          set -euo pipefail
+          cleanup() {
+            docker compose -f docker-compose.production.yml down --volumes --remove-orphans
+          }
+          trap cleanup EXIT
+
+          docker compose -f docker-compose.production.yml config --quiet
+          docker compose -f docker-compose.production.yml up -d --build
+
+          ready=false
+          for attempt in $(seq 1 90); do
+            response="$(curl --silent --show-error --fail http://127.0.0.1:3000/api/health 2>/dev/null || true)"
+            if [ -n "$response" ] && printf '%s' "$response" | node -e '
+              let raw = "";
+              process.stdin.setEncoding("utf8");
+              process.stdin.on("data", (chunk) => raw += chunk);
+              process.stdin.on("end", () => {
+                try {
+                  const value = JSON.parse(raw);
+                  if (value.status === "ok" && value.database?.status === "connected") {
+                    process.stdout.write("Next.js runtime and PostgreSQL/PostGIS are connected.\n");
+                    process.exit(0);
+                  }
+                  process.stderr.write("Health endpoint did not report a connected database: " + raw + "\n");
+                  process.exit(1);
+                } catch {
+                  process.stderr.write("Health endpoint returned invalid JSON.\n");
+                  process.exit(1);
+                }
+              });
+            '; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$ready" != "true" ]; then
+            docker compose -f docker-compose.production.yml logs web
+            exit 1
+          fi
 
   database:
     name: PostgreSQL and PostGIS integration tests

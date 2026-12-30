@@ -23,16 +23,19 @@ RUN npm run build --workspace @gia/web
 
 FROM node:22.18-alpine AS runner
 WORKDIR /workspace
+RUN addgroup -S -g 1001 nodejs && adduser -S -u 1001 nextjs
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
-COPY --from=builder /workspace/apps/web/.next/standalone ./
-COPY --from=builder /workspace/apps/web/.next/static ./apps/web/.next/static
-COPY --from=builder /workspace/apps/web/public ./apps/web/public
-COPY --from=builder /workspace/node_modules ./node_modules
-COPY --from=builder /workspace/packages/database ./packages/database
+COPY --chown=nextjs:nodejs --from=builder /workspace/apps/web/.next/standalone ./
+COPY --chown=nextjs:nodejs --from=builder /workspace/apps/web/.next/static ./apps/web/.next/static
+COPY --chown=nextjs:nodejs --from=builder /workspace/apps/web/public ./apps/web/public
+COPY --chown=nextjs:nodejs --from=builder /workspace/node_modules ./node_modules
+COPY --chown=nextjs:nodejs --from=builder /workspace/packages/database ./packages/database
+
+USER nextjs
 
 EXPOSE 3000
 
