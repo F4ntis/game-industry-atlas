@@ -582,18 +582,22 @@ async function loadGameLineage(
     [gameId],
   );
 
-  return result.rows.map((row) => ({
-    relationId: row.relation_id,
-    relatedGameId: row.related_game_id,
-    relatedGameSlug: row.related_game_slug,
-    relatedGameTitle: row.related_game_title,
-    relationKind: row.relation_kind,
-    direction: row.direction,
-    source: {
-      sourceName: row.source_name,
-      evidenceUrl: safeUrl(row.evidence_url) ?? row.evidence_url,
-    },
-  }));
+  return result.rows.flatMap((row) => {
+    const evidenceUrl = safeUrl(row.evidence_url);
+    if (!evidenceUrl) return [];
+    return [{
+      relationId: row.relation_id,
+      relatedGameId: row.related_game_id,
+      relatedGameSlug: row.related_game_slug,
+      relatedGameTitle: row.related_game_title,
+      relationKind: row.relation_kind,
+      direction: row.direction,
+      source: {
+        sourceName: row.source_name,
+        evidenceUrl,
+      },
+    }];
+  });
 }
 
 export async function getGameProfile(
