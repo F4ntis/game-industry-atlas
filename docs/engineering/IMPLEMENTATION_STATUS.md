@@ -41,6 +41,7 @@
 - [x] Financial observation and public-security query services, preserving measurement kind, currency and market-feed timing.
 - [x] Published-news and game-update views with editorial and redistribution gates.
 - [x] Published monthly report archive; drafts remain private.
+- [x] Protected manual newsroom editorial workflow with evidence-linked drafts, rights-gated approval/publication, terminal rejection/withdrawal states and transactional event history.
 - [x] Transactional PostgreSQL smoke coverage for franchises, awards, stores, financials, markets, releases, newsroom and reports.
 - [x] Map setup, data-publication rules, source rights and provider limitations documented.
 
@@ -55,7 +56,7 @@
 - [ ] Scheduling and dead-letter monitoring for additional official/company/game connectors.
 - [ ] Detailed connector diagnostics and operator actions (retry, pause, re-run) behind role-based access.
 - [ ] Official storefront, award, financial and market data ingestion connectors; current dashboard modules read existing source-backed records only.
-- [ ] Newsroom editorial pipeline, scheduled article collectors and monthly report generation / exports.
+- [ ] Scheduled article collectors, publication scheduling and monthly report generation / exports. The manual evidence-backed editorial workflow is implemented; automated news ingestion is not.
 - [ ] Authentication, user accounts, backups and production deployment.
 
 The database remains empty unless records are imported deliberately. Synthetic CI records are always rolled back. The public map returns no point unless both location-publication and source-rights requirements are satisfied.
