@@ -607,17 +607,20 @@ export async function searchExternalEntityLinkEvidence(
     factual_note: string | null;
     rights_status: string;
     source_name: string;
+    source_category: string;
     source_enabled: boolean;
     redistribution_status: string;
     policy_reviewed_at: Date | null;
   }>(
     "SELECT evidence.id::text, evidence.evidence_url, evidence.evidence_kind, evidence.source_external_id, " +
     "evidence.factual_note, evidence.rights_status, source.display_name AS source_name, " +
-    "source.enabled AS source_enabled, source.redistribution_status, source.policy_reviewed_at " +
+    "source.source_category, source.enabled AS source_enabled, source.redistribution_status, source.policy_reviewed_at " +
     "FROM gia.evidence_records evidence " +
     "JOIN gia.data_sources source ON source.id = evidence.source_id " +
-    "WHERE evidence.rights_status = 'allowed' AND source.enabled = true " +
-    "AND source.redistribution_status = 'allowed' AND source.policy_reviewed_at IS NOT NULL " +
+    "WHERE evidence.rights_status = 'allowed' " +
+    "AND source.source_category = ANY(ARRAY['official_api','official_website','public_register','manual']::text[]) " +
+    "AND source.enabled = true AND source.redistribution_status = 'allowed' " +
+    "AND source.policy_reviewed_at IS NOT NULL " +
     "AND (source.attribution_required = false OR NULLIF(trim(source.attribution_text), '') IS NOT NULL) " +
     "AND evidence.evidence_kind = ANY($2::text[]) " +
     "AND (position(lower($1) in lower(evidence.evidence_url)) > 0 " +
@@ -729,6 +732,7 @@ export async function linkExternalEntityCandidateOnClient(
     id: string;
     evidence_kind: string;
     rights_status: string;
+    source_category: string;
     source_enabled: boolean;
     redistribution_status: string;
     policy_reviewed_at: Date | null;
@@ -736,7 +740,7 @@ export async function linkExternalEntityCandidateOnClient(
     attribution_text: string | null;
   }>(
     "SELECT evidence.id::text, evidence.evidence_kind, evidence.rights_status, " +
-    "source.enabled AS source_enabled, source.redistribution_status, source.policy_reviewed_at, " +
+    "source.source_category, source.enabled AS source_enabled, source.redistribution_status, source.policy_reviewed_at, " +
     "source.attribution_required, source.attribution_text " +
     "FROM gia.evidence_records evidence " +
     "JOIN gia.data_sources source ON source.id = evidence.source_id " +
@@ -750,6 +754,7 @@ export async function linkExternalEntityCandidateOnClient(
   if (
     !ALLOWED_CANONICAL_LINK_EVIDENCE_KINDS.includes(evidence.evidence_kind as typeof ALLOWED_CANONICAL_LINK_EVIDENCE_KINDS[number]) ||
     evidence.rights_status !== "allowed" ||
+    !["official_api", "official_website", "public_register", "manual"].includes(evidence.source_category) ||
     !evidence.source_enabled ||
     evidence.redistribution_status !== "allowed" ||
     evidence.policy_reviewed_at === null ||
