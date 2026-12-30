@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.21] - 2026-12-30
+
+### Fixed
+- GitHub Pages deployment now checks whether the repository Pages site exists before configuring it; an unconfigured site produces a clear warning and skips deployment without failing static artifact validation.
+- Documented first-time Pages setup and the one-time token requirement for automatic enablement.
+
 ## [0.9.20] - 2026-12-30
 
 ### Added
