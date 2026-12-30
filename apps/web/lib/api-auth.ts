@@ -5,6 +5,8 @@ export type ApiPermission =
   | "read_review_queues"
   | "review_candidates"
   | "submit_field_proposal"
+  | "submit_canonical_draft"
+  | "submit_lineage"
   | "review_field_proposal"
   | "apply_field_proposal"
   | "manage_sources"
@@ -19,6 +21,8 @@ const ROLE_PERMISSIONS: Record<AppRoleKey, ReadonlySet<ApiPermission>> = {
     "read_review_queues",
     "review_candidates",
     "submit_field_proposal",
+    "submit_canonical_draft",
+    "submit_lineage",
     "review_field_proposal",
     "apply_field_proposal",
     "manage_sources",
@@ -28,7 +32,7 @@ const ROLE_PERMISSIONS: Record<AppRoleKey, ReadonlySet<ApiPermission>> = {
     "review_newsroom",
     "manage_users",
   ]),
-  submitter: new Set(["read_review_queues", "submit_field_proposal", "submit_newsroom"]),
+  submitter: new Set(["read_review_queues", "submit_field_proposal", "submit_canonical_draft", "submit_lineage", "submit_newsroom"]),
   reviewer: new Set(["read_review_queues", "review_candidates", "review_field_proposal", "manage_lineage", "review_newsroom"]),
   publisher: new Set(["read_review_queues", "apply_field_proposal", "publish_canonical", "manage_lineage", "review_newsroom"]),
   source_manager: new Set(["manage_sources"]),
