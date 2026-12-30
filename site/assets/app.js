@@ -308,6 +308,8 @@
 
     const localOrganizations = Array.isArray(local.records.organizations) ? local.records.organizations : [];
     const localLocations = localOrganizations
+      .filter((record) => record.longitude !== null && record.longitude !== undefined && String(record.longitude).trim() !== "")
+      .filter((record) => record.latitude !== null && record.latitude !== undefined && String(record.latitude).trim() !== "")
       .filter((record) => Number.isFinite(Number(record.longitude)) && Number.isFinite(Number(record.latitude)))
       .filter((record) => Number(record.longitude) >= -180 && Number(record.longitude) <= 180)
       .filter((record) => Number(record.latitude) >= -90 && Number(record.latitude) <= 90)
@@ -692,6 +694,7 @@
         <button class="small-button" type="button" data-local-add="${escapeHtml(slug)}">+ Add record</button>
         <button class="small-button" type="button" data-local-import>Import JSON</button>
         <button class="small-button" type="button" data-local-export>Export JSON</button>
+        <button class="small-button local-reset-button" type="button" data-local-reset>Clear local data</button>
       </div>`;
     return `
       <div class="directory-panel" data-directory="${escapeHtml(slug)}" data-columns="${escapeHtml(JSON.stringify(config.columns))}">
@@ -705,13 +708,13 @@
         <div class="table-wrap">
           ${filteredRows.length ? `
             <table class="data-table">
-              <thead><tr>${config.columns.map((column) => '<th>' + escapeHtml(column) + '</th>').join("")}<th scope="col">Local actions</th></tr></thead>
+              <thead><tr>${config.columns.map((column) => '<th>' + escapeHtml(column) + '</th>').join("")}<th scope="col" data-no-export data-no-sort>Local actions</th></tr></thead>
               <tbody>${rows.map((row, rowIndex) => {
                 const cells = filteredRows[rowIndex];
                 const actions = row.local
                   ? '<button class="row-action" type="button" data-local-edit="' + escapeHtml(row.id) + '" data-local-section="' + escapeHtml(slug) + '">Edit</button><button class="row-action danger" type="button" data-local-delete="' + escapeHtml(row.id) + '" data-local-section="' + escapeHtml(slug) + '">Delete</button>'
                   : '<span class="row-origin">Published</span>';
-                return '<tr data-record-id="' + escapeHtml(row.id || "") + '">' + config.columns.map((_, index) => '<td>' + escapeHtml(cells[index] ?? "Not disclosed") + '</td>').join("") + '<td class="table-actions">' + actions + '</td></tr>';
+                return '<tr data-record-id="' + escapeHtml(row.id || "") + '">' + config.columns.map((_, index) => '<td>' + escapeHtml(cells[index] ?? "Not disclosed") + '</td>').join("") + '<td class="table-actions" data-no-export>' + actions + '</td></tr>';
               }).join("")}</tbody>
             </table>
           ` : `
@@ -753,7 +756,8 @@
       const countryCode = String(record.countryCode || record.countryIso2 || "").toUpperCase();
       return (!query || cells.includes(query)) && (!country || countryCode === country);
     });
-    const supportsFilters = ["developers", "publishers", "games", "countries", "cities"].includes(slug);
+    const supportsFilters = true;
+    const supportsCountryFilter = ["developers", "publishers", "games", "cities"].includes(slug);
     const action = slug === "explore"
       ? '<span class="chip"><span class="chip-dot"></span> MapLibre basemap</span>'
       : '<span class="chip warning"><span class="chip-dot"></span> Static preview</span>';
@@ -762,7 +766,7 @@
     const filterMarkup = supportsFilters ? `
       <form class="directory-tools" id="directory-filters">
         <input class="control-input" type="search" name="q" value="${escapeHtml(params.get("q") || "")}" placeholder="Search records…" aria-label="Search records">
-        <input class="control-input" style="min-width:100px;width:115px;flex:0 0 auto" name="country" value="${escapeHtml(country)}" maxlength="2" placeholder="Country code" aria-label="ISO country code">
+        ${supportsCountryFilter ? '<input class="control-input" style="min-width:100px;width:115px;flex:0 0 auto" name="country" value="' + escapeHtml(country) + '" maxlength="2" placeholder="Country code" aria-label="ISO country code">' : ""}
         <button class="small-button" type="submit">${icon("search")} Apply filters</button>
         <button class="small-button" type="button" id="clear-filters">Clear</button>
       </form>` : "";
