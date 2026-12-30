@@ -27,18 +27,20 @@
 - [x] Dashboard source health summary, source registry table and ingestion run history.
 - [x] Database integration coverage for operational source and ingestion read models.
 - [x] Source-gated release-calendar query and dashboard view.
+- [x] Franchise and game-relation schema with mandatory source evidence, explicit relation kinds and rights-gated listing.
 - [x] Award programme and nomination read models, requiring rights-cleared nomination evidence.
 - [x] Storefront directory and public revenue-share terms, gated by public terms / approved evidence.
 - [x] Financial observation and public-security query services, preserving measurement kind, currency and market-feed timing.
 - [x] Published-news and game-update views with editorial and redistribution gates.
 - [x] Published monthly report archive; drafts remain private.
-- [x] Transactional PostgreSQL smoke coverage for awards, stores, financials, markets, releases, newsroom and reports.
+- [x] Transactional PostgreSQL smoke coverage for franchises, awards, stores, financials, markets, releases, newsroom and reports.
 - [x] Map setup, data-publication rules, source rights and provider limitations documented.
 
 ### Not implemented yet
 - [ ] Verified world-country/reference-data import.
 - [ ] Official company and game collectors / source connectors.
 - [ ] Canonical organization creation and publication from approved candidates.
+- [ ] Franchise graph curation/import workflow and game-to-game lineage (sequel/remake/remaster) beyond franchise membership.
 - [ ] Full user accounts, reviewer identities, role-based access and audit history. The current review inbox uses one shared server token.
 - [ ] Production tile hosting with an SLA or self-hosted tile stack.
 - [ ] Background worker scheduling, automated daily sync and dead-letter monitoring.
