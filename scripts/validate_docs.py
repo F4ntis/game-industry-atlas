@@ -4,11 +4,16 @@ from __future__ import annotations
 
 import hashlib
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / "docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md"
 LOGO = ROOT / "docs/product/assets/game-industry-atlas-logo.webp"
+README_ILLUSTRATIONS = [
+    "docs/product/assets/gia-platform-architecture.svg",
+    "docs/product/assets/gia-evidence-workflow.svg",
+]
 REQUIRED = [
     "README.md", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md",
     "DATA_LICENSES.md", "ASSET_REGISTER.md", "THIRD_PARTY_NOTICES.md",
@@ -17,6 +22,8 @@ REQUIRED = [
     ".github/workflows/wikidata-discovery.yml",
     "docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md",
     "docs/product/AUDYT_PRZED_IMPLEMENTACJĄ.md",
+    "docs/product/assets/gia-platform-architecture.svg",
+    "docs/product/assets/gia-evidence-workflow.svg",
     "docs/engineering/DATABASE_FOUNDATION.md", "docs/engineering/DIRECTORY_API.md",
     "docs/engineering/WORLD_MAP.md",
     "docs/engineering/GITHUB_PAGES.md",
@@ -133,7 +140,23 @@ def check_embeds(path: Path, text: str) -> None:
             fail(f"{path.relative_to(ROOT)}: missing embedded asset: {target}")
 
 
+def check_readme_visuals() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for relative in README_ILLUSTRATIONS:
+        path = ROOT / relative
+        if f"({relative})" not in readme:
+            fail(f"README.md: illustration is not embedded: {relative}")
+        try:
+            svg_root = ET.parse(path).getroot()
+            if not svg_root.tag.endswith("svg"):
+                fail(f"{relative}: illustration root is not SVG")
+        except (ET.ParseError, OSError) as exc:
+            fail(f"{relative}: invalid SVG illustration: {exc}")
+
+
 def main() -> int:
+    check_readme_visuals()
+
     for rel in REQUIRED:
         if not (ROOT / rel).is_file():
             fail(f"missing required file: {rel}")
