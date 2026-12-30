@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildCatalogueParams,buildCsv,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,safeExternalUrl,safeGgDealsUrl} from "../ui/core.js";
+import {buildBackendDiagnostics,buildCatalogueParams,buildCsv,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,safeExternalUrl,safeGgDealsUrl} from "../ui/core.js";
 
 test("normalizes secure backend URLs and removes trailing slashes",()=>{
   assert.equal(normalizeBackendUrl(" https://api.example.com/ "),"https://api.example.com");
@@ -101,4 +101,35 @@ test("returns an empty CSV for an empty export and rejects malformed rows",()=>{
 test("neutralizes formula prefixes after a byte-order mark",()=>{
   const value=String.fromCharCode(0xFEFF)+"=1+1";
   assert.equal(buildCsv([[value]]),'"'+ "'"+value +'"');
+});
+
+test("classifies a healthy API, connected database and configured price provider",()=>{
+  assert.deepEqual(buildBackendDiagnostics({
+    status:"ok",
+    database:{status:"connected",postgresVersion:"18",postgisVersion:"3.7"},
+    providers:{ggDeals:{configured:true}}
+  }),{
+    apiStatus:"connected",
+    databaseStatus:"connected",
+    ggDealsStatus:"configured"
+  });
+});
+test("distinguishes a reachable API from missing database and provider configuration",()=>{
+  assert.deepEqual(buildBackendDiagnostics({
+    status:"ok",
+    database:{status:"not_configured"},
+    providers:{ggDeals:{configured:false}}
+  }),{
+    apiStatus:"connected",
+    databaseStatus:"not_configured",
+    ggDealsStatus:"not_configured"
+  });
+});
+test("returns unknown diagnostic states when health data is unavailable",()=>{
+  assert.deepEqual(buildBackendDiagnostics(null),{
+    apiStatus:"unknown",
+    databaseStatus:"unknown",
+    ggDealsStatus:"unknown"
+  });
+  assert.equal(buildBackendDiagnostics({status:"degraded",database:{status:"unavailable"}}).apiStatus,"degraded");
 });
