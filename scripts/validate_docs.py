@@ -21,6 +21,7 @@ REQUIRED = [
     "docs/engineering/GITHUB_PAGES.md",
     "docs/engineering/WIKIDATA_DISCOVERY.md",
     "docs/engineering/CANDIDATE_REVIEW.md",
+    "docs/engineering/OPERATIONS_DASHBOARD.md",
     "docs/architecture/ADR-0007-protected-review-inbox.md",
     "docs/architecture/ADR-0005-interactive-world-map.md",
     "docs/architecture/ADR-0006-wikidata-discovery-inbox.md",
