@@ -546,15 +546,15 @@ export async function listCities(
     "LEFT JOIN gia.organization_locations location ON location.city_id = city.id " +
     " AND location.is_public = true AND location.coordinates IS NOT NULL " +
     " AND location.coordinate_precision <> 'unknown' " +
-    "LEFT JOIN gia.evidence_records evidence ON evidence.id = location.evidence_record_id " +
-    " AND evidence.rights_status = 'allowed' " +
-    "LEFT JOIN gia.data_sources source ON source.id = evidence.source_id " +
-    " AND source.redistribution_status = 'allowed' " +
-    " AND (source.attribution_required = false OR NULLIF(trim(source.attribution_text), '') IS NOT NULL) " +
-    "LEFT JOIN gia.field_evidence field ON field.entity_kind = 'location' " +
-    " AND field.entity_id = location.id AND field.field_path = 'coordinates' " +
-    " AND field.evidence_record_id = evidence.id AND field.review_status = 'approved' " +
-    "WHERE " + whereSql + " AND (location.id IS NULL OR (evidence.id IS NOT NULL AND source.id IS NOT NULL AND field.id IS NOT NULL)) " +
+    " AND EXISTS (SELECT 1 FROM gia.evidence_records evidence " +
+    "   JOIN gia.data_sources source ON source.id = evidence.source_id " +
+    "   JOIN gia.field_evidence field ON field.evidence_record_id = evidence.id " +
+    "   WHERE evidence.id = location.evidence_record_id AND evidence.rights_status = 'allowed' " +
+    "   AND source.redistribution_status = 'allowed' " +
+    "   AND (source.attribution_required = false OR NULLIF(trim(source.attribution_text), '') IS NOT NULL) " +
+    "   AND field.entity_kind = 'location' AND field.entity_id = location.id " +
+    "   AND field.field_path = 'coordinates' AND field.review_status = 'approved') " +
+    "WHERE " + whereSql + " " +
     "GROUP BY city.id, city.name, city.local_name, city.country_code, country.name_en, region.name, city.timezone_name, city.centroid_precision " +
     "ORDER BY lower(city.name), city.country_code, city.id LIMIT $3 OFFSET $4",
     [...values, pagination.pageSize, pagination.offset],
