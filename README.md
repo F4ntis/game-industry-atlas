@@ -30,6 +30,7 @@ Implemented:
 - schema foundations for awards, storefronts, commercial terms, offers, listed securities, market observations, financial observations, newsroom and monthly reports;
 - read-only organization, game, country and city directories with search, ISO filtering and server-side pagination;
 - source-gated franchise graph, release calendar, awards archive, storefront terms, financial observations, listed securities, published newsroom, game updates and monthly report archive;
+- organization and game detail profiles linked from directory rows, with source evidence, credits, releases, franchises and city-level public locations;
 - country/city reference statistics use the map's same evidence and redistribution gates for public locations;
 - PostgreSQL-backed source registry and ingestion activity dashboard, with read-only APIs and sensitive diagnostic fields excluded;
 - Industry intelligence query services keep measurement types, market-feed timing and source/licence requirements explicit;
@@ -99,6 +100,7 @@ docs/engineering/         # implementation and validation status
 - [Protected candidate review inbox](docs/engineering/CANDIDATE_REVIEW.md)
 - [Operations dashboard and ingestion monitoring](docs/engineering/OPERATIONS_DASHBOARD.md)
 - [Industry intelligence dashboard modules](docs/engineering/INDUSTRY_MODULES.md)
+- [Organization and game detail profiles](docs/engineering/ENTITY_PROFILES.md)
 - [Directory API](docs/engineering/DIRECTORY_API.md)
 - [Interactive world map](docs/engineering/WORLD_MAP.md)
 - [GitHub Pages website and deployment](docs/engineering/GITHUB_PAGES.md)
