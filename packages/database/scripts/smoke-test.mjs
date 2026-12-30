@@ -554,6 +554,15 @@ try {
     listOfficialPageCandidates,
     listOfficialPageCandidateEvents,
   } = await import("../src/official-pages.ts");
+  const {
+    OfficialFieldProposalError,
+    getEligibleOfficialPageSnapshot,
+    createOfficialFieldProposal,
+    listOfficialFieldProposals,
+    listOfficialFieldProposalEvents,
+    reviewOfficialFieldProposal,
+    applyOfficialFieldProposal,
+  } = await import("../src/official-field-proposals.ts");
   const officialPageSnapshot = {
     pageUrl: "https://studio.example.com/about",
     canonicalUrl: "https://studio.example.com/about",
@@ -628,6 +637,146 @@ try {
     "A synthetic test studio used only by the database smoke suite.",
     "Accepting official metadata must not change canonical fields.",
   );
+
+  const eligibleFieldSnapshot = await getEligibleOfficialPageSnapshot(officialCandidateId, client);
+  assert.equal(eligibleFieldSnapshot.entityName, "Synthetic Test Studio");
+  assert.equal(eligibleFieldSnapshot.fields.some((field) => field.fieldPath === "website_url"), true);
+  assert.equal(eligibleFieldSnapshot.fields.some((field) => field.fieldPath === "description"), true);
+  assert.equal(eligibleFieldSnapshot.fields.some((field) => field.fieldPath === "founded_on"), false,
+    "Official-page metadata must not infer fields it does not explicitly extract.");
+
+  const websiteProposal = await createOfficialFieldProposal({
+    candidateId: officialCandidateId,
+    fieldPath: "website_url",
+    submittedByLabel: "CI field proposal submitter",
+    rationale: "The accepted official page supplies the organization's public website URL.",
+  }, client);
+  assert.equal(websiteProposal.status, "pending_review");
+  const stagedWebsiteProposal = await listOfficialFieldProposals(
+    { status: "pending_review", entityKind: "organization_unit", query: "Synthetic Test Studio" },
+    client,
+  );
+  assert.equal(stagedWebsiteProposal.total, 1);
+  assert.equal(stagedWebsiteProposal.items[0]?.proposedValue, "https://studio.example.com/about");
+  assert.equal(stagedWebsiteProposal.items[0]?.currentValue, null,
+    "The proposal must preserve an explicitly empty current value.");
+
+  await assert.rejects(
+    () => reviewOfficialFieldProposal(
+      websiteProposal.id, "approved", "CI field proposal submitter",
+      "A submitter must not approve their own field proposal.",
+      client,
+    ),
+    (error) => error instanceof OfficialFieldProposalError && error.code === "independent_actor_required",
+    "The workflow must require an independent reviewer.",
+  );
+  const approvedWebsiteProposal = await reviewOfficialFieldProposal(
+    websiteProposal.id,
+    "approved",
+    "CI field proposal reviewer",
+    "The accepted first-party page verifies this organization's public website.",
+    client,
+  );
+  assert.equal(approvedWebsiteProposal.status, "approved");
+  const appliedWebsiteProposal = await applyOfficialFieldProposal(
+    websiteProposal.id,
+    "CI field proposal applier",
+    "Apply the separately reviewed official website field update.",
+    client,
+  );
+  assert.equal(appliedWebsiteProposal.status, "applied");
+  const updatedStudioWebsite = await client.query(
+    "SELECT website_url FROM gia.organization_units WHERE id = $1::uuid",
+    [studioId],
+  );
+  assert.equal(updatedStudioWebsite.rows[0]?.website_url, "https://studio.example.com/about");
+  const websiteFieldEvidence = await client.query(
+    "SELECT review_status, evidence_record_id FROM gia.field_evidence " +
+    "WHERE entity_kind = 'organization_unit' AND entity_id = $1::uuid AND field_path = 'website_url'",
+    [studioId],
+  );
+  assert.equal(websiteFieldEvidence.rows.length, 1);
+  assert.equal(websiteFieldEvidence.rows[0]?.review_status, "approved");
+  assert.equal(websiteFieldEvidence.rows[0]?.evidence_record_id, officialEvidenceId);
+  const websiteChangeEvent = await client.query(
+    "SELECT change_kind, field_path, old_value, new_value, source_evidence_id, actor_kind " +
+    "FROM gia.entity_change_events WHERE entity_kind = 'organization_unit' AND entity_id = $1::uuid " +
+    "AND field_path = 'website_url'",
+    [studioId],
+  );
+  assert.equal(websiteChangeEvent.rows.length, 1);
+  assert.equal(websiteChangeEvent.rows[0]?.change_kind, "field_updated");
+  assert.equal(websiteChangeEvent.rows[0]?.old_value, null);
+  assert.equal(websiteChangeEvent.rows[0]?.new_value, "https://studio.example.com/about");
+  assert.equal(websiteChangeEvent.rows[0]?.source_evidence_id, officialEvidenceId);
+  assert.equal(websiteChangeEvent.rows[0]?.actor_kind, "human");
+  const websiteProposalEvents = await listOfficialFieldProposalEvents(websiteProposal.id, client);
+  assert.deepEqual(
+    websiteProposalEvents.map((event) => event.action).sort(),
+    ["applied", "approved", "staged"].sort(),
+  );
+  const appliedWebsiteList = await listOfficialFieldProposals(
+    { status: "applied", entityKind: "organization_unit" },
+    client,
+  );
+  assert.equal(appliedWebsiteList.total, 1);
+  assert.equal(appliedWebsiteList.items[0]?.appliedByLabel, "CI field proposal applier");
+  await client.query("SAVEPOINT official_field_proposal_audit_immutable");
+  await assert.rejects(
+    () => client.query(
+      "UPDATE gia.official_field_proposal_events SET rationale = 'Tampered field proposal audit' WHERE proposal_id = $1::uuid",
+      [websiteProposal.id],
+    ),
+    /append-only/i,
+    "Official field proposal event history must reject updates.",
+  );
+  await client.query("ROLLBACK TO SAVEPOINT official_field_proposal_audit_immutable");
+
+  const staleDescriptionProposal = await createOfficialFieldProposal({
+    candidateId: officialCandidateId,
+    fieldPath: "description",
+    submittedByLabel: "CI stale proposal submitter",
+    rationale: "The accepted official page contains a short organization description.",
+  }, client);
+  await reviewOfficialFieldProposal(
+    staleDescriptionProposal.id,
+    "approved",
+    "CI stale proposal reviewer",
+    "The official page description is suitable for a draft field update.",
+    client,
+  );
+  await client.query(
+    "UPDATE gia.organization_units SET description = 'A newer human-edited description.' WHERE id = $1::uuid",
+    [studioId],
+  );
+  const staleApply = await applyOfficialFieldProposal(
+    staleDescriptionProposal.id,
+    "CI stale proposal applier",
+    "Attempt the stale proposal to verify optimistic concurrency protection.",
+    client,
+  );
+  assert.equal(staleApply.status, "stale");
+  const preservedNewerDescription = await client.query(
+    "SELECT description FROM gia.organization_units WHERE id = $1::uuid",
+    [studioId],
+  );
+  assert.equal(
+    preservedNewerDescription.rows[0]?.description,
+    "A newer human-edited description.",
+    "A stale field proposal must never overwrite a newer canonical edit.",
+  );
+  const staleProposalEvents = await listOfficialFieldProposalEvents(staleDescriptionProposal.id, client);
+  assert.deepEqual(
+    staleProposalEvents.map((event) => event.action).sort(),
+    ["approved", "staged", "stale"].sort(),
+  );
+  const descriptionEvidenceCount = await client.query(
+    "SELECT count(*)::int AS total FROM gia.field_evidence " +
+    "WHERE entity_kind = 'organization_unit' AND entity_id = $1::uuid AND field_path = 'description'",
+    [studioId],
+  );
+  assert.equal(descriptionEvidenceCount.rows[0]?.total, 0,
+    "A stale proposal must not attach field evidence to the newer description.");
 
   const changedOfficialSnapshot = {
     ...officialPageSnapshot,
