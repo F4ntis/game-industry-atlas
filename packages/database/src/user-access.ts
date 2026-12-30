@@ -313,6 +313,27 @@ export async function listAppUsers(
   };
 }
 
+async function lockActiveAdministratorAssignments(client: PoolClient) {
+  await client.query(
+    "SELECT assignment.id FROM gia.app_user_roles assignment " +
+    "JOIN gia.app_users user_record ON user_record.id = assignment.user_id " +
+    "WHERE assignment.role_key = 'administrator' AND assignment.revoked_at IS NULL AND user_record.account_status = 'active' " +
+    "ORDER BY user_record.id, assignment.id FOR UPDATE OF assignment, user_record",
+  );
+}
+
+async function requireAdministratorActor(client: PoolClient, actorUserId: string) {
+  const actor = await client.query<{ id: string }>(
+    "SELECT user_record.id::text FROM gia.app_users user_record " +
+    "JOIN gia.app_user_roles assignment ON assignment.user_id = user_record.id " +
+    "AND assignment.role_key = 'administrator' AND assignment.revoked_at IS NULL " +
+    "WHERE user_record.id = $1::uuid AND user_record.account_status = 'active' " +
+    "FOR SHARE OF user_record, assignment",
+    [actorUserId],
+  );
+  if (!actor.rows[0]) fail("actor_not_administrator", "An active administrator role is required to manage application access.");
+}
+
 async function activeAdministratorCount(client: PoolClient) {
   const result = await client.query<{ total: string }>(
     "SELECT count(DISTINCT user_record.id)::text AS total FROM gia.app_users user_record " +
@@ -342,16 +363,13 @@ export async function setAppUserRole(
   }
 
   return withTransaction(async (client) => {
+    await lockActiveAdministratorAssignments(client);
+    await requireAdministratorActor(client, actorUserId);
     const targetResult = await client.query<{ account_status: AppAccountStatus }>(
       "SELECT account_status FROM gia.app_users WHERE id = $1::uuid FOR UPDATE",
       [targetUserId],
     );
     if (!targetResult.rows[0]) fail("user_not_found", "The selected user was not found.");
-    const actorResult = await client.query(
-      "SELECT id FROM gia.app_users WHERE id = $1::uuid AND account_status = 'active'",
-      [actorUserId],
-    );
-    if (!actorResult.rows[0]) fail("actor_not_active", "The administrator account is not active.");
     const currentStatus = targetResult.rows[0].account_status;
     if (currentStatus === "suspended" && input.enabled) fail("user_suspended", "A suspended account must be reactivated before it can receive roles.");
 
@@ -412,16 +430,13 @@ export async function setAppUserStatus(
   }
 
   return withTransaction(async (client) => {
+    await lockActiveAdministratorAssignments(client);
+    await requireAdministratorActor(client, actorUserId);
     const target = await client.query<{ account_status: AppAccountStatus }>(
       "SELECT account_status FROM gia.app_users WHERE id = $1::uuid FOR UPDATE",
       [targetUserId],
     );
     if (!target.rows[0]) fail("user_not_found", "The selected user was not found.");
-    const actor = await client.query(
-      "SELECT id FROM gia.app_users WHERE id = $1::uuid AND account_status = 'active'",
-      [actorUserId],
-    );
-    if (!actor.rows[0]) fail("actor_not_active", "The administrator account is not active.");
     const previousStatus = target.rows[0].account_status;
     if (previousStatus === input.accountStatus) return { targetUserId, accountStatus: previousStatus };
     if (previousStatus === "active" && input.accountStatus !== "active") {
