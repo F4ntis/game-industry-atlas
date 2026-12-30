@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.8] - 2026-12-30
+
+### Added
+- Optional import of the pinned countries-list 3.4.1 reference snapshot for ISO alpha-2/alpha-3 codes, English names and primary continents.
+- New field-level country evidence table, version/hash-tracked ingestion runs and source checkpoints.
+- Importer refuses unreviewed source policy and conflicting country data; repeat imports are idempotent and do not infer borders, cities or map points.
+- Integration coverage for policy blocking, initial import, unchanged re-import and source-backed updates.
+
 ## [0.9.7] - 2026-12-30
 
 ### Added

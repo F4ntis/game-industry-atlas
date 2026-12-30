@@ -41,9 +41,10 @@ Implemented:
 - PostgreSQL/PostGIS integration smoke tests in GitHub Actions;
 - Wikidata WDQS v2 discovery worker with QID pagination, retry limits, deterministic normalization, evidence-linked candidate staging and review-decision preservation;
 - protected organization review inbox with source/evidence details, filtering, pagination and one-time pending-candidate decisions;
-- separate transactional publication of approved candidates, with rights checks, Wikidata identifier linking, minimal canonical organization creation and an audit trail.
+- separate transactional publication of approved candidates, with rights checks, Wikidata identifier linking, minimal canonical organization creation and an audit trail;
+- optional, source-approved ISO country reference import from a pinned MIT dataset, with versioned evidence, field provenance and safe repeat imports.
 
-Not yet implemented: verified country and game imports, official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, scheduled worker orchestration, full user accounts and role management, editorial publishing tools, automated monthly report generation and production backups.
+Not yet implemented: game imports, official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, scheduled worker orchestration, full user accounts and role management, editorial publishing tools, automated monthly report generation and production backups.
 
 ## Run locally
 
@@ -56,10 +57,13 @@ npm ci
 npm run db:migrate
 npm run db:status
 npm run db:test
+npm run db:seed:countries  # optional; requires manual source-policy approval
 npm run wikidata:test
 npm run wikidata:preview -- --limit 100 --pages 1
 npm run dev
 ```
+
+The first `npm run db:seed:countries` invocation only registers the country dataset as disabled. Inspect `DATA_LICENSES.md`, review the upstream MIT licence and data-use conditions, then explicitly approve the source row before rerunning the import. The script never enables its own source. See [country reference data](docs/engineering/COUNTRY_REFERENCE_DATA.md).
 
 Open http://localhost:3000. The database health endpoint is http://localhost:3000/api/health. The world map uses the OpenFreeMap dark style by default; change `NEXT_PUBLIC_MAP_STYLE_URL` in `.env.local` to use another compatible style URL. To use the internal review inbox locally, set `GIA_REVIEW_TOKEN` in `.env.local` to a unique random secret of at least 32 characters; keep it private and use HTTPS outside local development. See [candidate review setup](docs/engineering/CANDIDATE_REVIEW.md).
 

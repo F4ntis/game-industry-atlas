@@ -45,7 +45,7 @@
 - [x] Map setup, data-publication rules, source rights and provider limitations documented.
 
 ### Not implemented yet
-- [ ] Verified world-country/reference-data import.
+- [x] Optional, pinned ISO country reference importer with explicit source approval, evidence hashes, field-level provenance, safe conflict handling and idempotent ingestion.
 - [ ] Official company and game collectors / source connectors.
 - [ ] Franchise graph curation/import workflow and game-to-game lineage (sequel/remake/remaster) beyond franchise membership.
 - [ ] Full user accounts, reviewer identities, role-based access and audit history. The current review inbox uses one shared server token.
