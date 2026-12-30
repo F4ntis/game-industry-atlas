@@ -28,7 +28,8 @@
     "official-sites:stage": "npm run official-sites:stage --workspace @gia/worker --",
     "official-sites:test": "node --experimental-strip-types --test ./apps/worker/test/official-sites.test.mjs",
     "desktop:dev": "npm run dev --workspace @gia/desktop",
-    "desktop:build": "npm run build --workspace @gia/desktop"
+    "desktop:build": "npm run build --workspace @gia/desktop",
+    "snapshot:export": "node --experimental-strip-types scripts/export-public-snapshot.mjs"
   },
   "engines": {
     "node": ">=22.18.0"
