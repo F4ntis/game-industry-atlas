@@ -290,8 +290,8 @@ try {
 
   await client.query(
     "INSERT INTO gia.storefront_terms (storefront_id, terms_kind, revenue_share_percent, " +
-    "revenue_share_basis, effective_from, source_evidence_id) " +
-    "VALUES ($1, 'revenue_share', 12.5, 'net_receipts', DATE '2026-01-01', $2)",
+    "revenue_share_basis, effective_from, source_evidence_id, public_terms) " +
+    "VALUES ($1, 'revenue_share', 12.5, 'net_receipts', DATE '2026-01-01', $2, true)",
     [storeId, evidenceId],
   );
 
@@ -347,63 +347,6 @@ try {
     "methodology_version, title, publication_status, approved_at, published_at) " +
     "VALUES ('2026-01', DATE '2026-01-01', DATE '2026-01-31', now(), " +
     "'ci-test-v1', 'Synthetic CI Report', 'published', now(), now())",
-  );
-
-  const awardProgramId = await insertId(
-    "INSERT INTO gia.award_programs (program_key, display_name, organizer_name, country_code) " +
-    "VALUES ('ci-test-award', 'Synthetic CI Awards', 'CI Test Organizer', $1) RETURNING id",
-    [countryId],
-  );
-  const awardEditionId = await insertId(
-    "INSERT INTO gia.award_editions (award_program_id, edition_label, award_year, source_evidence_id) " +
-    "VALUES ($1, '2026', 2026, $2) RETURNING id",
-    [awardProgramId, evidenceId],
-  );
-  const awardCategoryId = await insertId(
-    "INSERT INTO gia.award_categories (award_edition_id, category_name) " +
-    "VALUES ($1, 'Synthetic Test Category') RETURNING id",
-    [awardEditionId],
-  );
-  await client.query(
-    "INSERT INTO gia.award_nominations (award_category_id, game_id, outcome, source_evidence_id) " +
-    "VALUES ($1, $2, 'nominee', $3)",
-    [awardCategoryId, gameId, evidenceId],
-  );
-
-  const storeId = await insertId(
-    "INSERT INTO gia.storefronts (store_key, display_name, storefront_kind, website_url) " +
-    "VALUES ('ci-test-store', 'Synthetic Test Store', 'pc', 'https://example.invalid/store') RETURNING id",
-  );
-  await client.query(
-    "INSERT INTO gia.storefront_terms (storefront_id, terms_kind, revenue_share_percent, " +
-    "revenue_share_basis, effective_from, source_evidence_id) " +
-    "VALUES ($1, 'revenue_share', 12.5, 'net_receipts', DATE '2026-01-01', $2)",
-    [storeId, evidenceId],
-  );
-
-  const exchangeId = await insertId(
-    "INSERT INTO gia.market_exchanges (mic_code, display_name, country_code) " +
-    "VALUES ('XTST', 'Synthetic Test Exchange', $1) RETURNING id",
-    [countryId],
-  );
-  const securityId = await insertId(
-    "INSERT INTO gia.listed_securities (legal_entity_id, exchange_id, ticker, currency_code, source_evidence_id) " +
-    "VALUES ($1, $2, 'GIA', 'USD', $3) RETURNING id",
-    [legalEntityId, exchangeId, evidenceId],
-  );
-  await client.query(
-    "INSERT INTO gia.market_observations (security_id, observed_at, market_timestamp, observation_kind, " +
-    "numeric_value, currency_code, feed_timing, source_evidence_id) " +
-    "VALUES ($1, now(), now(), 'close', 42.50, 'USD', 'historical', $2)",
-    [securityId, evidenceId],
-  );
-
-  await client.query(
-    "INSERT INTO gia.financial_observations (entity_kind, entity_id, metric_key, measurement_kind, " +
-    "value_numeric, value_unit, currency_code, period_start, period_end, source_evidence_id) " +
-    "VALUES ('legal_entity', $1, 'revenue', 'actual', 100000, 'currency', 'USD', " +
-    "DATE '2026-01-01', DATE '2026-12-31', $2)",
-    [legalEntityId, evidenceId],
   );
 
   await client.query(
