@@ -317,6 +317,13 @@
       const result = localTools()?.deleteRecord(section, id);
       if (result?.ok) showMessage("Local record deleted.", "success");
       else showMessage(result?.error || "The record could not be deleted.", "error");
+      return;
+    }
+    if (target.closest("[data-local-reset]")) {
+      if (!window.confirm("Remove all records saved locally on this device? Export a JSON backup first if you need to keep them.")) return;
+      const result = localTools()?.clearLocalData();
+      if (result?.ok) showMessage("Local workspace data cleared.", "success");
+      else showMessage(result?.error || "Local data could not be cleared.", "error");
     }
   });
 })();
