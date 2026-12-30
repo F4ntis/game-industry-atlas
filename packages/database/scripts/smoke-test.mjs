@@ -41,6 +41,8 @@ try {
     "Core, intelligence and source-import migrations must be applied",
   );
 
+  const { listDataSources, listIngestionActivity } = await import("../src/operations.ts");
+
   const countryId = await insertId(
     "INSERT INTO gia.countries (iso_alpha2, iso_alpha3, name_en, region_name) " +
     "VALUES ('XZ', 'XZZ', 'Synthetic Test Country', 'Test Region') RETURNING iso_alpha2 AS id",
@@ -48,8 +50,9 @@ try {
 
   const sourceId = await insertId(
     "INSERT INTO gia.data_sources (source_key, display_name, source_category, access_model, " +
-    "redistribution_status, raw_retention_mode) " +
-    "VALUES ('ci-smoke-test', 'CI Synthetic Source', 'manual', 'manual_review', 'allowed', 'none') RETURNING id",
+    "redistribution_status, raw_retention_mode, license_name, license_url) " +
+    "VALUES ('ci-smoke-test', 'CI Synthetic Source', 'manual', 'manual_review', 'allowed', 'none', " +
+    "'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/') RETURNING id",
   );
 
   const evidenceId = await insertId(
@@ -64,6 +67,22 @@ try {
     "VALUES ($1, 'ci.wikidata', 'manual', 'running', now()) RETURNING id",
     [sourceId],
   );
+
+  const sourceRegistry = await listDataSources(client);
+  const syntheticSource = sourceRegistry.find((source) => source.sourceKey === "ci-smoke-test");
+  assert.ok(syntheticSource, "Data source registry should include the synthetic source");
+  assert.equal(syntheticSource.licenseName, "CC0 1.0");
+  assert.equal(syntheticSource.redistributionStatus, "allowed");
+  assert.equal(syntheticSource.enabled, false);
+
+  const activityPage = await listIngestionActivity(
+    { query: "ci.wikidata", page: 1, pageSize: 5 },
+    client,
+  );
+  assert.equal(activityPage.total, 1, "Ingestion activity should find the synthetic run");
+  assert.equal(activityPage.items[0]?.sourceName, "CI Synthetic Source");
+  assert.equal(activityPage.items[0]?.status, "running");
+  assert.equal(activityPage.items[0]?.recordsSeen, 0);
 
   const cityId = await insertId(
     "INSERT INTO gia.cities (country_code, name, centroid, centroid_precision) " +
