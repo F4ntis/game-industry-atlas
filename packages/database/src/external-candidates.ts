@@ -496,3 +496,361 @@ export async function reviewExternalEntityCandidate(
     client.release();
   }
 }
+
+
+export type ExternalEntityLinkTarget = {
+  id: string;
+  entityKind: ExternalEntityCandidateKind;
+  canonicalName: string;
+  canonicalSlug: string | null;
+  legalName: string | null;
+};
+
+export type ExternalEntityLinkEvidence = {
+  id: string;
+  evidenceUrl: string;
+  evidenceKind: string;
+  sourceExternalId: string | null;
+  factualNote: string | null;
+  rightsStatus: string;
+  sourceName: string;
+  sourceEnabled: boolean;
+  redistributionStatus: string;
+  sourcePolicyReviewed: boolean;
+};
+
+const ALLOWED_CANONICAL_LINK_EVIDENCE_KINDS = [
+  "official_api",
+  "official_page",
+  "regulatory_filing",
+  "manual_review",
+] as const;
+
+export async function searchExternalEntityLinkTargets(
+  entityKind: ExternalEntityCandidateKind,
+  query: string,
+  executor: ExternalEntityCandidateQueryable = getDatabasePool(),
+): Promise<ExternalEntityLinkTarget[]> {
+  const normalized = query.trim();
+  if (normalized.length < 2 || normalized.length > 100) {
+    throw new ExternalEntityCandidateError("invalid_request", "Canonical entity search requires 2–100 characters.");
+  }
+  if (entityKind === "game") {
+    const result = await executor.query<{
+      id: string;
+      canonical_title: string;
+      canonical_slug: string | null;
+    }>(
+      "SELECT id::text, canonical_title, canonical_slug FROM gia.games " +
+      "WHERE position(lower($1) in lower(canonical_title)) > 0 " +
+      "OR position(lower($1) in lower(COALESCE(canonical_slug, ''))) > 0 " +
+      "ORDER BY (lower(canonical_title) = lower($1)) DESC, lower(canonical_title), id LIMIT 15",
+      [normalized],
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      entityKind: "game",
+      canonicalName: row.canonical_title,
+      canonicalSlug: row.canonical_slug,
+      legalName: null,
+    }));
+  }
+
+  const result = await executor.query<{
+    id: string;
+    display_name: string;
+    canonical_slug: string | null;
+    legal_name: string | null;
+  }>(
+    "SELECT organization.id::text, organization.display_name, organization.canonical_slug, legal_entity.legal_name " +
+    "FROM gia.organization_units organization " +
+    "LEFT JOIN gia.legal_entities legal_entity ON legal_entity.id = organization.legal_entity_id " +
+    "WHERE position(lower($1) in lower(organization.display_name)) > 0 " +
+    "OR position(lower($1) in lower(COALESCE(legal_entity.legal_name, ''))) > 0 " +
+    "OR position(lower($1) in lower(COALESCE(organization.canonical_slug, ''))) > 0 " +
+    "ORDER BY (lower(organization.display_name) = lower($1)) DESC, lower(organization.display_name), organization.id LIMIT 15",
+    [normalized],
+  );
+  return result.rows.map((row) => ({
+    id: row.id,
+    entityKind: "organization_unit",
+    canonicalName: row.display_name,
+    canonicalSlug: row.canonical_slug,
+    legalName: row.legal_name,
+  }));
+}
+
+export async function searchExternalEntityLinkEvidence(
+  query: string,
+  executor: ExternalEntityCandidateQueryable = getDatabasePool(),
+): Promise<ExternalEntityLinkEvidence[]> {
+  const normalized = query.trim();
+  if (normalized.length < 2 || normalized.length > 200) {
+    throw new ExternalEntityCandidateError("invalid_request", "Verification evidence search requires 2–200 characters.");
+  }
+
+  const result = await executor.query<{
+    id: string;
+    evidence_url: string;
+    evidence_kind: string;
+    source_external_id: string | null;
+    factual_note: string | null;
+    rights_status: string;
+    source_name: string;
+    source_enabled: boolean;
+    redistribution_status: string;
+    policy_reviewed_at: Date | null;
+  }>(
+    "SELECT evidence.id::text, evidence.evidence_url, evidence.evidence_kind, evidence.source_external_id, " +
+    "evidence.factual_note, evidence.rights_status, source.display_name AS source_name, " +
+    "source.enabled AS source_enabled, source.redistribution_status, source.policy_reviewed_at " +
+    "FROM gia.evidence_records evidence " +
+    "JOIN gia.data_sources source ON source.id = evidence.source_id " +
+    "WHERE evidence.rights_status = 'allowed' AND source.enabled = true " +
+    "AND source.redistribution_status = 'allowed' AND source.policy_reviewed_at IS NOT NULL " +
+    "AND (source.attribution_required = false OR NULLIF(trim(source.attribution_text), '') IS NOT NULL) " +
+    "AND evidence.evidence_kind = ANY($2::text[]) " +
+    "AND (position(lower($1) in lower(evidence.evidence_url)) > 0 " +
+    "OR position(lower($1) in lower(COALESCE(evidence.source_external_id, ''))) > 0 " +
+    "OR position(lower($1) in lower(COALESCE(evidence.factual_note, ''))) > 0) " +
+    "ORDER BY evidence.observed_at DESC, evidence.id LIMIT 15",
+    [normalized, [...ALLOWED_CANONICAL_LINK_EVIDENCE_KINDS]],
+  );
+
+  return result.rows.map((row) => ({
+    id: row.id,
+    evidenceUrl: row.evidence_url,
+    evidenceKind: row.evidence_kind,
+    sourceExternalId: row.source_external_id,
+    factualNote: row.factual_note,
+    rightsStatus: row.rights_status,
+    sourceName: row.source_name,
+    sourceEnabled: row.source_enabled,
+    redistributionStatus: row.redistribution_status,
+    sourcePolicyReviewed: row.policy_reviewed_at !== null,
+  }));
+}
+
+export type ExternalEntityCanonicalLinkInput = {
+  candidateId: string;
+  canonicalEntityId: string;
+  evidenceRecordId: string;
+  reviewerLabel: string;
+  linkNote?: string | null;
+};
+
+export async function linkExternalEntityCandidateOnClient(
+  client: PoolClient,
+  input: ExternalEntityCanonicalLinkInput,
+): Promise<{
+  candidateId: string;
+  entityKind: ExternalEntityCandidateKind;
+  canonicalEntityId: string;
+  canonicalName: string;
+  externalIdentifierId: string;
+  evidenceRecordId: string;
+  fieldEvidenceId: string;
+  reviewerLabel: string;
+  linkedAt: string;
+}> {
+  if (!UUID_PATTERN.test(input.candidateId)) {
+    throw new ExternalEntityCandidateError("invalid_request", "candidateId must be a UUID.");
+  }
+  if (!UUID_PATTERN.test(input.canonicalEntityId)) {
+    throw new ExternalEntityCandidateError("invalid_request", "canonicalEntityId must be a UUID.");
+  }
+  if (!UUID_PATTERN.test(input.evidenceRecordId)) {
+    throw new ExternalEntityCandidateError("invalid_request", "evidenceRecordId must be a UUID.");
+  }
+  const reviewerLabel = normalizeExternalCandidateReviewer(input.reviewerLabel);
+  const linkNote = normalizeExternalCandidateReviewNote(input.linkNote);
+
+  const selected = await client.query<{
+    id: string;
+    entity_kind: ExternalEntityCandidateKind;
+    source_id: string;
+    source_external_id: string;
+    review_status: ExternalEntityCandidateReviewStatus;
+    resolved_game_id: string | null;
+    resolved_organization_unit_id: string | null;
+    canonical_linked_at: Date | null;
+  }>(
+    "SELECT id::text, entity_kind, source_id::text, source_external_id, review_status, " +
+    "resolved_game_id::text, resolved_organization_unit_id::text, canonical_linked_at " +
+    "FROM gia.external_entity_candidates WHERE id = $1::uuid FOR UPDATE",
+    [input.candidateId],
+  );
+  const candidate = selected.rows[0];
+  if (!candidate) {
+    throw new ExternalEntityCandidateError("candidate_not_found", "The external entity candidate does not exist.");
+  }
+  if (candidate.review_status !== "approved") {
+    throw new ExternalEntityCandidateError("candidate_not_approved", "Only approved research candidates can be linked to canonical entities.");
+  }
+  if (candidate.canonical_linked_at !== null) {
+    throw new ExternalEntityCandidateError("already_linked", "This external candidate is already linked to a canonical entity.");
+  }
+  if (candidate.resolved_game_id !== null || candidate.resolved_organization_unit_id !== null) {
+    throw new ExternalEntityCandidateError("legacy_resolution_exists", "This candidate has a legacy resolution. Review it manually before creating a new canonical link.");
+  }
+
+  let canonicalName: string;
+  if (candidate.entity_kind === "game") {
+    const target = await client.query<{ canonical_title: string }>(
+      "SELECT canonical_title FROM gia.games WHERE id = $1::uuid FOR KEY SHARE",
+      [input.canonicalEntityId],
+    );
+    if (!target.rows[0]) {
+      throw new ExternalEntityCandidateError("canonical_entity_not_found", "The selected canonical game does not exist.");
+    }
+    canonicalName = target.rows[0].canonical_title;
+  } else {
+    const target = await client.query<{ display_name: string }>(
+      "SELECT display_name FROM gia.organization_units WHERE id = $1::uuid FOR KEY SHARE",
+      [input.canonicalEntityId],
+    );
+    if (!target.rows[0]) {
+      throw new ExternalEntityCandidateError("canonical_entity_not_found", "The selected canonical company does not exist.");
+    }
+    canonicalName = target.rows[0].display_name;
+  }
+
+  const evidenceResult = await client.query<{
+    id: string;
+    evidence_kind: string;
+    rights_status: string;
+    source_enabled: boolean;
+    redistribution_status: string;
+    policy_reviewed_at: Date | null;
+    attribution_required: boolean;
+    attribution_text: string | null;
+  }>(
+    "SELECT evidence.id::text, evidence.evidence_kind, evidence.rights_status, " +
+    "source.enabled AS source_enabled, source.redistribution_status, source.policy_reviewed_at, " +
+    "source.attribution_required, source.attribution_text " +
+    "FROM gia.evidence_records evidence " +
+    "JOIN gia.data_sources source ON source.id = evidence.source_id " +
+    "WHERE evidence.id = $1::uuid FOR KEY SHARE OF evidence, source",
+    [input.evidenceRecordId],
+  );
+  const evidence = evidenceResult.rows[0];
+  if (!evidence) {
+    throw new ExternalEntityCandidateError("evidence_not_found", "The first-party verification evidence does not exist.");
+  }
+  if (
+    !ALLOWED_CANONICAL_LINK_EVIDENCE_KINDS.includes(evidence.evidence_kind as typeof ALLOWED_CANONICAL_LINK_EVIDENCE_KINDS[number]) ||
+    evidence.rights_status !== "allowed" ||
+    !evidence.source_enabled ||
+    evidence.redistribution_status !== "allowed" ||
+    evidence.policy_reviewed_at === null ||
+    (evidence.attribution_required && !evidence.attribution_text?.trim())
+  ) {
+    throw new ExternalEntityCandidateError(
+      "link_evidence_blocked",
+      "Linking requires allowed official/manual evidence from an enabled, reviewed source with allowed redistribution rights.",
+    );
+  }
+
+  const namespace = candidate.entity_kind === "game" ? "igdb.game" : "igdb.company";
+  const existingIdentifier = await client.query<{ id: string; entity_id: string }>(
+    "SELECT id::text, entity_id::text FROM gia.external_identifiers " +
+    "WHERE namespace = $1 AND external_id = $2 FOR UPDATE",
+    [namespace, candidate.source_external_id],
+  );
+  if (existingIdentifier.rows[0]) {
+    if (existingIdentifier.rows[0].entity_id !== input.canonicalEntityId) {
+      throw new ExternalEntityCandidateError("identifier_conflict", "This IGDB identifier is already linked to a different canonical entity.");
+    }
+    throw new ExternalEntityCandidateError("identifier_already_linked", "This IGDB identifier already exists on the selected canonical entity.");
+  }
+
+  const externalIdentifier = await client.query<{ id: string }>(
+    "INSERT INTO gia.external_identifiers (entity_kind, entity_id, namespace, external_id, source_id) " +
+    "VALUES ($1, $2::uuid, $3, $4, $5::uuid) RETURNING id::text",
+    [
+      candidate.entity_kind,
+      input.canonicalEntityId,
+      namespace,
+      candidate.source_external_id,
+      candidate.source_id,
+    ],
+  );
+  const externalIdentifierId = externalIdentifier.rows[0].id;
+
+  const fieldEvidence = await client.query<{ id: string }>(
+    "INSERT INTO gia.field_evidence " +
+    "(entity_kind, entity_id, field_path, evidence_record_id, confidence, review_status, reviewed_at, review_note) " +
+    "VALUES ($1, $2::uuid, $3, $4::uuid, 1.000, 'approved', now(), $5) RETURNING id::text",
+    [
+      candidate.entity_kind,
+      input.canonicalEntityId,
+      "external_identifiers." + namespace,
+      input.evidenceRecordId,
+      linkNote ?? "The provider identifier was manually matched to this existing canonical entity using first-party/manual evidence. No candidate metadata was copied.",
+    ],
+  );
+  const fieldEvidenceId = fieldEvidence.rows[0].id;
+
+  const linked = await client.query<{ linked_at: Date }>(
+    "UPDATE gia.external_entity_candidates SET " +
+    "resolved_game_id = CASE WHEN entity_kind = 'game' THEN $2::uuid ELSE NULL END, " +
+    "resolved_organization_unit_id = CASE WHEN entity_kind = 'organization_unit' THEN $2::uuid ELSE NULL END, " +
+    "canonical_link_evidence_record_id = $3::uuid, canonical_linked_by_label = $4, canonical_linked_at = now(), " +
+    "updated_at = now() WHERE id = $1::uuid AND canonical_linked_at IS NULL " +
+    "RETURNING canonical_linked_at",
+    [input.candidateId, input.canonicalEntityId, input.evidenceRecordId, reviewerLabel],
+  );
+  if (!linked.rows[0]) {
+    throw new ExternalEntityCandidateError("already_linked", "This external candidate was linked by another request.");
+  }
+
+  await client.query(
+    "INSERT INTO gia.external_entity_candidate_links " +
+    "(candidate_id, entity_kind, canonical_entity_id, external_identifier_id, evidence_record_id, " +
+    "field_evidence_id, reviewer_label, link_note) " +
+    "VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5::uuid, $6::uuid, $7, $8)",
+    [
+      input.candidateId,
+      candidate.entity_kind,
+      input.canonicalEntityId,
+      externalIdentifierId,
+      input.evidenceRecordId,
+      fieldEvidenceId,
+      reviewerLabel,
+      linkNote,
+    ],
+  );
+
+  return {
+    candidateId: input.candidateId,
+    entityKind: candidate.entity_kind,
+    canonicalEntityId: input.canonicalEntityId,
+    canonicalName,
+    externalIdentifierId,
+    evidenceRecordId: input.evidenceRecordId,
+    fieldEvidenceId,
+    reviewerLabel,
+    linkedAt: linked.rows[0].linked_at.toISOString(),
+  };
+}
+
+export async function linkExternalEntityCandidate(
+  input: ExternalEntityCanonicalLinkInput,
+  pool: Pool = getDatabasePool(),
+) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await linkExternalEntityCandidateOnClient(client, input);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    if ((error as { code?: string })?.code === "23505") {
+      throw new ExternalEntityCandidateError("identifier_conflict", "The IGDB identifier or candidate link already exists.");
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
