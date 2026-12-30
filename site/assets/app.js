@@ -520,7 +520,7 @@
           </div>
           <nav class="sidebar-nav" aria-label="Workspace sections">${navMarkup(active)}</nav>
           <div class="sidebar-foot">
-            <div class="demo-card"><div class="demo-head"><span class="demo-dot"></span> STATIC PREVIEW</div><p>The interface and map are available. Live catalogue data requires the separate API and database deployment.</p></div>
+            <div class="demo-card"><div class="demo-head"><span class="demo-dot"></span> LOCAL WORKSPACE</div><p>Records you add are saved on this device. Use JSON import and export to move data between installations. Shared live data needs a hosted backend.</p></div>
             <a class="repo-link" href="${REPO_URL}" target="_blank" rel="noreferrer">${icon("external")}<span>Open-source repository</span><span class="external">↗</span></a>
             <div class="sidebar-version">GIA · WORKSPACE 0.7.0</div>
           </div>
@@ -538,7 +538,7 @@
               <div class="search-results" id="search-results" role="listbox" aria-label="Search results"></div>
             </div>
             <div class="topbar-spacer"></div>
-            <div class="static-status"><span class="demo-dot"></span>Static preview</div>
+            <div class="static-status"><span class="demo-dot"></span>Local workspace</div>
             <span class="topbar-separator"></span>
             <span class="topbar-project">OPEN DATA · SOURCE FIRST</span>
             <div class="avatar" aria-label="Game Industry Atlas">GIA</div>
@@ -694,7 +694,7 @@
         <button class="small-button" type="button" data-local-export>Export JSON</button>
       </div>`;
     return `
-      <div class="directory-panel" data-directory="${escapeHtml(slug)}">
+      <div class="directory-panel" data-directory="${escapeHtml(slug)}" data-columns="${escapeHtml(JSON.stringify(config.columns))}">
         <div class="directory-head">
           <div>
             <div class="directory-title">Records</div>
@@ -772,7 +772,7 @@
         <div><div class="breadcrumb"><a href="#/">Overview</a><span>›</span><span>${escapeHtml(config.eyebrow)}</span></div>${pageHeader(config.eyebrow, config.title, config.description, action)}</div>
         <section class="info-grid">
           <article class="info-card"><div class="info-label">DATA SCOPE</div><p class="info-copy">${escapeHtml(config.scope)}</p></article>
-          <article class="info-card"><div class="info-label">PLANNED CAPABILITIES</div><div class="capability-list">${config.capabilities.map((value) => '<div class="capability">' + escapeHtml(value) + '</div>').join("")}</div></article>
+          <article class="info-card"><div class="info-label">MODULE FUNCTIONS</div><div class="capability-list">${config.capabilities.map((value) => '<div class="capability">' + escapeHtml(value) + '</div>').join("")}</div></article>
         </section>
         ${mapMarkup}
         ${supportsFilters ? '<div class="directory-head"><div><div class="directory-title">Directory filters</div><div class="directory-count">Search and filter the available static snapshot records.</div></div>' + filterMarkup + '</div>' : ""}
