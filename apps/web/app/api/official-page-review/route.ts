@@ -102,7 +102,6 @@ export async function PATCH(request: Request) {
     parsed.action !== "review" ||
     typeof parsed.candidateId !== "string" ||
     (parsed.decision !== "accepted" && parsed.decision !== "rejected") ||
-    typeof parsed.reviewerLabel !== "string" ||
     typeof parsed.rationale !== "string"
   ) {
     return Response.json({ error: "invalid_request", message: "action=review, candidateId, decision and rationale are required." }, {
