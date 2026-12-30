@@ -1,6 +1,10 @@
-import { buildCatalogueParams, escapeHtml, formatMoney, normalizeBackendUrl, safeExternalUrl, safeGgDealsUrl } from "./core.js";
+import { buildCatalogueParams, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, safeExternalUrl, safeGgDealsUrl } from "./core.js";
 
 const STORAGE_KEY = "gia.desktop.backendUrl";
+const requestGates = {
+  connection:createRequestGate(), overview:createRequestGate(), directory:createRequestGate(),
+  profile:createRequestGate(), price:createRequestGate()
+};
 const main = document.getElementById("app-main");
 const navButtons = [...document.querySelectorAll("[data-view]")];
 const state = {
@@ -214,18 +218,23 @@ function render() {
 }
 
 async function checkConnection() {
-  if (!state.backendUrl) {
+  const requestId=requestGates.connection.next();
+  const backendUrl=state.backendUrl;
+  if (!backendUrl) {
     state.health=null; state.connectionError="No backend address has been saved.";
     setConnectionStatus("offline","Not connected","Configure API address");
     return false;
   }
   try {
-    state.health=await apiRequest("/api/desktop/health");
+    const health=await apiRequest("/api/desktop/health");
+    if (!requestGates.connection.isCurrent(requestId) || state.backendUrl!==backendUrl) return false;
+    state.health=health;
     state.connectionError=null;
     const db=state.health?.database?.status;
     setConnectionStatus(db==="connected"?"online":"warning",db==="connected"?"Connected":"API reachable",db||"Backend available");
     return true;
   } catch(error) {
+    if (!requestGates.connection.isCurrent(requestId) || state.backendUrl!==backendUrl) return false;
     state.health=null; state.connectionError=error.message||"Connection failed.";
     setConnectionStatus("offline","Connection failed","Check backend settings");
     return false;
@@ -238,18 +247,23 @@ async function fetchCatalogue(kind,query,page=1,filters=state.filters) {
 }
 async function loadOverviewData() {
   if (!state.backendUrl) return;
+  const requestId=requestGates.overview.next();
+  const backendUrl=state.backendUrl;
   const kinds=["games","developers","publishers"];
   const allRecords={status:"",country:"",platform:""};
   const [results,platformResponse]=await Promise.all([
     Promise.all(kinds.map(kind=>fetchCatalogue(kind,"",1,allRecords).catch(()=>null))),
     apiRequest("/api/desktop/platforms").catch(()=>({data:[]}))
   ]);
+  if (!requestGates.overview.isCurrent(requestId) || state.backendUrl!==backendUrl) return;
   for (let i=0;i<kinds.length;i++) if (results[i]) state[kinds[i]]=results[i];
   state.platforms=Array.isArray(platformResponse.data)?platformResponse.data:[];
 }
 async function loadDirectory(kind,page=state.page) {
   const panel=document.getElementById("directory-panel");
   if (!panel) return;
+  const requestId=requestGates.directory.next();
+  const requestedView=state.view;
   if (!state.backendUrl) {
     panel.innerHTML=emptyState("Backend not connected","Open connection settings and enter your GIA backend address.");
     return;
@@ -262,6 +276,7 @@ async function loadDirectory(kind,page=state.page) {
     const lookupKind=kind==="prices"?"games":kind;
     state.page=Math.max(1,Math.trunc(Number(page)||1));
     const data=await fetchCatalogue(lookupKind,state.query,state.page);
+    if (!requestGates.directory.isCurrent(requestId) || state.view!==requestedView || !panel.isConnected) return;
     state[lookupKind]=data;
     panel.innerHTML=directoryRows(lookupKind,data.data||[]);
     if (kind==="prices") {
@@ -279,6 +294,7 @@ async function loadDirectory(kind,page=state.page) {
     }
     panel.insertAdjacentHTML("beforeend",renderPager(data.pagination));
   } catch(error) {
+    if (!requestGates.directory.isCurrent(requestId) || state.view!==requestedView || !panel.isConnected) return;
     panel.innerHTML=emptyState("Catalogue unavailable",error.message||"The backend could not return catalogue data.");
   }
 }
@@ -379,6 +395,8 @@ function renderOrganizationProfile(profile,kind) {
 async function showProfile(kind,identifier,button) {
   const target=document.getElementById("profile-result");
   if (!target || !identifier) return;
+  const requestId=requestGates.profile.next();
+  const requestedView=state.view;
   document.querySelectorAll("[data-profile-id]").forEach(node=>node.classList.remove("selected"));
   if (button) button.classList.add("selected");
   target.innerHTML='<div class="profile-loading"><span class="loader"></span><span>Loading verified profile…</span></div>';
@@ -386,6 +404,7 @@ async function showProfile(kind,identifier,button) {
   try {
     const params=new URLSearchParams({kind,id:identifier});
     const response=await apiRequest("/api/desktop/profile?"+params.toString());
+    if (!requestGates.profile.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
     const profile=response.data;
     if (!profile) {
       target.innerHTML='<div class="notice">No public profile is available for this record.</div>';
@@ -393,6 +412,7 @@ async function showProfile(kind,identifier,button) {
     }
     target.innerHTML=kind==="games"?renderGameProfile(profile):renderOrganizationProfile(profile,kind);
   } catch(error) {
+    if (!requestGates.profile.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
     target.innerHTML='<div class="notice error">'+escapeHtml(error.message||"The profile could not be loaded.")+'</div>';
   }
 }
@@ -400,10 +420,13 @@ async function showProfile(kind,identifier,button) {
 async function showPrice(gameId,title,button) {
   const target=document.getElementById("price-result");
   if (!target) return;
+  const requestId=requestGates.price.next();
+  const requestedView=state.view;
   if (button) button.disabled=true;
   target.innerHTML='<div class="loading-state"><span class="loader"></span><p>Checking official-store data for '+escapeHtml(title)+'</p></div>';
   try {
     const response=await apiRequest("/api/desktop/prices?gameIds="+encodeURIComponent(gameId)+"&region=pl");
+    if (!requestGates.price.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
     const item=response.data?.[0];
     if (!item) {
       target.innerHTML='<div class="notice" style="margin-top:15px">No price record is available for this catalogue entry. A verified <code>steam.app</code> identifier may not yet be linked, or GG.deals may not have a matching record. No keyshop price is shown.</div>';
@@ -417,12 +440,16 @@ async function showPrice(gameId,title,button) {
       '<div><span>Region</span><strong>Poland</strong></div></div>'+
       '<div class="price-detail-note">'+link+' · Price data from GG.deals. Store-level breakdown is not included in the standard API response.</div></section>';
   } catch(error) {
+    if (!requestGates.price.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
     target.innerHTML='<div class="notice error" style="margin-top:15px">'+escapeHtml(error.message||"Price lookup failed.")+'</div>';
   } finally { if (button) button.disabled=false; }
 }
 
 function setView(view) {
   if (!["overview","games","developers","publishers","prices","settings"].includes(view)) return;
+  requestGates.directory.invalidate();
+  requestGates.profile.invalidate();
+  requestGates.price.invalidate();
   state.view=view; state.query=""; state.page=1; state.filters={status:"",country:"",platform:""};
   render(); main.focus({preventScroll:true});
 }
