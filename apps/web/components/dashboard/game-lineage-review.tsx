@@ -38,6 +38,7 @@ type EvidenceOption = {
   sourcePolicyReviewed: boolean;
 };
 
+type QueueStatus = "pending" | "approved" | "rejected" | "all";
 type ApiPayload<T> = { data?: T; message?: string };
 
 const RELATION_OPTIONS: { value: RelationKind; label: string }[] = [
@@ -72,6 +73,7 @@ export function GameLineageReview() {
   const [token, setToken] = useState("");
   const [connected, setConnected] = useState(false);
   const [items, setItems] = useState<ReviewItem[]>([]);
+  const [queueStatus, setQueueStatus] = useState<QueueStatus>("pending");
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -92,12 +94,12 @@ export function GameLineageReview() {
   const [selectedEvidence, setSelectedEvidence] = useState<EvidenceOption | null>(null);
   const [lookupBusy, setLookupBusy] = useState<string | null>(null);
 
-  async function load(nextToken = token) {
+  async function load(nextToken = token, nextStatus: QueueStatus = queueStatus) {
     if (!nextToken) return;
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch("/api/game-lineage?status=pending", {
+      const response = await fetch("/api/game-lineage?status=" + encodeURIComponent(nextStatus), {
         headers: { Authorization: "Bearer " + nextToken },
         cache: "no-store",
       });
@@ -126,6 +128,7 @@ export function GameLineageReview() {
     setConnected(false);
     setToken("");
     setItems([]);
+    setQueueStatus("pending");
     setReviewNotes({});
     setSourceGameQuery("");
     setTargetGameQuery("");
@@ -234,7 +237,8 @@ export function GameLineageReview() {
       setSelectedSourceGame(null);
       setSelectedTargetGame(null);
       setSelectedEvidence(null);
-      await load();
+      setQueueStatus("pending");
+      await load(token, "pending");
     } catch (createError) {
       setError(createError instanceof Error ? createError.message : "The game relationship could not be created.");
     } finally {
@@ -450,14 +454,35 @@ export function GameLineageReview() {
           </section>
 
           <section className="space-y-3">
-            <div className="flex items-end justify-between gap-3">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <div className="text-[9px] font-semibold tracking-[0.16em] text-zinc-600">MODERATION QUEUE</div>
-                <h2 className="mt-1 text-base font-semibold text-white">Pending relationships <span className="ml-1 text-xs font-normal text-zinc-600">{items.length}</span></h2>
+                <h2 className="mt-1 text-base font-semibold text-white">
+                  {queueStatus === "all" ? "All relationships" : queueStatus[0].toUpperCase() + queueStatus.slice(1) + " relationships"}
+                  <span className="ml-1 text-xs font-normal text-zinc-600">{items.length}</span>
+                </h2>
               </div>
+              <label className="flex items-center gap-2 text-[10px] text-zinc-500">
+                Status
+                <select
+                  value={queueStatus}
+                  onChange={(event) => {
+                    const nextStatus = event.target.value as QueueStatus;
+                    setQueueStatus(nextStatus);
+                    void load(token, nextStatus);
+                  }}
+                  className="h-8 rounded-lg border border-white/[0.08] bg-[#08080b] px-2.5 text-[10px] text-zinc-300 outline-none focus:border-white/20"
+                >
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="all">All</option>
+                </select>
+              </label>
             </div>
             {items.length ? items.map((item) => {
-              const eligible = canApprove(item);
+              const isPending = item.reviewStatus === "pending";
+              const eligible = isPending && canApprove(item);
               return (
                 <article key={item.id} className="rounded-2xl border border-white/[0.08] bg-[#101014] p-4 md:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -467,7 +492,9 @@ export function GameLineageReview() {
                       <span className="shrink-0 text-zinc-600">→</span>
                       <span className="truncate font-medium">{item.targetGameTitle}</span>
                     </div>
-                    <span className="text-[9px] uppercase tracking-[0.14em] text-amber-300/70">Pending review</span>
+                    <span className={"text-[9px] uppercase tracking-[0.14em] " + (item.reviewStatus === "approved" ? "text-emerald-300/80" : item.reviewStatus === "rejected" ? "text-red-300/75" : "text-amber-300/70")}>
+                      {item.reviewStatus === "pending" ? "Pending review" : item.reviewStatus}
+                    </span>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-zinc-600">
                     <span>Source: {item.sourceName}</span>
@@ -482,29 +509,38 @@ export function GameLineageReview() {
                   ) : (
                     <span className="mt-2 inline-block text-[10px] text-amber-300/70">Evidence URL is not a safe HTTP(S) link.</span>
                   )}
-                  <label className="mt-4 block space-y-1.5 text-[10px] text-zinc-500">
-                    Review note (optional)
-                    <textarea value={reviewNotes[item.id] ?? ""} onChange={(event) => setReviewNotes((current) => ({ ...current, [item.id]: event.target.value }))} maxLength={1000} rows={2} placeholder="What supports or contradicts this relationship?" className="w-full resize-y rounded-lg border border-white/[0.08] bg-[#08080b] px-3 py-2 text-xs text-zinc-200 outline-none focus:border-white/20" />
-                  </label>
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                    {!eligible ? (
-                      <span className="text-[10px] text-amber-300/70">Approval disabled until source policy and evidence rights are approved.</span>
-                    ) : <span className="text-[10px] text-emerald-300/70">Source and evidence are eligible for publication.</span>}
-                    <div className="flex gap-2">
-                      <button type="button" disabled={busyId === item.id} onClick={() => void decide(item, "rejected")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-500/20 px-3 text-[10px] text-red-300/80 hover:bg-red-500/[0.06] disabled:opacity-40">
-                        {busyId === item.id ? <LoaderCircle className="size-3 animate-spin" /> : <XCircle className="size-3" />} Reject
-                      </button>
-                      <button type="button" disabled={busyId === item.id || !eligible} onClick={() => void decide(item, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.05] px-3 text-[10px] text-emerald-200/90 hover:bg-emerald-500/[0.1] disabled:opacity-40">
-                        {busyId === item.id ? <LoaderCircle className="size-3 animate-spin" /> : <CheckCircle2 className="size-3" />} Approve
-                      </button>
+                  {isPending ? (
+                    <>
+                      <label className="mt-4 block space-y-1.5 text-[10px] text-zinc-500">
+                        Review note (optional)
+                        <textarea value={reviewNotes[item.id] ?? ""} onChange={(event) => setReviewNotes((current) => ({ ...current, [item.id]: event.target.value }))} maxLength={1000} rows={2} placeholder="What supports or contradicts this relationship?" className="w-full resize-y rounded-lg border border-white/[0.08] bg-[#08080b] px-3 py-2 text-xs text-zinc-200 outline-none focus:border-white/20" />
+                      </label>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        {!eligible ? (
+                          <span className="text-[10px] text-amber-300/70">Approval disabled until source policy and evidence rights are approved.</span>
+                        ) : <span className="text-[10px] text-emerald-300/70">Source and evidence are eligible for publication.</span>}
+                        <div className="flex gap-2">
+                          <button type="button" disabled={busyId === item.id} onClick={() => void decide(item, "rejected")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-500/20 px-3 text-[10px] text-red-300/80 hover:bg-red-500/[0.06] disabled:opacity-40">
+                            {busyId === item.id ? <LoaderCircle className="size-3 animate-spin" /> : <XCircle className="size-3" />} Reject
+                          </button>
+                          <button type="button" disabled={busyId === item.id || !eligible} onClick={() => void decide(item, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.05] px-3 text-[10px] text-emerald-200/90 hover:bg-emerald-500/[0.1] disabled:opacity-40">
+                            {busyId === item.id ? <LoaderCircle className="size-3 animate-spin" /> : <CheckCircle2 className="size-3" />} Approve
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="mt-3 border-t border-white/[0.05] pt-3 text-[10px] text-zinc-600">
+                      Reviewed {item.reviewedAt ? formatDate(item.reviewedAt) : "at an unknown time"}.
+                      {item.reviewNote ? <p className="mt-1 whitespace-pre-wrap text-zinc-500">{item.reviewNote}</p> : <span className="ml-1">No review note was saved.</span>}
                     </div>
-                  </div>
+                  )}
                 </article>
               );
             }) : (
               <div className="rounded-2xl border border-dashed border-white/[0.1] bg-[#0d0d11] p-8 text-center">
                 <Network className="mx-auto size-5 text-zinc-700" />
-                <p className="mt-3 text-xs text-zinc-400">No pending game relationships.</p>
+                <p className="mt-3 text-xs text-zinc-400">No {queueStatus === "all" ? "" : queueStatus + " "}game relationships.</p>
               </div>
             )}
           </section>
