@@ -1,6 +1,6 @@
 # Implementation status
 
-## Current milestone: interactive world map
+## Current milestone: source-backed discovery and protected human review
 
 ### Completed
 - [x] Public repository, audited product specification and architecture decisions.
@@ -17,14 +17,20 @@
 - [x] Public map points require known coordinate precision, approved coordinate field evidence, and explicitly allowed source/evidence redistribution rights.
 - [x] MapLibre/OpenFreeMap attribution and optional style URL configuration.
 - [x] Transactional PostGIS smoke tests for organization/game directories and rights-gated map points.
+- [x] Wikidata WDQS v2 discovery worker with bounded keyset pagination, deterministic candidate normalization and evidence-linked staging.
+- [x] Candidate refresh preserves approved, rejected and duplicate review decisions.
+- [x] Protected review API with a server-side bearer token, constant-time comparison, same-origin POST checks and no-store responses.
+- [x] Dashboard review inbox with source claims, rights metadata, notes, filtering, pagination and one-time pending-candidate decisions.
+- [x] Integration tests for pending-candidate discovery, review decisions, preservation and duplicate decision rejection.
 - [x] Map setup, data-publication rules, source rights and provider limitations documented.
 
 ### Not implemented yet
 - [ ] Verified world-country/reference-data import.
 - [ ] Official company and game collectors / source connectors.
-- [ ] Human review queue and data-correction administration UI.
+- [ ] Canonical organization creation and publication from approved candidates.
+- [ ] Full user accounts, reviewer identities, role-based access and audit history. The current review inbox uses one shared server token.
 - [ ] Production tile hosting with an SLA or self-hosted tile stack.
-- [ ] Background worker, scheduled incremental sync and dead-letter monitoring.
+- [ ] Background worker scheduling, automated daily sync and dead-letter monitoring.
 - [ ] Detail pages for organization and game profiles.
 - [ ] Storefront, award, financial and market data ingestion.
 - [ ] Newsroom editorial pipeline and monthly report generation.
