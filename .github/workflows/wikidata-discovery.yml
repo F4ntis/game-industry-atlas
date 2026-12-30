@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      GIA_DATABASE_URL: \${{ secrets.GIA_DATABASE_URL }}
+      GIA_DATABASE_URL: ${{ secrets.GIA_DATABASE_URL }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
@@ -46,16 +46,16 @@ jobs:
         id: source-policy
         if: env.GIA_DATABASE_URL != ''
         env:
-          DATABASE_URL: \${{ secrets.GIA_DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.GIA_DATABASE_URL }}
         run: |
           npm run db:status
           node packages/database/scripts/check-wikidata-source.mjs
       - name: Stage candidate discovery results
         if: steps.source-policy.outputs.eligible == 'true'
         env:
-          DATABASE_URL: \${{ secrets.GIA_DATABASE_URL }}
-          WIKIDATA_LIMIT: \${{ github.event.inputs.limit || '100' }}
-          WIKIDATA_PAGES: \${{ github.event.inputs.pages || '2' }}
+          DATABASE_URL: ${{ secrets.GIA_DATABASE_URL }}
+          WIKIDATA_LIMIT: ${{ github.event.inputs.limit || '100' }}
+          WIKIDATA_PAGES: ${{ github.event.inputs.pages || '2' }}
         run: |
           npm run wikidata:stage -- --limit "$WIKIDATA_LIMIT" --pages "$WIKIDATA_PAGES"
       - name: Report policy or schema skip
