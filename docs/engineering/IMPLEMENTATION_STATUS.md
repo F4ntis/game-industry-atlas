@@ -22,6 +22,10 @@
 - [x] Protected review API with a server-side bearer token, constant-time comparison, same-origin POST checks and no-store responses.
 - [x] Dashboard review inbox with source claims, rights metadata, notes, filtering, pagination and one-time pending-candidate decisions.
 - [x] Integration tests for pending-candidate discovery, review decisions, preservation and duplicate decision rejection.
+- [x] PostgreSQL-backed data-source registry and ingestion activity query services.
+- [x] Read-only data-source and ingestion-activity API routes with bounded query validation.
+- [x] Dashboard source health summary, source registry table and ingestion run history.
+- [x] Database integration coverage for operational source and ingestion read models.
 - [x] Map setup, data-publication rules, source rights and provider limitations documented.
 
 ### Not implemented yet
@@ -31,6 +35,7 @@
 - [ ] Full user accounts, reviewer identities, role-based access and audit history. The current review inbox uses one shared server token.
 - [ ] Production tile hosting with an SLA or self-hosted tile stack.
 - [ ] Background worker scheduling, automated daily sync and dead-letter monitoring.
+- [ ] Detailed connector diagnostics and operator actions (retry, pause, re-run) behind role-based access.
 - [ ] Detail pages for organization and game profiles.
 - [ ] Storefront, award, financial and market data ingestion.
 - [ ] Newsroom editorial pipeline and monthly report generation.
