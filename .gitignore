@@ -37,3 +37,7 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+
+# Rust / Tauri desktop build output
+target/
+apps/desktop/src-tauri/gen/
