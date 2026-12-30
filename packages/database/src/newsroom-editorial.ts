@@ -57,7 +57,7 @@ export type NewsEditorialEvidenceOption = {
   rightsStatus: string;
   sourceName: string;
   sourceEnabled: boolean;
-  sourceRedistributionStatus: string;
+  redistributionStatus: string;
   sourcePolicyReviewed: boolean;
   observedAt: string;
 };
