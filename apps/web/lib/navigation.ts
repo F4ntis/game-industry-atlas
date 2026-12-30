@@ -6,6 +6,7 @@ import {
   Building2,
   CalendarDays,
   ChartCandlestick,
+  ClipboardCheck,
   Database,
   FileBarChart,
   Gamepad2,
@@ -68,6 +69,7 @@ export const navigationGroups: NavigationGroup[] = [
     items: [
       { label: "Data sources", href: "/data-sources", icon: Database, description: "Connectors, provenance and freshness" },
       { label: "Data activity", href: "/data-activity", icon: Activity, description: "Imports, validation and review queue" },
+      { label: "Review inbox", href: "/review-inbox", icon: ClipboardCheck, description: "Verify organization candidates before publication" },
       { label: "Recognition", href: "/recognition", icon: Award, description: "Industry awards and recognitions" },
     ],
   },
