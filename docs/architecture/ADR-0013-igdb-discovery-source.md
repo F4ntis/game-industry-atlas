@@ -30,6 +30,6 @@ A scheduled/manual GitHub Actions workflow runs a preflight before staging and s
 
 - IGDB accelerates candidate discovery but does not become the source of truth.
 - Company URLs and game metadata are research hints until independently reviewed.
-- A generic review UI and explicit canonical publication/linking workflow are still required.
+- A protected external-candidate review UI and transactional reviewer audit are implemented; approved candidates still require a separate canonical matching/linking/publication workflow.
 - The connector must be re-audited when provider terms, quotas or data-use conditions change.
 - First-party company/game source connectors remain a separate milestone.
