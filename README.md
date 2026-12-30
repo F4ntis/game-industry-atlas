@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/F4ntis/game-industry-atlas/releases/latest/download/GAME-INDUSTRY-ATLAS-Setup.exe"><img src="https://img.shields.io/badge/Download-Windows%20installer-D92D32?style=for-the-badge&logo=windows&logoColor=white" alt="Download the Windows installer"></a>
   <a href="https://f4ntis.github.io/game-industry-atlas/"><img src="https://img.shields.io/badge/Open-Web%20workspace-20252d?style=for-the-badge&logo=githubpages&logoColor=white" alt="Open the web workspace"></a>
-  <a href="https://github.com/F4ntis/game-industry-atlas/releases"><img src="https://img.shields.io/badge/Releases-v0.1.1-20252d?style=for-the-badge&logo=github&logoColor=white" alt="View releases"></a>
+  <a href="https://github.com/F4ntis/game-industry-atlas/releases"><img src="https://img.shields.io/badge/Releases-v0.1.0-20252d?style=for-the-badge&logo=github&logoColor=white" alt="View releases"></a>
 </p>
 
 <p align="center">
