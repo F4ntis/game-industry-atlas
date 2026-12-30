@@ -12,6 +12,7 @@ on:
       - ".github/workflows/desktop-app.yml"
       - "scripts/validate_app.mjs"
       - "scripts/generate_desktop_icon.py"
+      - "scripts/configure-tauri-updater.mjs"
       - "scripts/validate_docs.py"
       - "README.md"
       - "CHANGELOG.md"
@@ -67,6 +68,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Generate the desktop Cargo lockfile
         run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Configure updater for the pull-request build
+        run: node scripts/configure-tauri-updater.mjs
       - name: Validate repository and desktop configuration
         run: |
           npm run validate:app
@@ -155,12 +158,20 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Generate the desktop Cargo lockfile
         run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Configure signed in-app updates
+        env:
+          TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: node scripts/configure-tauri-updater.mjs --release
       - name: Validate desktop release metadata
         run: npm run validate:app
       - name: Build and attach installer to GitHub Release
         uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # action-v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: apps/desktop
           tagName: desktop-v__VERSION__
@@ -172,8 +183,10 @@ jobs:
 
             The installer includes the public workspace and a device-local catalogue: add, edit and delete records, search and filter them, and import/export JSON backups. Local records stay in this Windows installation and are not synchronized or published as verified facts.
 
+            This release includes signed in-app update checks. Later releases can be checked, downloaded, signature-verified and installed from inside the Windows application after this bootstrap version is installed.
+
             Server-backed sign-in, shared live database queries, automated ingestion and protected moderation/publication workflows still require the separately hosted backend. Map tiles and the WebView2 bootstrapper may require internet access. The Windows application icon is generated from the original project logo.
           releaseDraft: false
           prerelease: false
-          uploadUpdaterJson: false
+          uploadUpdaterJson: true
           releaseAssetNamePattern: "GAME-INDUSTRY-ATLAS-Setup[ext]"
