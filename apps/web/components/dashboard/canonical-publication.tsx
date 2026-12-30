@@ -136,7 +136,7 @@ function statusClass(status: DraftStatus) {
   return "border-amber-500/20 bg-amber-500/[0.05] text-amber-200/80";
 }
 
-function displayDraftData(data: Record<string, unknown>, kind: EntityKind) {
+function displayDraftData(data: Record<string, unknown>) {
   return Object.entries(data).map(([key, value]) => {
     const display = Array.isArray(value) ? value.join(", ") : String(value);
     const path = key === "roles" && Array.isArray(value) ? value.map((role) => "roles." + String(role)) : [key];
@@ -196,14 +196,10 @@ export function CanonicalPublication() {
     setCandidateTotal(payload.pagination?.total ?? 0);
   }
 
-  async function loadDrafts(status: Exclude<Tab, "candidates"> = activeTab as Exclude<Tab, "candidates">) {
-    const params = new URLSearchParams({ status, kind, q: appliedQuery });
+  async function loadDrafts(status: Exclude<Tab, "candidates"> = activeTab as Exclude<Tab, "candidates">, search = appliedQuery) {
+    const params = new URLSearchParams({ status, kind, q: search });
     const data = await requestJson<Draft[]>("/api/external-entity-publication?" + params.toString());
     setDrafts(data ?? []);
-  }
-
-  async function refresh() {
-    await Promise.all([loadCandidates(), loadDrafts()]);
   }
 
   async function connect(event: React.FormEvent<HTMLFormElement>) {
@@ -510,7 +506,7 @@ export function CanonicalPublication() {
     setError(null);
     try {
       if (activeTab === "candidates") await loadCandidates(kind, query.trim());
-      else await loadDrafts(activeTab);
+      else await loadDrafts(activeTab, query.trim());
     } catch (searchError) {
       setError(searchError instanceof Error ? searchError.message : "The publication search failed.");
     } finally {
@@ -519,8 +515,15 @@ export function CanonicalPublication() {
   }
 
   const evidencePaths = selectedCandidate ? activeFieldPaths(selectedCandidate) : [];
+  const sourceReady = selectedCandidate !== null &&
+    selectedCandidate.sourceEnabled &&
+    selectedCandidate.sourceRedistributionStatus === "allowed" &&
+    selectedCandidate.sourcePolicyReviewed &&
+    selectedCandidate.evidenceRightsStatus === "allowed";
   const canSubmit = selectedCandidate !== null &&
+    sourceReady &&
     submittedByLabel.trim().length > 0 &&
+    (selectedCandidate.entityKind !== "organization_unit" || roles.length > 0) &&
     evidencePaths.every((path) => Boolean(selectedEvidence[path]));
 
   return (
@@ -815,7 +818,7 @@ export function CanonicalPublication() {
               {drafts.map((draft) => {
                 const published = draft.status === "published";
                 const canPublish = draft.status === "approved";
-                const valuesToShow = displayDraftData(draft.draftData, draft.entityKind);
+                const valuesToShow = displayDraftData(draft.draftData);
                 const safeSourceUrl = safeIgdbUrl(draft.sourceUrl);
                 return (
                   <article key={draft.id} className="rounded-2xl border border-white/[0.08] bg-[#101014] p-4 md:p-5">
