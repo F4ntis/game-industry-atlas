@@ -48,7 +48,7 @@ The UI must keep a visible GG.deals attribution link on every view that displays
 
 ## Desktop batch comparison
 
-The desktop Price intelligence view allows the user to select a supported GG.deals market and up to 10 catalogue games, including selections retained while paging through results. One request sends the selected GIA UUIDs and chosen region to the existing `/api/desktop/prices` endpoint; the server still verifies every Steam app mapping and applies the same atomic provider usage limits. The client presents each selected title, current lowest official-retail price, historical retail low and validated GG.deals source link. Games without a returned price record are explicitly marked as unavailable; they are never assigned a zero price. Individual one-game lookups remain supported.
+The desktop Price intelligence view allows the user to select a supported GG.deals market and up to 10 catalogue games, including selections retained while paging through results. One request sends the selected GIA UUIDs and chosen region to the existing `/api/desktop/prices` endpoint; the server still verifies every Steam app mapping and applies the same atomic provider usage limits. The client presents each selected title, current lowest official-retail price, historical retail low and validated GG.deals source link. The market selector follows the API's supported region list; changing markets invalidates an in-flight lookup and clears the previous result. A clear-selection action removes the current batch without affecting catalogue filters. Games without a returned price record are explicitly marked as unavailable; they are never assigned a zero price. Individual one-game lookups remain supported.
 
 ## Product separation
 
