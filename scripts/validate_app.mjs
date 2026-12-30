@@ -333,7 +333,8 @@ if (fs.existsSync(migrationDirectory)) {
     migrations[11] !== "012_external_entity_candidate_canonical_links.sql" ||
     migrations[12] !== "013_external_entity_candidate_canonical_publication.sql" ||
     migrations[13] !== "014_data_source_policy_governance.sql" ||
-    migrations[14] !== "015_official_page_discovery.sql" ||\n    migrations[15] !== "016_official_field_proposals.sql"
+    migrations[14] !== "015_official_page_discovery.sql" ||
+    migrations[15] !== "016_official_field_proposals.sql"
   ) {
     errors.push("Expected exactly sixteen ordered foundation SQL migrations");
   }
