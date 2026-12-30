@@ -511,7 +511,7 @@ export function CanonicalPublication() {
       {!connected ? (
         <section className="rounded-2xl border border-white/[0.08] bg-[#101014] p-5">
           <div className="flex items-center gap-2 text-sm font-medium text-white">
-            <LockKeyhole className="size-4 text-zinc-500" /> Connect to the publication server
+            <LockKeyhole className="size-4 text-zinc-500" /> Authenticated publication workspace
           </div>
           <p className="mt-1 text-xs leading-relaxed text-zinc-500">GitHub sign-in is required. Submission, independent review and publication are attributed to the authenticated account and checked against its roles.</p>
           <button type="button" onClick={() => void connect()} disabled={busy} className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-semibold text-black disabled:opacity-50">
@@ -797,7 +797,7 @@ export function CanonicalPublication() {
                     </div>
                     {draft.reviewedAt ? (
                       <div className="mt-2 text-[10px] text-zinc-600">
-                        Reviewed {formatDate(draft.reviewedAt)} by {draft.reviewedByLabel} (self-declared).
+                        Reviewed {formatDate(draft.reviewedAt)} by {draft.reviewedByLabel} (GitHub account).
                         {draft.reviewNote ? <p className="mt-1 whitespace-pre-wrap text-zinc-500">Review note: {draft.reviewNote}</p> : null}
                       </div>
                     ) : null}
