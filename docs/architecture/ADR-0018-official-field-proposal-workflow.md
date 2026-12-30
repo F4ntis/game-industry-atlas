@@ -12,7 +12,7 @@ The official-site metadata observer stores versioned snapshots and allows a revi
 
 Add versioned, field-level proposals derived exclusively from an accepted official-page snapshot. The proposal service has a closed field allowlist for game title/description/official URL and organization display name/description/website URL. It never accepts a caller-supplied proposed field value and does not infer dates or relationships from generic page timestamps.
 
-Require three separate workflow steps: submission, independent approve/reject review, and independent application. The self-declared submitter, reviewer and applier labels must be distinct. Every mutation rechecks that the page candidate remains accepted, the exact evidence remains rights-allowed, and the source remains enabled, policy-reviewed and redistribution-allowed with required attribution.
+Require three separate workflow steps: submission, independent approve/reject review, and independent application. The authenticated submitter, reviewer and applier GitHub accounts must be distinct. Every mutation rechecks that the page candidate remains accepted, the exact evidence remains rights-allowed, and the source remains enabled, policy-reviewed and redistribution-allowed with required attribution.
 
 Capture the existing canonical value when the proposal is submitted. Before application, compare the live field against that captured value. A conflict moves the proposal to `stale` and performs no canonical update. A successful application updates one statically allowlisted column in a transaction, adds approved field evidence, records an entity change event, and appends an immutable proposal event.
 
@@ -22,5 +22,5 @@ Capture the existing canonical value when the proposal is submitted. Before appl
 - An approved proposal is still not applied until a distinct operator performs the application step.
 - Optimistic conflict checking prevents this workflow from overwriting a canonical value changed after submission.
 - Field evidence and entity-change history are recorded with every successful update.
-- Self-declared labels are audit annotations, not identity proof. Shared-token access is temporary; production use requires user accounts and role-based controls.
+- Authenticated GitHub logins are stored as actor labels and tied to application accounts. Submission, review and application are independently permissioned by the account's role.
 - Only a deliberately narrow set of metadata-backed text fields is supported. This avoids inferring release dates, relationships, game credits, platform data or other unsupported facts.
