@@ -72,6 +72,7 @@ export const navigationGroups: NavigationGroup[] = [
       { label: "Data activity", href: "/data-activity", icon: Activity, description: "Imports, validation and review queue" },
       { label: "Review inbox", href: "/review-inbox", icon: ClipboardCheck, description: "Verify organization candidates before publication" },
       { label: "Game lineage review", href: "/lineage-review", icon: Network, description: "Curate evidence-backed sequel, remake and related-game connections" },
+      { label: "Newsroom review", href: "/newsroom-review", icon: Newspaper, description: "Approve source-backed newsroom drafts and withdrawals" },
       { label: "Recognition", href: "/recognition", icon: Award, description: "Industry awards and recognitions" },
     ],
   },
