@@ -270,9 +270,9 @@ def main() -> int:
                 fail(f"site/assets/app.js: scheduled snapshot refresh is missing: {token}")
     if desktop_updater_js.exists():
         updater_text = desktop_updater_js.read_text(encoding="utf-8")
-        for token in ("tauriUpdater.check", "downloadAndInstall", "Check for updates"):
+        for token in ("desktop-updater.bundle.js", "__TAURI_INTERNALS__", "GIA_UPDATER_CONFIG"):
             if token not in updater_text:
-                fail(f"site/assets/desktop-updater.js: in-app update control is missing: {token}")
+                fail(f"site/assets/desktop-updater.js: native updater loader is missing: {token}")
     if updater_config_js.exists():
         updater_config_text = updater_config_js.read_text(encoding="utf-8")
         if "GIA_UPDATER_CONFIG" not in updater_config_text or "enabled" not in updater_config_text:
