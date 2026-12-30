@@ -6,7 +6,7 @@
 
 **An open-source global gaming industry intelligence platform for exploring studios, publishers, games, storefronts, awards, financial disclosures and industry history.**
 
-**Current milestone: source-backed discovery inbox and protected human review.** The dashboard includes PostgreSQL-backed directories and a rights-gated MapLibre world map. A Wikidata WDQS v2 worker discovers video game developer/publisher candidates, stages them for review and supports a separate human-triggered publication step; it never auto-publishes offices or map points.
+**Current milestone: source-backed discovery and protected editorial review.** The dashboard includes PostgreSQL-backed directories, a rights-gated MapLibre world map, an organization candidate inbox, game-lineage curation and a manual newsroom editorial workflow. Wikidata discoveries remain staged for human review; no worker auto-publishes organizations, offices, map points or news.
 
 **Project website:** [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/) — the full static dashboard workspace with all product modules, client-side navigation/search, directory filters and an interactive map. The original presentation page is available at [about.html](https://f4ntis.github.io/game-industry-atlas/about.html). GitHub Pages serves the browser interface and static data snapshot; the live Next.js API, PostgreSQL/PostGIS and background worker still require separate server hosting.
 
@@ -45,7 +45,7 @@ Implemented:
 - separate transactional publication of approved candidates, with rights checks, Wikidata identifier linking, minimal canonical organization creation and an audit trail;
 - optional, source-approved ISO country reference import from a pinned MIT dataset, with versioned evidence, field provenance and safe repeat imports.
 
-Not yet implemented: verified game imports, official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, additional connector scheduling, full user accounts and role management, reviewer identity/audit attribution, bulk game-lineage import, automated monthly report generation and production backups.
+Not yet implemented: verified game imports, official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, additional connector scheduling, full user accounts and role management, attributable reviewer identities, bulk game-lineage import, scheduled newsroom collectors, automated monthly report generation and production backups.
 
 ## Run locally
 
@@ -66,7 +66,7 @@ npm run dev
 
 The first `npm run db:seed:countries` invocation only registers the country dataset as disabled. Inspect `DATA_LICENSES.md`, review the upstream MIT licence and data-use conditions, then explicitly approve the source row before rerunning the import. The script never enables its own source. See [country reference data](docs/engineering/COUNTRY_REFERENCE_DATA.md).
 
-Open http://localhost:3000. The database health endpoint is http://localhost:3000/api/health. The world map uses the OpenFreeMap dark style by default; change `NEXT_PUBLIC_MAP_STYLE_URL` in `.env.local` to use another compatible style URL. To use the internal review inbox locally, set `GIA_REVIEW_TOKEN` in `.env.local` to a unique random secret of at least 32 characters; keep it private and use HTTPS outside local development. See [candidate review setup](docs/engineering/CANDIDATE_REVIEW.md).
+Open http://localhost:3000. The database health endpoint is http://localhost:3000/api/health. The world map uses the OpenFreeMap dark style by default; change `NEXT_PUBLIC_MAP_STYLE_URL` in `.env.local` to use another compatible style URL. To use the protected organization, game-lineage and newsroom review tools locally, set `GIA_REVIEW_TOKEN` in `.env.local` to a unique random secret of at least 32 characters; keep it private and use HTTPS outside local development. See [candidate review setup](docs/engineering/CANDIDATE_REVIEW.md) and [newsroom editorial workflow](docs/engineering/NEWSROOM_EDITORIAL.md).
 
 The workspace lockfile is committed. Use `npm ci` for a reproducible installation.
 
@@ -107,6 +107,7 @@ docs/engineering/         # implementation and validation status
 - [Operations dashboard and ingestion monitoring](docs/engineering/OPERATIONS_DASHBOARD.md)
 - [Industry intelligence dashboard modules](docs/engineering/INDUSTRY_MODULES.md)
 - [Organization and game detail profiles](docs/engineering/ENTITY_PROFILES.md)
+- [Newsroom editorial workflow](docs/engineering/NEWSROOM_EDITORIAL.md)
 - [Directory API](docs/engineering/DIRECTORY_API.md)
 - [Interactive world map](docs/engineering/WORLD_MAP.md)
 - [GitHub Pages website and deployment](docs/engineering/GITHUB_PAGES.md)
