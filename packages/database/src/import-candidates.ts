@@ -272,7 +272,7 @@ export async function listImportCandidates(
     "($1::text = 'all' OR candidate.review_status = $1)",
     "AND ($2::text IS NULL OR position(lower($2) in lower(candidate.canonical_name)) > 0",
     "  OR position(lower($2) in lower(candidate.source_external_id)) > 0)",
-  ].join("\\n");
+  ].join("\n");
   const values = [status, query];
 
   const count = await executor.query<{ total: string }>(
