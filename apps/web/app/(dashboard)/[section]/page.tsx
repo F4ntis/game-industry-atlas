@@ -1,7 +1,19 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isDatabaseConfigured } from "@gia/database";
-import { listDataSources, listIngestionActivity, type IngestionRunStatus } from "@gia/database/operations";
+import {
+  listAwardPrograms,
+  listAwardResults,
+  listDataSources,
+  listFinancialObservations,
+  listGameReleaseCalendar,
+  listIngestionActivity,
+  listMarketSecurities,
+  listPublishedNews,
+  listPublishedReports,
+  listStorefronts,
+  type IngestionRunStatus,
+} from "@gia/database/operations";
 import {
   listCities,
   listCountries,
@@ -248,6 +260,237 @@ export default async function SectionRoute({ params, searchParams }: SectionPage
             run.startedAt.slice(0, 10),
             run.status,
             `${run.recordsCreated} created · ${run.recordsUpdated} updated`,
+          ],
+        })),
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        totalPages: result.totalPages,
+      };
+    } catch {
+      dataState = "unavailable";
+    }
+  } else if (isDatabaseConfigured() && section === "releases") {
+    try {
+      const result = await listGameReleaseCalendar({
+        query: filters.q,
+        status: filters.status,
+        page,
+        pageSize: 20,
+      });
+      dataState = "connected";
+      recordPage = {
+        records: result.items.map((release) => ({
+          id: release.id,
+          cells: [
+            release.gameTitle,
+            release.platformName,
+            release.releaseDate ?? "Date not announced",
+            release.countryName ?? "Global / not specified",
+            release.releaseStatus.replaceAll("_", " ") + " · " + release.datePrecision,
+          ],
+        })),
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        totalPages: result.totalPages,
+      };
+    } catch {
+      dataState = "unavailable";
+    }
+  } else if (isDatabaseConfigured() && section === "awards") {
+    try {
+      const result = await listAwardResults({
+        query: filters.q,
+        outcome: filters.status,
+        page,
+        pageSize: 20,
+      });
+      dataState = "connected";
+      recordPage = {
+        records: result.items.map((award) => ({
+          id: award.id,
+          cells: [
+            award.programName,
+            award.awardYear + " · " + award.editionLabel,
+            award.categoryName,
+            award.nomineeName + " · " + award.nomineeKind,
+            award.outcome.replaceAll("_", " "),
+          ],
+        })),
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        totalPages: result.totalPages,
+      };
+    } catch {
+      dataState = "unavailable";
+    }
+  } else if (isDatabaseConfigured() && section === "recognition") {
+    try {
+      const result = await listAwardPrograms({ query: filters.q, page, pageSize: 20 });
+      dataState = "connected";
+      recordPage = {
+        records: result.items.map((program) => ({
+          id: program.id,
+          cells: [
+            program.displayName,
+            program.organizerName ?? "Not specified",
+            program.countryName ?? "International / not specified",
+            program.editionCount.toLocaleString("en-US"),
+            program.latestAwardYear?.toString() ?? "No editions recorded",
+          ],
+        })),
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        totalPages: result.totalPages,
+      };
+    } catch {
+      dataState = "unavailable";
+    }
+  } else if (isDatabaseConfigured() && section === "stores") {
+    try {
+      const result = await listStorefronts({ query: filters.q, page, pageSize: 20 });
+      dataState = "connected";
+      recordPage = {
+        records: result.items.map((store) => ({
+          id: store.id,
+          cells: [
+            store.displayName,
+            store.storefrontKind.replaceAll("_", " "),
+            store.publicRevenueSharePercent
+              ? store.publicRevenueSharePercent + "% · " + (store.revenueShareBasis ?? "basis not specified")
+              : "No public fee found",
+            store.revenueShareRegion ?? "Region not specified",
+            store.lastTermsObservedAt?.slice(0, 10) ?? "No public terms observed",
+          ],
+        })),
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        totalPages: result.totalPages,
+      };
+    } catch {
+      dataState = "unavailable";
+    }
+  } else if (isDatabaseConfigured() && section === "financials") {
+    try {
+      const result = await listFinancialObservations({
+        query: filters.q,
+        measurementKind: filters.status,
+        page,
+        pageSize: 20,
+      });
+      dataState = "connected";
+      recordPage = {
+        records: result.items.map((observation) => {
+          const value = observation.measurementKind === "not_disclosed"
+            ? "Not disclosed"
+            : observation.measurementKind === "range"
+              ? (observation.rangeMin ?? "—") + " – " + (observation.rangeMax ?? "—")
+              : observation.valueNumeric ?? "—";
+          return {
+            id: observation.id,
+            cells: [
+              observation.entityName,
+              observation.metricKey.replaceAll("_", " "),
+              [value, observation.currencyCode ?? observation.valueUnit].join(" "),
+              observation.periodStart && observation.periodEnd
+                ? observation.periodStart + " – " + observation.periodEnd
+                : observation.periodEnd ?? observation.periodStart ?? "Period not specified",
+              observation.measurementKind.replaceAll("_", " ") + " · " + observation.sourceName,
+            ],
+          };
+        }),
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        totalPages: result.totalPages,
+      };
+    } catch {
+      dataState = "unavailable";
+    }
+  } else if (isDatabaseConfigured() && section === "markets") {
+    try {
+      const result = await listMarketSecurities({
+        query: filters.q,
+        listingStatus: filters.status,
+        page,
+        pageSize: 20,
+      });
+      dataState = "connected";
+      recordPage = {
+        records: result.items.map((security) => ({
+          id: security.id,
+          cells: [
+            security.legalName,
+            security.ticker,
+            security.exchangeName + (security.micCode ? " · " + security.micCode : ""),
+            security.currencyCode,
+            security.observedValue
+              ? security.observationKind + " · " + security.observedValue + " " + (security.observationCurrency ?? security.currencyCode) +
+                " · " + (security.feedTiming ?? "timing unknown")
+              : "No rights-cleared observation",
+          ],
+        })),
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        totalPages: result.totalPages,
+      };
+    } catch {
+      dataState = "unavailable";
+    }
+  } else if (isDatabaseConfigured() && (section === "newsroom" || section === "updates")) {
+    try {
+      const result = await listPublishedNews({
+        query: filters.q,
+        gameOnly: section === "updates",
+        page,
+        pageSize: 20,
+      });
+      dataState = "connected";
+      recordPage = {
+        records: result.items.map((news) => ({
+          id: news.id,
+          cells: section === "updates"
+            ? [
+                news.relatedGame ?? "Game not linked",
+                news.headline,
+                "Source-linked update",
+                news.publishedAt?.slice(0, 10) ?? "Publication date not supplied",
+                news.sourceName,
+              ]
+            : [
+                news.headline,
+                news.sourceName,
+                news.relatedGame ?? "Industry-wide",
+                news.publishedAt?.slice(0, 10) ?? "Publication date not supplied",
+                "Published · rights cleared",
+              ],
+        })),
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        totalPages: result.totalPages,
+      };
+    } catch {
+      dataState = "unavailable";
+    }
+  } else if (isDatabaseConfigured() && section === "reports") {
+    try {
+      const result = await listPublishedReports({ query: filters.q, page, pageSize: 20 });
+      dataState = "connected";
+      recordPage = {
+        records: result.items.map((report) => ({
+          id: report.id,
+          cells: [
+            report.title,
+            report.reportKey,
+            report.methodologyVersion,
+            report.dataCutoffAt.slice(0, 10),
+            "Published",
           ],
         })),
         total: result.total,
