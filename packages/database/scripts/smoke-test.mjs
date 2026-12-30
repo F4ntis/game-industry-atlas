@@ -647,12 +647,88 @@ try {
     [legalEntityId, evidenceId],
   );
 
-  const newsId = await insertId(
-    "INSERT INTO gia.news_items (canonical_url, source_id, headline, summary, editorial_status, " +
-    "rights_status, source_evidence_id) VALUES ('https://example.invalid/synthetic-news', $1, " +
-    "'Synthetic CI headline', 'Temporary CI-only summary.', 'published', 'allowed', $2) RETURNING id",
-    [sourceId, evidenceId],
+  const newsroomSourceId = await insertId(
+    "INSERT INTO gia.data_sources (source_key, display_name, source_category, access_model, " +
+    "redistribution_status, raw_retention_mode, license_name, policy_reviewed_at, enabled) " +
+    "VALUES ('ci-newsroom-approved', 'CI Approved Newsroom Source', 'manual', 'manual_review', " +
+    "'allowed', 'none', 'CC0 1.0', now(), true) RETURNING id",
   );
+  const newsroomEvidenceId = await insertId(
+    "INSERT INTO gia.evidence_records (source_id, evidence_url, evidence_kind, rights_status, factual_note) " +
+    "VALUES ($1, 'https://example.invalid/synthetic-news-evidence', 'manual_review', 'allowed', " +
+    "'Synthetic newsroom article evidence for editorial workflow smoke tests') RETURNING id",
+    [newsroomSourceId],
+  );
+  const {
+    createPendingNewsItemOnClient,
+    reviewNewsItemOnClient,
+    listNewsForEditorial,
+    searchNewsEditorialEvidence,
+    searchNewsEditorialGames,
+  } = await import("../src/newsroom-editorial.ts");
+
+  const pendingNewsDraft = await createPendingNewsItemOnClient(client, {
+    evidenceRecordId: newsroomEvidenceId,
+    headline: "Synthetic CI headline",
+    summary: "A short synthetic editorial summary for the database smoke suite.",
+    eventDate: "2026-12-01",
+    sourcePublishedAt: "2026-12-01T10:30:00.000Z",
+    relatedGameId: gameId,
+  });
+  const newsId = pendingNewsDraft.id;
+  assert.equal(pendingNewsDraft.editorialStatus, "pending_review");
+  assert.equal(pendingNewsDraft.canonicalUrl, "https://example.invalid/synthetic-news-evidence");
+
+  const blockedNewsDraft = await createPendingNewsItemOnClient(client, {
+    evidenceRecordId: evidenceId,
+    headline: "Synthetic blocked newsroom draft",
+  });
+  await assert.rejects(
+    () => reviewNewsItemOnClient(client, {
+      newsItemId: blockedNewsDraft.id,
+      action: "approve",
+      reviewNote: "This source is intentionally disabled/unreviewed in the fixture.",
+    }),
+    (error) => error?.code === "source_policy_blocked",
+    "News approval must be blocked for an unreviewed source policy",
+  );
+  const rejectedNewsDraft = await reviewNewsItemOnClient(client, {
+    newsItemId: blockedNewsDraft.id,
+    action: "reject",
+    reviewNote: "The source policy has not been approved for redistribution.",
+  });
+  assert.equal(rejectedNewsDraft.editorialStatus, "rejected");
+
+  const newsroomEvidenceSearch = await searchNewsEditorialEvidence("Synthetic newsroom article evidence", client);
+  assert.equal(newsroomEvidenceSearch.length, 1, "Editorial evidence lookup should find the supporting source record");
+  assert.equal(newsroomEvidenceSearch[0]?.rightsStatus, "allowed");
+  const newsroomGameSearch = await searchNewsEditorialGames("Synthetic CI Game", client);
+  assert.ok(newsroomGameSearch.some((game) => game.id === gameId));
+  const pendingNewsItems = await listNewsForEditorial("pending_review", client);
+  assert.equal(pendingNewsItems.length, 1, "Only the valid pending newsroom draft should remain in the queue");
+  assert.equal(pendingNewsItems[0]?.id, newsId);
+  assert.equal(pendingNewsItems[0]?.relatedGameTitle, "Synthetic CI Game");
+
+  const approvedNews = await reviewNewsItemOnClient(client, {
+    newsItemId: newsId,
+    action: "approve",
+    reviewNote: "Source and evidence rights reviewed for the synthetic CI record.",
+  });
+  assert.equal(approvedNews.editorialStatus, "approved");
+  const publishedNews = await reviewNewsItemOnClient(client, {
+    newsItemId: newsId,
+    action: "publish",
+    reviewNote: "Publish after final editorial review.",
+  });
+  assert.equal(publishedNews.editorialStatus, "published");
+
+  const newsroomHistory = await listNewsForEditorial("all", client);
+  assert.equal(newsroomHistory.length, 2, "Editorial history should include the published and rejected items");
+  const publicationAudit = await client.query(
+    "SELECT action_kind FROM gia.news_editorial_events WHERE news_item_id = $1 ORDER BY created_at, id",
+    [newsId],
+  );
+  assert.deepEqual(publicationAudit.rows.map((row) => row.action_kind), ["created", "approved", "published"]);
 
   await client.query(
     "INSERT INTO gia.news_entity_relations (news_item_id, entity_kind, entity_id, relation_kind) " +
@@ -739,11 +815,20 @@ try {
   assert.equal(releases.items[0]?.releaseStatus, "announced");
 
   const newsroom = await listPublishedNews({ query: "Synthetic CI headline" }, client);
-  assert.equal(newsroom.total, 1, "Newsroom should include only published, rights-cleared items");
+  assert.equal(newsroom.total, 1, "Newsroom should include only published items with allowed evidence and approved sources");
   assert.equal(newsroom.items[0]?.relatedGame, "Synthetic CI Game");
+  assert.equal(newsroom.items[0]?.canonicalUrl, "https://example.invalid/synthetic-news-evidence");
 
   const gameUpdates = await listPublishedNews({ gameOnly: true }, client);
   assert.equal(gameUpdates.total, 1);
+  const withdrawnNews = await reviewNewsItemOnClient(client, {
+    newsItemId: newsId,
+    action: "withdraw",
+    reviewNote: "Synthetic withdrawal test after public listing assertions.",
+  });
+  assert.equal(withdrawnNews.editorialStatus, "withdrawn");
+  assert.equal((await listPublishedNews({}, client)).total, 0, "Withdrawn newsroom items must disappear from the public feed");
+  assert.equal((await listNewsForEditorial("withdrawn", client)).length, 1);
   const reports = await listPublishedReports({ query: "Synthetic CI Report" }, client);
   assert.equal(reports.total, 1, "Reports page should show only published reports");
   assert.equal(reports.items[0]?.reportKey, "2026-01");
