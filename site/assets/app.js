@@ -615,7 +615,6 @@
     const organizations = snapshot.organizations?.length ?? 0;
     const games = snapshot.games?.length ?? 0;
     const countries = snapshot.countries?.length ?? 0;
-    const sourcesActive = (snapshot.sources || []).filter((source) => source.status === "active").length;
     return `
       <div class="page-stack">
         ${pageHeader("GLOBAL GAMING INDUSTRY", "Industry overview", "A connected view of the companies, games, markets and people behind the global gaming industry.", '<span class="chip"><span class="chip-dot"></span> Snapshot + local data</span><span class="chip warning"><span class="chip-dot"></span> No live API</span>')}
