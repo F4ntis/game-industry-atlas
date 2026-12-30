@@ -88,6 +88,7 @@ const requiredDatabaseFiles = [
   "migrations/006_country_reference_evidence.sql",
   "migrations/007_game_lineage_relations.sql",
   "migrations/008_news_editorial_events.sql",
+  "migrations/009_game_lineage_bulk_import.sql",
 ];
 const requiredOperationExports = [
   "listAwardResults",
@@ -106,6 +107,16 @@ if (fs.existsSync(operationsSourcePath)) {
   for (const exportName of requiredOperationExports) {
     if (!operationsSource.includes("export async function " + exportName + "(")) {
       errors.push("Missing required industry query service: " + exportName);
+    }
+  }
+}
+
+const lineageSourcePath = path.join(database, "src/game-lineage.ts");
+if (fs.existsSync(lineageSourcePath)) {
+  const lineageSource = fs.readFileSync(lineageSourcePath, "utf8");
+  for (const exportName of ["previewGameLineageImport", "importGameLineageBatchOnClient"]) {
+    if (!lineageSource.includes("export async function " + exportName + "(")) {
+      errors.push("Missing required game-lineage bulk import service: " + exportName);
     }
   }
 }
@@ -255,7 +266,7 @@ const migrationDirectory = path.join(database, "migrations");
 if (fs.existsSync(migrationDirectory)) {
   const migrations = fs.readdirSync(migrationDirectory).filter((name) => name.endsWith(".sql")).sort();
   if (
-    migrations.length !== 8 ||
+    migrations.length !== 9 ||
     migrations[0] !== "001_core.sql" ||
     migrations[1] !== "002_industry_intelligence.sql" ||
     migrations[2] !== "003_source_import_candidates.sql" ||
@@ -263,9 +274,10 @@ if (fs.existsSync(migrationDirectory)) {
     migrations[4] !== "005_candidate_publication.sql" ||
     migrations[5] !== "006_country_reference_evidence.sql" ||
     migrations[6] !== "007_game_lineage_relations.sql" ||
-    migrations[7] !== "008_news_editorial_events.sql"
+    migrations[7] !== "008_news_editorial_events.sql" ||
+    migrations[8] !== "009_game_lineage_bulk_import.sql"
   ) {
-    errors.push("Expected exactly eight ordered foundation SQL migrations");
+    errors.push("Expected exactly nine ordered foundation SQL migrations");
   }
   for (const name of migrations) {
     if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(name)) errors.push("Invalid migration filename: " + name);
