@@ -2,7 +2,7 @@
 
 ## Download and install
 
-The currently published Windows build is v0.1.0. The next updater-enabled bootstrap is v0.2.0 and requires the repository signing configuration described in the [Tauri updater setup](./TAURI_UPDATER_SETUP.md). Once v0.2.0 is installed, later signed releases can be installed from inside the app.
+The currently published Windows build is v0.1.0. The next updater-enabled bootstrap is v1.0.0 and requires the repository signing configuration described in the [Tauri updater setup](./TAURI_UPDATER_SETUP.md). Once v1.0.0 is installed, later signed releases can be installed from inside the app.
 
 [Download GAME INDUSTRY ATLAS for Windows](https://github.com/F4ntis/game-industry-atlas/releases/latest/download/GAME-INDUSTRY-ATLAS-Setup.exe)
 
@@ -11,7 +11,7 @@ The currently published Windows build is v0.1.0. The next updater-enabled bootst
 3. By default, the application installs for the current Windows user and does not require administrator privileges.
 4. Start **GAME INDUSTRY ATLAS** from the Windows Start menu.
 
-For v0.1.x, updates still require running a newer installer manually. The v0.2.0 bootstrap adds a **Check for updates** control. After installing v0.2.0 once, the application checks the signed GitHub Release manifest, prompts before installing, downloads the signed update and starts the Windows installer. Windows closes the running app during installation.
+For v0.1.x, updates still require running a newer installer manually. The v1.0.0 bootstrap adds a **Check for updates** control. After installing v1.0.0 once, the application checks the signed GitHub Release manifest, prompts before installing, downloads the signed update and starts the Windows installer. Windows closes the running app during installation.
 
 The installer targets 64-bit Windows. It uses the Microsoft Edge WebView2 runtime. If that runtime is missing, the installer silently downloads and installs its bootstrapper; an internet connection is therefore required for that first-time setup. The application uses online map styles/tiles, so map rendering also needs an internet connection.
 
@@ -74,6 +74,6 @@ The desktop application version is defined in:
 - `apps/desktop/src-tauri/Cargo.toml`;
 - `apps/desktop/src-tauri/tauri.conf.json`.
 
-Keep the versions in these three files aligned at `0.2.0` for the first updater-enabled bootstrap. A tag named `desktop-v<version>` starts the Windows release workflow, creates/updates the matching GitHub Release and uploads the installer with the stable asset name `GAME-INDUSTRY-ATLAS-Setup.exe`, plus the signed updater bundle and `latest.json` manifest when signing values are configured.
+Keep the versions in these three files aligned at `1.0.0` for the first updater-enabled bootstrap. A tag named `desktop-v<version>` starts the Windows release workflow, creates/updates the matching GitHub Release and uploads the installer with the stable asset name `GAME-INDUSTRY-ATLAS-Setup.exe`, plus the signed updater bundle and `latest.json` manifest when signing values are configured.
 
-Pull requests build the installer on Windows and retain the generated setup executable as a workflow artifact. The release workflow requires the `TAURI_UPDATER_PUBLIC_KEY` Actions variable and the `TAURI_SIGNING_PRIVATE_KEY` Actions secret (plus the optional password secret); it fails closed if either required value is missing. See [Tauri updater setup](./TAURI_UPDATER_SETUP.md) before publishing `desktop-v0.2.0`.
+Pull requests build the installer on Windows and retain the generated setup executable as a workflow artifact. The release workflow requires the `TAURI_UPDATER_PUBLIC_KEY` Actions variable and the `TAURI_SIGNING_PRIVATE_KEY` Actions secret (plus the optional password secret); it fails closed if either required value is missing. See [Tauri updater setup](./TAURI_UPDATER_SETUP.md) before publishing `desktop-v1.0.0`.
