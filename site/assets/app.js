@@ -141,7 +141,7 @@
       description: "Track official game announcements, patches, hotfixes, expansions and post-launch updates.",
       icon: "updates", scope: "Source-backed game news and update events.",
       capabilities: ["Global update feed", "Per-game history", "Publication and detection timestamps", "Duplicate detection"],
-      columns: ["Game", "Update", "Type", "Published", "Source"],
+      columns: ["Game", "Update", "Summary", "Published", "Source"],
       emptyTitle: "Update collectors are not connected",
       emptyDescription: "The feed will show source-backed announcements only, with an explicit publication date."
     },
@@ -159,7 +159,7 @@
       description: "Explore game series, fictional universes, sequels, prequels, remakes and spin-offs.",
       icon: "franchises", scope: "Game-to-franchise and game-to-game relationships.",
       capabilities: ["Series timelines", "Relationship graphs", "Remake and remaster lineage", "Connected game profiles"],
-      columns: ["Franchise", "Games", "Primary developer", "First release", "Last release"],
+      columns: ["Franchise", "Games", "Relations", "First release", "Last release"],
       emptyTitle: "Franchise relations are not available yet",
       emptyDescription: "Series and game relationships will be created from source-backed evidence rather than title similarity alone."
     },
@@ -168,7 +168,7 @@
       description: "Separate, source-backed information about game sales, revenue, budgets and company results.",
       icon: "financials", scope: "Financial observations, periods, currencies and methodology.",
       capabilities: ["Official results and estimates clearly separated", "Currency and reporting-period filters", "Financial source and methodology notes", "Explicit undisclosed states"],
-      columns: ["Entity / game", "Metric", "Value", "Period", "Evidence status"],
+      columns: ["Entity / game", "Metric", "Value", "Period", "Source"],
       emptyTitle: "No verified financial observations",
       emptyDescription: "The platform will not estimate undisclosed profit or present owner estimates as sold copies. Financial information requires a source and method."
     },
@@ -186,7 +186,7 @@
       description: "Compare PC, console and mobile storefronts, publishing terms, distribution options and public fee schedules.",
       icon: "stores", scope: "Storefronts, publishing programmes, fees, regions and offer metadata.",
       capabilities: ["Store profiles", "Publicly documented revenue shares", "Pricing and regional availability", "Commercial terms and effective dates"],
-      columns: ["Store", "Platforms", "Public fee", "Regions", "Last checked"],
+      columns: ["Store", "Store type", "Public fee", "Regions", "Last checked"],
       emptyTitle: "Store terms have not been verified yet",
       emptyDescription: "Fees and commercial conditions will be recorded with a source and effective date. Private contract terms will remain undisclosed."
     },
@@ -195,7 +195,7 @@
       description: "An editorial layer for verified announcements, industry developments and source-linked explainers.",
       icon: "newsroom", scope: "Editorial drafts, source events and publication records.",
       capabilities: ["Source-linked news cards", "Human-reviewed articles", "Topic and company filters", "Publication date and provenance"],
-      columns: ["Headline", "Topic", "Related entity", "Published", "Editorial status"],
+      columns: ["Headline", "Summary", "Related entity", "Published", "Source"],
       emptyTitle: "The newsroom is awaiting verified source events",
       emptyDescription: "Automation may prepare drafts, but narrative articles will not be published without editorial approval."
     },
@@ -204,7 +204,7 @@
       description: "Monthly summaries of notable releases, studio activity, awards, market disclosures and industry trends.",
       icon: "reports", scope: "Period snapshots, verified metrics and editorial analysis.",
       capabilities: ["Monthly industry summaries", "Transparent methods and coverage notes", "Downloadable report archive", "Documented data cutoff"],
-      columns: ["Report", "Period", "Topics", "Data cutoff", "Review status"],
+      columns: ["Report", "Period", "Methodology", "Data cutoff", "Publication"],
       emptyTitle: "No monthly reports have been generated",
       emptyDescription: "Reports will be built from a documented data cutoff and methodology, then reviewed before publication."
     },
@@ -231,7 +231,7 @@
       description: "A cross-project view of the awards, honours and milestones recorded across the games industry.",
       icon: "recognition", scope: "Award ceremonies, nomination records and recognized entities.",
       capabilities: ["Explore award programmes", "Filter by year and category", "Link organizations and games", "Verify ceremony records"],
-      columns: ["Programme", "Year", "Category", "Recipient", "Outcome"],
+      columns: ["Programme", "Latest year", "Organizer", "Editions", "Website"],
       emptyTitle: "Recognition records are not loaded",
       emptyDescription: "The recognition overview will aggregate the same verified award records used by the awards directory."
     }
@@ -552,7 +552,12 @@
               <div class="search-results" id="search-results" role="listbox" aria-label="Search results"></div>
             </div>
             <div class="topbar-spacer"></div>
-            <div class="static-status"><span class="demo-dot"></span>Local workspace</div>
+            <div class="snapshot-status" id="snapshot-status" title="The public data snapshot is refreshed by the scheduled publisher.">
+              <span class="snapshot-status-dot" aria-hidden="true"></span>
+              <span id="snapshot-status-label">Static snapshot</span>
+              <strong id="snapshot-status-time">Loading data status…</strong>
+            </div>
+            <button type="button" class="small-button desktop-update-check" id="desktop-update-check" hidden>Check for updates</button>
             <span class="topbar-separator"></span>
             <span class="topbar-project">OPEN DATA · SOURCE FIRST</span>
             <div class="avatar" aria-label="Game Industry Atlas">GIA</div>
@@ -607,7 +612,7 @@
       <div class="map-stage ${large ? "large" : ""}">
         <div class="map-canvas" id="${id}" role="img" aria-label="Interactive world map showing public game industry locations"></div>
         <span class="map-corner-label">WORLD VIEW · WGS84</span>
-        <div class="map-overlay"><b>${count.toLocaleString("en-US")} locations on this map</b>${count ? "Showing published snapshot locations and coordinates saved in this local workspace." : "The map is interactive. Add a studio with coordinates in the Developers or Publishers section to place a local marker."}</div>
+        <div class="map-overlay"><b>${count.toLocaleString("en-US")} public locations</b>${count ? "Published public coordinates and device-local markers are shown together." : "The map is interactive. Public markers appear after location evidence is approved; local markers appear after you save coordinates."}</div>
         <div class="map-error" id="${id}-error" hidden>Map tiles could not be loaded. Navigation and the rest of the atlas are still available.</div>
       </div>`;
   }
@@ -617,7 +622,7 @@
     const countries = snapshot.countries?.length ?? 0;
     return `
       <div class="page-stack">
-        ${pageHeader("GLOBAL GAMING INDUSTRY", "Industry overview", "A connected view of the companies, games, markets and people behind the global gaming industry.", '<span class="chip"><span class="chip-dot"></span> Snapshot + local data</span><span class="chip warning"><span class="chip-dot"></span> No live API</span>')}
+        ${pageHeader("GLOBAL GAMING INDUSTRY", "Industry overview", "A connected view of the companies, games, markets and people behind the global gaming industry.", '<span class="chip"><span class="chip-dot"></span> Static public snapshot</span><span class="chip warning"><span class="chip-dot"></span> 30-minute publication cycle</span>')}
         <section class="metrics-grid">
           ${metric("COMPANIES IN WORKSPACE", organizations ? organizations.toLocaleString("en-US") : "—", organizations ? "Published and local entries" : "Add a local record to begin", "building")}
           ${metric("GAMES IN WORKSPACE", games ? games.toLocaleString("en-US") : "—", games ? "Published and local entries" : "Add a local game record to begin", "games")}
