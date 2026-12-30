@@ -185,7 +185,7 @@ export function OverviewDashboard({ dataSources = [] }: { dataSources?: SourceHe
 
       <div className="flex flex-col gap-2 border-t border-white/[0.06] pt-4 text-[9px] text-zinc-700 sm:flex-row sm:items-center sm:justify-between">
         <span>GAME INDUSTRY ATLAS · OPEN INDUSTRY INTELLIGENCE</span>
-        <span>Preview build · no external data loaded · no production claims</span>
+        <span>Verified records only · preview build</span>
       </div>
     </div>
   );
