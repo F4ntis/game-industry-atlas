@@ -159,7 +159,7 @@
         const button = document.createElement("button");
         button.type = "button";
         button.className = "table-sort";
-        button.dataset.giaSort = String(index);
+        button.setAttribute("data-gia-sort", String(index));
         button.setAttribute("aria-label", "Sort by " + label);
         const title = document.createElement("span");
         title.textContent = label;
@@ -233,7 +233,10 @@
     const root = document.querySelector("#app");
     if (!root || root.dataset.giaEnhancerReady === "true") return;
     root.dataset.giaEnhancerReady = "true";
-    const observer = new MutationObserver(() => enhanceDirectoryTables());
+    const observer = new MutationObserver(() => {
+      enhanceDirectoryTables();
+      if (snapshot) bindGlobalSearch(snapshot);
+    });
     observer.observe(root, { childList: true, subtree: true });
     enhanceDirectoryTables();
   }
