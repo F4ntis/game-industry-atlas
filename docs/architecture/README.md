@@ -11,3 +11,4 @@ Architecture Decision Records (ADRs) preserve important technical decisions and 
 - [ADR-0011 — Protected evidence-backed newsroom editorial workflow](ADR-0011-newsroom-editorial-workflow.md)
 - [ADR-0012 — Auditable, pending-only bulk import for game-lineage relations](ADR-0012-game-lineage-bulk-import.md)
 - [ADR-0013 — IGDB as a disabled-by-default discovery source](ADR-0013-igdb-discovery-source.md)
+- [ADR-0014 — Evidence-backed linking of external candidates to canonical entities](ADR-0014-canonical-entity-linking.md)
