@@ -1,4 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
 import { isDatabaseConfigured } from "@gia/database";
 import {
   applyOfficialFieldProposal,
@@ -11,49 +10,11 @@ import {
   type OfficialFieldProposalStatus,
   type OfficialFieldProposalEntityKind,
 } from "@gia/database/official-field-proposals";
+import { authorizeApiRequest, hasAppPermission } from "@/lib/api-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const noStore = { "Cache-Control": "no-store" };
-
-function authState(request: Request): "authorized" | "unauthorized" | "not_configured" {
-  const expected = process.env.GIA_REVIEW_TOKEN?.trim();
-  if (!expected || expected.length < 32) return "not_configured";
-  const provided = (request.headers.get("authorization") ?? "").match(/^Bearer (.+)$/i)?.[1];
-  if (!provided) return "unauthorized";
-  const expectedBytes = Buffer.from(expected, "utf8");
-  const providedBytes = Buffer.from(provided, "utf8");
-  if (expectedBytes.length !== providedBytes.length) return "unauthorized";
-  return timingSafeEqual(expectedBytes, providedBytes) ? "authorized" : "unauthorized";
-}
-
-function hasSameOrigin(request: Request) {
-  const origin = request.headers.get("origin");
-  return !origin || origin === new URL(request.url).origin;
-}
-
-function authorizedRequest(request: Request, mutation = false) {
-  const expected = authState(request);
-  if (expected !== "authorized") {
-    return Response.json({
-      error: expected === "not_configured" ? "review_access_not_configured" : "unauthorized",
-      message: expected === "not_configured"
-        ? "Field proposal review access is not configured on this server."
-        : "A valid review token is required.",
-    }, { status: expected === "not_configured" ? 503 : 401, headers: noStore });
-  }
-  if (mutation && !hasSameOrigin(request)) {
-    return Response.json({ error: "origin_not_allowed", message: "Cross-origin field proposal requests are not allowed." }, {
-      status: 403, headers: noStore,
-    });
-  }
-  if (!isDatabaseConfigured()) {
-    return Response.json({ error: "database_not_configured", message: "The field proposal database is not configured." }, {
-      status: 503, headers: noStore,
-    });
-  }
-  return null;
-}
 
 function errorResponse(error: unknown) {
   if (error instanceof OfficialFieldProposalError) {
@@ -110,8 +71,8 @@ function parseEntityKind(value: string | null): OfficialFieldProposalEntityKind 
 }
 
 export async function GET(request: Request) {
-  const failure = authorizedRequest(request);
-  if (failure) return failure;
+  const session = await authorizeApiRequest(request, "read_review_queues");
+  if (session instanceof Response) return session;
   const params = new URL(request.url).searchParams;
   try {
     const lookup = params.get("lookup");
@@ -155,17 +116,16 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const failure = authorizedRequest(request, true);
-  if (failure) return failure;
+  const session = await authorizeApiRequest(request, "submit_field_proposal", true);
+  if (session instanceof Response) return session;
   const parsed = await parseBody(request, 8_192);
   if (parsed instanceof Response) return parsed;
   if (
     typeof parsed.candidateId !== "string" ||
     typeof parsed.fieldPath !== "string" ||
-    typeof parsed.submittedByLabel !== "string" ||
     typeof parsed.rationale !== "string"
   ) {
-    return Response.json({ error: "invalid_request", message: "candidateId, fieldPath, submittedByLabel and rationale are required." }, {
+    return Response.json({ error: "invalid_request", message: "candidateId, fieldPath and rationale are required." }, {
       status: 400, headers: noStore,
     });
   }
@@ -173,7 +133,7 @@ export async function POST(request: Request) {
     const data = await createOfficialFieldProposal({
       candidateId: parsed.candidateId,
       fieldPath: parsed.fieldPath,
-      submittedByLabel: parsed.submittedByLabel,
+      submittedByLabel: session.user.githubLogin,
       rationale: parsed.rationale,
     });
     return Response.json({ data }, { status: 201, headers: noStore });
@@ -183,8 +143,8 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const failure = authorizedRequest(request, true);
-  if (failure) return failure;
+  const session = await authorizeApiRequest(request, "read_review_queues", true);
+  if (session instanceof Response) return session;
   const parsed = await parseBody(request, 8_192);
   if (parsed instanceof Response) return parsed;
   try {
@@ -192,13 +152,15 @@ export async function PATCH(request: Request) {
       parsed.action === "review" &&
       typeof parsed.proposalId === "string" &&
       (parsed.decision === "approved" || parsed.decision === "rejected") &&
-      typeof parsed.reviewerLabel === "string" &&
       typeof parsed.rationale === "string"
     ) {
+      if (!hasAppPermission(session.user.roles, "review_field_proposal")) {
+        return Response.json({ error: "permission_denied", message: "Reviewer permission is required to approve or reject field proposals." }, { status: 403, headers: noStore });
+      }
       const data = await reviewOfficialFieldProposal(
         parsed.proposalId,
         parsed.decision,
-        parsed.reviewerLabel,
+        session.user.githubLogin,
         parsed.rationale,
       );
       return Response.json({ data }, { status: 200, headers: noStore });
@@ -206,12 +168,14 @@ export async function PATCH(request: Request) {
     if (
       parsed.action === "apply" &&
       typeof parsed.proposalId === "string" &&
-      typeof parsed.applierLabel === "string" &&
       typeof parsed.rationale === "string"
     ) {
+      if (!hasAppPermission(session.user.roles, "apply_field_proposal")) {
+        return Response.json({ error: "permission_denied", message: "Publisher permission is required to apply an approved field proposal." }, { status: 403, headers: noStore });
+      }
       const data = await applyOfficialFieldProposal(
         parsed.proposalId,
-        parsed.applierLabel,
+        session.user.githubLogin,
         parsed.rationale,
       );
       return Response.json({ data }, { status: 200, headers: noStore });
