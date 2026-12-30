@@ -244,6 +244,17 @@ export const sectionConfigs: Record<string, SectionConfig> = {
     emptyTitle: "No external candidates are awaiting review",
     emptyDescription: "IGDB staging is disabled until a project maintainer reviews the current source terms and enables its policy. Research approvals do not create or publish canonical entities.",
   },
+  "canonical-publication": {
+    title: "Canonical publication",
+    eyebrow: "DATA QUALITY",
+    description: "Create new game and organization records from unmatched, approved research candidates with per-field verification evidence and independent publication review.",
+    icon: ClipboardCheck,
+    dataScope: "Canonical creation submissions, field evidence, independent decisions and publication audit history",
+    capabilities: ["Prepare game and organization drafts from unmatched candidates", "Attach eligible first-party/manual evidence to each populated field", "Approve drafts independently and publish as a separate action"],
+    columns: ["Candidate", "Entity kind", "Field evidence", "Reviewer", "Publication status"],
+    emptyTitle: "No canonical publication submissions",
+    emptyDescription: "Only unmatched, approved candidates can be submitted. Every populated field requires separate eligible evidence; publishing is a distinct, audited action.",
+  },
   "lineage-review": {
     title: "Game lineage review",
     eyebrow: "DATA QUALITY",
