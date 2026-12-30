@@ -359,7 +359,7 @@ export async function listExternalEntityCandidates(
     "AND ($2::text = 'all' OR candidate.entity_kind = $2)",
     "AND ($3::text IS NULL OR position(lower($3) in lower(candidate.canonical_name)) > 0",
     "  OR position(lower($3) in lower(candidate.source_external_id)) > 0)",
-  ].join("\\n");
+  ].join("\n");
   const values = [status, entityKind, query];
 
   const count = await executor.query<{ total: string }>(
