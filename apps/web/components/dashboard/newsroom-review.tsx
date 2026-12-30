@@ -108,7 +108,6 @@ export function NewsroomReview() {
   const [evidenceQuery, setEvidenceQuery] = useState("");
   const [evidenceResults, setEvidenceResults] = useState<EvidenceOption[]>([]);
   const [selectedEvidence, setSelectedEvidence] = useState<EvidenceOption | null>(null);
-  const [evidenceRecordId, setEvidenceRecordId] = useState("");
   const [gameQuery, setGameQuery] = useState("");
   const [gameResults, setGameResults] = useState<GameOption[]>([]);
   const [selectedGame, setSelectedGame] = useState<GameOption | null>(null);
@@ -157,7 +156,6 @@ export function NewsroomReview() {
     setEvidenceQuery("");
     setEvidenceResults([]);
     setSelectedEvidence(null);
-    setEvidenceRecordId("");
     setGameQuery("");
     setGameResults([]);
     setSelectedGame(null);
@@ -261,8 +259,7 @@ export function NewsroomReview() {
       setEvidenceQuery("");
       setEvidenceResults([]);
       setSelectedEvidence(null);
-      setEvidenceRecordId("");
-      setGameQuery("");
+        setGameQuery("");
       setGameResults([]);
       setSelectedGame(null);
       setQueueStatus("pending_review");
@@ -397,7 +394,6 @@ export function NewsroomReview() {
                     {evidenceResults.map((evidence) => (
                       <button key={evidence.id} type="button" onClick={() => {
                         setSelectedEvidence(evidence);
-                        setEvidenceRecordId(evidence.id);
                         setEvidenceQuery(evidence.evidenceUrl);
                         setEvidenceResults([]);
                       }} className="block w-full rounded-md px-2 py-2 text-left hover:bg-white/[0.05]">
