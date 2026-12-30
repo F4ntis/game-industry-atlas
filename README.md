@@ -29,8 +29,10 @@ Implemented:
 - source registry, evidence model, companies/studios, locations, games and releases schema;
 - schema foundations for awards, storefronts, commercial terms, offers, listed securities, market observations, financial observations, newsroom and monthly reports;
 - read-only organization, game, country and city directories with search, ISO filtering and server-side pagination;
+- source-gated release calendar, awards archive, storefront terms, financial observations, listed securities, published newsroom, game updates and monthly report archive;
 - country/city reference statistics use the map's same evidence and redistribution gates for public locations;
 - PostgreSQL-backed source registry and ingestion activity dashboard, with read-only APIs and sensitive diagnostic fields excluded;
+- Industry intelligence query services keep measurement types, market-feed timing and source/licence requirements explicit;
 - Developers, Publishers and Games Library pages connected to PostgreSQL when configured;
 - interactive MapLibre world map with viewport loading, cluster expansion and developer/publisher filters;
 - PostGIS map-location API gated by approved coordinate evidence and source redistribution rights;
@@ -39,7 +41,7 @@ Implemented:
 - Wikidata WDQS v2 discovery worker with QID pagination, retry limits, deterministic normalization, evidence-linked candidate staging and review-decision preservation;
 - protected organization review inbox with source/evidence details, filtering, pagination and one-time pending-candidate decisions (no automatic publication).
 
-Not yet implemented: canonical organization creation from approved candidates, verified country and game imports, production tile hosting with an SLA, scheduled worker orchestration, full user accounts and role management, live market feeds, newsroom publishing and production backups.
+Not yet implemented: canonical organization creation from approved candidates, verified country and game imports, official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, scheduled worker orchestration, full user accounts and role management, editorial publishing tools, automated monthly report generation and production backups.
 
 ## Run locally
 
@@ -96,6 +98,7 @@ docs/engineering/         # implementation and validation status
 - [Wikidata discovery and candidate review](docs/engineering/WIKIDATA_DISCOVERY.md)
 - [Protected candidate review inbox](docs/engineering/CANDIDATE_REVIEW.md)
 - [Operations dashboard and ingestion monitoring](docs/engineering/OPERATIONS_DASHBOARD.md)
+- [Industry intelligence dashboard modules](docs/engineering/INDUSTRY_MODULES.md)
 - [Directory API](docs/engineering/DIRECTORY_API.md)
 - [Interactive world map](docs/engineering/WORLD_MAP.md)
 - [GitHub Pages website and deployment](docs/engineering/GITHUB_PAGES.md)
