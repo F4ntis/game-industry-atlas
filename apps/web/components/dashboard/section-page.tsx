@@ -47,7 +47,8 @@ export function SectionPage({
   const totalPages = recordPage?.totalPages ?? 0;
   const isGamesDirectory = config.title === "Games library";
   const isIngestionActivity = config.title === "Data activity";
-  const supportsDirectorySearch = ["Developers", "Publishers", "Games library", "Data activity"].includes(config.title);
+  const supportsDirectorySearch = ["Developers", "Publishers", "Games library", "Countries", "Cities", "Data activity"].includes(config.title);
+  const isCityDirectory = config.title === "Cities";
   const connected = dataState === "connected";
 
   let statusLabel = "Data module not connected";
@@ -120,13 +121,13 @@ export function SectionPage({
                   type="search"
                   name="q"
                   defaultValue={filters.q ?? ""}
-                  placeholder={isIngestionActivity ? "Search source or connector…" : "Search names and aliases…"}
+                  placeholder={isIngestionActivity ? "Search source or connector…" : config.title === "Countries" ? "Search country or ISO code…" : isCityDirectory ? "Search city, region or country…" : "Search names and aliases…"}
                   className="min-w-0 flex-1 bg-transparent text-[10px] text-zinc-300 outline-none placeholder:text-zinc-700"
                   aria-label="Search records"
                   maxLength={100}
                 />
               </label>
-              {!isIngestionActivity ? (
+              {!isIngestionActivity && config.title !== "Countries" ? (
                 <label className="flex h-9 items-center rounded-lg border border-white/[0.07] bg-[#0c0c0f] px-2.5">
                   <input
                     type="text"
