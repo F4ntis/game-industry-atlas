@@ -16,7 +16,7 @@ Implement a protected manual editorial workflow in the existing modular monolith
 - `/newsroom-review` provides the operator interface.
 - `/api/news-editorial` exposes protected list, lookup, draft-creation and editorial-action operations.
 - `packages/database/src/newsroom-editorial.ts` owns validation, transactional state changes and rights checks.
-- `008_news_editorial_events.sql` adds a durable event log for editorial state transitions.
+- `008_news_editorial_events.sql` adds a durable editorial event log for editorial state transitions.
 
 A draft must reference an existing evidence record. The canonical URL and source are derived from that evidence record, not from caller-supplied URL text. A related game can be attached only by selecting an existing canonical game.
 
