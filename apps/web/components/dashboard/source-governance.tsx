@@ -74,16 +74,13 @@ function readable(value: string) {
 }
 
 export function SourceGovernance() {
-  const [token, setToken] = useState("");
   const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sources, setSources] = useState<Source[]>([]);
   const [selectedSourceId, setSelectedSourceId] = useState("");
   const [events, setEvents] = useState<PolicyEvent[]>([]);
-  const [actorLabel, setActorLabel] = useState("");
   const [rationale, setRationale] = useState("");
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
-  const [registrationActor, setRegistrationActor] = useState("");
   const [registrationReason, setRegistrationReason] = useState("");
   const [registration, setRegistration] = useState({
     sourceKey: "",
@@ -111,14 +108,11 @@ export function SourceGovernance() {
 
   const selectedSource = sources.find((source) => source.id === selectedSourceId) ?? null;
 
-  async function request<T>(path: string, method = "GET", body?: Record<string, unknown>, credential = token): Promise<T> {
+  async function request<T>(path: string, method = "GET", body?: Record<string, unknown>): Promise<T> {
     const response = await fetch(path, {
       method,
       cache: "no-store",
-      headers: {
-        Authorization: "Bearer " + credential,
-        ...(body ? { "Content-Type": "application/json" } : {}),
-      },
+      headers: body ? { "Content-Type": "application/json" } : undefined,
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     const payload = await response.json() as ApiResult<T>;
@@ -126,18 +120,16 @@ export function SourceGovernance() {
     return payload.data as T;
   }
 
-  async function loadEvents(sourceId: string, credential = token) {
+  async function loadEvents(sourceId: string) {
     const result = await request<PolicyEvent[]>(
       "/api/source-governance?lookup=events&sourceId=" + encodeURIComponent(sourceId),
       "GET",
-      undefined,
-      credential,
     );
     setEvents(result ?? []);
   }
 
-  async function refreshSources(credential = token, preferredId?: string) {
-    const result = await request<Source[]>("/api/source-governance", "GET", undefined, credential);
+  async function refreshSources(preferredId?: string) {
+    const result = await request<Source[]>("/api/source-governance");
     const rows = result ?? [];
     setSources(rows);
     const nextId = preferredId && rows.some((source) => source.id === preferredId)
@@ -159,7 +151,7 @@ export function SourceGovernance() {
           attributionText: current.attributionText ?? "",
         });
       }
-      await loadEvents(nextId, credential);
+      await loadEvents(nextId);
     } else {
       setEvents([]);
     }
@@ -170,8 +162,8 @@ export function SourceGovernance() {
     setBusy(true);
     setNotice(null);
     try {
-      await refreshSources(token);
-      setNotice({ kind: "success", text: "Source registry loaded. The access token remains in this page's memory only." });
+      await refreshSources();
+      setNotice({ kind: "success", text: "Source registry loaded with your authenticated source-manager account." });
     } catch (error) {
       setConnected(false);
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "Connection failed." });
@@ -212,10 +204,9 @@ export function SourceGovernance() {
             ? Number(registration.rateLimitPerMinute)
             : null,
         },
-        actorLabel: registrationActor,
         rationale: registrationReason,
       });
-      await refreshSources(token, result.id);
+      await refreshSources(result.id);
       setRegistration({
         sourceKey: "",
         displayName: "",
@@ -248,11 +239,10 @@ export function SourceGovernance() {
       await request("/api/source-governance", "PATCH", {
         action: "review_policy",
         sourceId: selectedSource.id,
-        actorLabel,
         rationale,
         policy,
       });
-      await refreshSources(token, selectedSource.id);
+      await refreshSources(selectedSource.id);
       setNotice({ kind: "success", text: "Policy review recorded. The source has been disabled and requires a separate activation decision." });
     } catch (error) {
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "Policy review failed." });
@@ -301,28 +291,16 @@ export function SourceGovernance() {
             </p>
           </div>
           <div className="rounded-lg border border-white/[0.07] bg-white/[0.025] px-3 py-2 text-[9px] text-zinc-500">
-            Shared review-token access · self-declared actor labels
+            GitHub account required · source-manager role
           </div>
         </div>
 
-        <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-          <label className={labelClass}>
-            Server review token
-            <input
-              type="password"
-              autoComplete="off"
-              value={token}
-              onChange={(event) => setToken(event.target.value)}
-              placeholder="GIA_REVIEW_TOKEN"
-              className={inputClass}
-            />
-          </label>
-          <div className="flex items-end">
-            <button type="button" onClick={connect} disabled={busy || token.length === 0} className={buttonClass}>
-              {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <LockKeyhole className="size-3.5" />}
-              Connect
-            </button>
-          </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-white/[0.025] px-3 py-2.5">
+          <span className="text-[10px] text-zinc-500">Actions are attributed to your GitHub account and require the source-manager role.</span>
+          <button type="button" onClick={connect} disabled={busy} className={buttonClass}>
+            {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+            Load source registry
+          </button>
         </div>
         {notice && (
           <div className={`mt-3 flex items-start gap-2 rounded-lg border px-3 py-2.5 text-[10px] ${notice.kind === "error" ? "border-red-500/20 bg-red-500/[0.05] text-red-200/80" : "border-emerald-500/20 bg-emerald-500/[0.05] text-emerald-200/80"}`}>
@@ -456,14 +434,9 @@ export function SourceGovernance() {
                       <label className={labelClass}>Required attribution text
                         <textarea rows={2} value={policy.attributionText} onChange={(event) => setPolicy({ ...policy, attributionText: event.target.value })} placeholder="Exact attribution wording or source instruction" className={inputClass} />
                       </label>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <label className={labelClass}>Reviewer label
-                          <input required value={actorLabel} onChange={(event) => setActorLabel(event.target.value)} maxLength={120} className={inputClass} placeholder="Self-declared reviewer label" />
-                        </label>
-                        <label className={labelClass}>Review rationale
-                          <input required minLength={8} maxLength={2000} value={rationale} onChange={(event) => setRationale(event.target.value)} className={inputClass} placeholder="What terms were checked and why?" />
-                        </label>
-                      </div>
+                      <label className={labelClass}>Review rationale
+                        <input required minLength={8} maxLength={2000} value={rationale} onChange={(event) => setRationale(event.target.value)} className={inputClass} placeholder="What terms were checked and why?" />
+                      </label>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="max-w-xl text-[9px] leading-relaxed text-zinc-600">An enabled source may still have conditional redistribution rights. Public publication checks remain independently rights-gated.</p>
                         <button type="submit" disabled={busy} className={buttonClass}>
@@ -572,14 +545,9 @@ export function SourceGovernance() {
                     <textarea rows={2} value={registration.attributionText} onChange={(event) => setRegistration({ ...registration, attributionText: event.target.value })} className={inputClass} placeholder="Attribution instructions" />
                   </label>
                 )}
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className={labelClass}>Registered by
-                    <input required maxLength={120} value={registrationActor} onChange={(event) => setRegistrationActor(event.target.value)} className={inputClass} placeholder="Self-declared operator label" />
-                  </label>
-                  <label className={labelClass}>Registration rationale
-                    <input required minLength={8} maxLength={2000} value={registrationReason} onChange={(event) => setRegistrationReason(event.target.value)} className={inputClass} placeholder="Why is this source being catalogued?" />
-                  </label>
-                </div>
+                <label className={labelClass}>Registration rationale
+                  <input required minLength={8} maxLength={2000} value={registrationReason} onChange={(event) => setRegistrationReason(event.target.value)} className={inputClass} placeholder="Why is this source being catalogued?" />
+                </label>
                 <button type="submit" disabled={busy} className={buttonClass}>
                   {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <PlusCircle className="size-3.5" />}
                   Register disabled source
