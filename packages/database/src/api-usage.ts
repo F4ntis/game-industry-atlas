@@ -1,5 +1,6 @@
 import {createHash} from "node:crypto";
 import {getDatabasePool} from "./index.ts";
+import type {PoolClient} from "pg";
 
 const GLOBAL_SUBJECT_HASH=createHash("sha256")
   .update("gia:gg-deals:global-usage-bucket")
@@ -30,7 +31,8 @@ export type GgDealsUsageReservation={
  */
 export async function reserveGgDealsUsage(
   units:number,
-  clientHash:string
+  clientHash:string,
+  executor?:PoolClient
 ):Promise<GgDealsUsageReservation> {
   if (!Number.isSafeInteger(units)||units<1||units>10) {
     throw new Error("GG.deals usage reservation units must be between 1 and 10.");
@@ -39,12 +41,14 @@ export async function reserveGgDealsUsage(
     throw new Error("GG.deals client hash must be a SHA-256 hex digest.");
   }
 
-  const pool=getDatabasePool();
-  const client=await pool.connect();
+  const ownsConnection=!executor;
+  const client=executor??await getDatabasePool().connect();
   let transactionOpen=false;
   try {
-    await client.query("BEGIN");
-    transactionOpen=true;
+    if (ownsConnection) {
+      await client.query("BEGIN");
+      transactionOpen=true;
+    }
 
     // Minute/hour windows expire quickly; bounded cleanup prevents the
     // accounting table from growing indefinitely on a high-traffic install.
@@ -74,8 +78,10 @@ export async function reserveGgDealsUsage(
       [GLOBAL_SUBJECT_HASH,clientHash,units]
     );
 
-    await client.query("COMMIT");
-    transactionOpen=false;
+    if (ownsConnection) {
+      await client.query("COMMIT");
+      transactionOpen=false;
+    }
 
     const counts=new Map(result.rows.map(row=>[row.scope_key,Number(row.units)]));
     const remaining={
@@ -93,9 +99,9 @@ export async function reserveGgDealsUsage(
 
     return {allowed:blocked.length===0,retryAfterSeconds,remaining};
   } catch(error) {
-    if (transactionOpen) await client.query("ROLLBACK").catch(()=>undefined);
+    if (ownsConnection && transactionOpen) await client.query("ROLLBACK").catch(()=>undefined);
     throw error;
   } finally {
-    client.release();
+    if (ownsConnection) client.release();
   }
 }
