@@ -170,7 +170,9 @@ jobs:
 
             Download **GAME-INDUSTRY-ATLAS-Setup.exe**, run it and follow the installer. By default it installs for the current Windows user and does not require administrator privileges.
 
-            The installer includes the public static workspace. Server-backed sign-in, live database queries and protected moderation tools require the separately hosted backend. Map tiles and the WebView2 bootstrapper may require internet access.
+            The installer includes the public workspace and a device-local catalogue: add, edit and delete records, search and filter them, and import/export JSON backups. Local records stay in this Windows installation and are not synchronized or published as verified facts.
+
+            Server-backed sign-in, shared live database queries, automated ingestion and protected moderation/publication workflows still require the separately hosted backend. Map tiles and the WebView2 bootstrapper may require internet access. The Windows application icon is generated from the original project logo.
           releaseDraft: false
           prerelease: false
           uploadUpdaterJson: false
