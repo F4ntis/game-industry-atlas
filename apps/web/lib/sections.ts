@@ -301,6 +301,17 @@ export const sectionConfigs: Record<string, SectionConfig> = {
     emptyTitle: "No field proposals have been staged",
     emptyDescription: "Open an accepted item in Official page review and prepare a field proposal. Canonical values remain unchanged until the separate approval and application steps are complete.",
   },
+  "access-control": {
+    title: "Account access control",
+    eyebrow: "IDENTITY AND PERMISSIONS",
+    description: "Manage GitHub OAuth accounts, explicit application roles, account status and immutable access-control history.",
+    icon: ShieldCheck,
+    dataScope: "GitHub account records, role grants and account-status audit events",
+    capabilities: ["Grant submitter, reviewer, publisher and source-manager roles", "Suspend or reactivate accounts", "Protect the final active administrator and record every change"],
+    columns: ["GitHub account", "Status", "Roles", "Last sign-in", "Access history"],
+    emptyTitle: "No GitHub accounts have signed in",
+    emptyDescription: "Accounts appear after a successful GitHub OAuth sign-in. New accounts remain pending until an administrator grants an application role.",
+  },
   "source-governance": {
     title: "Source governance",
     eyebrow: "SYSTEM",
