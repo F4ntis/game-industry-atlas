@@ -455,6 +455,50 @@ try {
   await client.query("ROLLBACK TO SAVEPOINT before_self_relation_check");
   await client.query("RELEASE SAVEPOINT before_self_relation_check");
 
+  const {
+    createPendingGameLineageOnClient,
+    reviewGameLineageOnClient,
+  } = await import("../src/game-lineage.ts");
+  const pendingPrequel = await createPendingGameLineageOnClient(client, {
+    sourceGameId: gameId,
+    targetGameId: sequelGameId,
+    relationKind: "prequel",
+    evidenceRecordId: lineageEvidenceId,
+  });
+  assert.equal(pendingPrequel.reviewStatus, "pending");
+  const approvedPrequel = await reviewGameLineageOnClient(client, {
+    relationId: pendingPrequel.id,
+    reviewStatus: "approved",
+    reviewNote: "Synthetic approved through the curation service",
+  });
+  assert.equal(approvedPrequel.reviewStatus, "approved");
+
+  const pendingRemake = await createPendingGameLineageOnClient(client, {
+    sourceGameId: gameId,
+    targetGameId: sequelGameId,
+    relationKind: "remake",
+    evidenceRecordId: restrictedLineageEvidenceId,
+  });
+  assert.equal(pendingRemake.reviewStatus, "pending");
+  await client.query("SAVEPOINT before_rights_blocked_lineage_approval");
+  await assert.rejects(
+    () => reviewGameLineageOnClient(client, {
+      relationId: pendingRemake.id,
+      reviewStatus: "approved",
+      reviewNote: "This must remain blocked because the evidence rights are unknown.",
+    }),
+    (error) => error?.code === "source_policy_blocked",
+    "Lineage approval must re-check the source and evidence rights",
+  );
+  await client.query("ROLLBACK TO SAVEPOINT before_rights_blocked_lineage_approval");
+  await client.query("RELEASE SAVEPOINT before_rights_blocked_lineage_approval");
+  const rejectedRemake = await reviewGameLineageOnClient(client, {
+    relationId: pendingRemake.id,
+    reviewStatus: "rejected",
+    reviewNote: "The evidence record has no redistribution permission.",
+  });
+  assert.equal(rejectedRemake.reviewStatus, "rejected");
+
   const platformId = await insertId(
     "INSERT INTO gia.platforms (platform_key, display_name, platform_family) " +
     "VALUES ('ci-test-pc', 'CI Test PC', 'pc') RETURNING id",
@@ -718,17 +762,19 @@ try {
   assert.equal(gameProfile.developersAndPublishers.length, 1);
   assert.equal(gameProfile.releases.length, 1);
   assert.equal(gameProfile.franchises.length, 1);
-  assert.equal(gameProfile.lineage.length, 1, "Only approved relations with rights-cleared evidence should be shown");
-  assert.equal(gameProfile.lineage[0]?.relatedGameTitle, "Synthetic CI Sequel");
-  assert.equal(gameProfile.lineage[0]?.relationKind, "sequel");
-  assert.equal(gameProfile.lineage[0]?.direction, "outgoing");
-  assert.equal(gameProfile.lineage[0]?.source.sourceName, "CI Game Lineage Source");
+  assert.equal(gameProfile.lineage.length, 2, "Only approved relations with rights-cleared evidence should be shown");
+  const sequelRelation = gameProfile.lineage.find((relation) => relation.relationKind === "sequel");
+  const prequelRelation = gameProfile.lineage.find((relation) => relation.relationKind === "prequel");
+  assert.equal(sequelRelation?.relatedGameTitle, "Synthetic CI Sequel");
+  assert.equal(sequelRelation?.direction, "outgoing");
+  assert.equal(sequelRelation?.source.sourceName, "CI Game Lineage Source");
+  assert.equal(prequelRelation?.reviewStatus, undefined, "The read model exposes only approved relations");
 
   const sequelProfile = await getGameProfile("synthetic-ci-sequel", client);
   assert.ok(sequelProfile, "Related sequel profile should resolve");
-  assert.equal(sequelProfile.lineage.length, 1, "Incoming relationship should appear on the target profile");
-  assert.equal(sequelProfile.lineage[0]?.relatedGameTitle, "Synthetic CI Game");
-  assert.equal(sequelProfile.lineage[0]?.direction, "incoming");
+  assert.equal(sequelProfile.lineage.length, 2, "Incoming relationships should appear on the target profile");
+  assert.ok(sequelProfile.lineage.every((relation) => relation.relatedGameTitle === "Synthetic CI Game"));
+  assert.ok(sequelProfile.lineage.every((relation) => relation.direction === "incoming"));
 
   const overviewMetrics = await (await import("../src/operations.ts")).getIndustryOverviewMetrics(client);
   assert.equal(overviewMetrics.organizationsIndexed, 2, "The original studio and newly published minimal studio should be indexed");
