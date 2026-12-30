@@ -1,0 +1,125 @@
+name: Refresh approved public data snapshot
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gia-static-publication-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Check publication database configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      database_configured: ${{ steps.config.outputs.database_configured }}
+    steps:
+      - name: Check whether the database secret is present
+        id: config
+        env:
+          GIA_DATABASE_URL: ${{ secrets.GIA_DATABASE_URL }}
+        run: |
+          if [ -z "$GIA_DATABASE_URL" ]; then
+            echo "database_configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Snapshot refresh skipped::GIA_DATABASE_URL is not configured. The last published static snapshot will remain online."
+          else
+            echo "database_configured=true" >> "$GITHUB_OUTPUT"
+            echo "Publication database configuration is present."
+          fi
+
+  snapshot:
+    name: Export and validate the approved static snapshot
+    needs: preflight
+    if: needs.preflight.outputs.database_configured == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      DATABASE_URL: ${{ secrets.GIA_DATABASE_URL }}
+      SNAPSHOT_OUTPUT: site/data/snapshot.json
+      SNAPSHOT_MAX_RECORDS: "5000"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Prepare the static site
+        run: |
+          mkdir -p site/assets site/data
+          cp docs/product/assets/game-industry-atlas-logo.webp site/assets/logo.webp
+          touch site/.nojekyll
+      - name: Verify database migrations
+        run: npm run db:status
+      - name: Export only canonical, public and rights-cleared records
+        run: npm run snapshot:export
+      - name: Validate the generated public snapshot and static site
+        run: |
+          node --check scripts/export-public-snapshot.mjs
+          python3 scripts/validate_site.py
+          node --check site/assets/app.js
+          node --check site/assets/workspace-enhancements.js
+          node --check site/assets/workspace-local-data.js
+          node --check site/assets/desktop-updater.js
+          node --check site/assets/pwa.js
+      - name: Upload the complete static website
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: site
+          retention-days: 7
+
+  deploy:
+    name: Publish the refreshed static site
+    needs:
+      - preflight
+      - snapshot
+    if: needs.preflight.outputs.database_configured == 'true' && needs.snapshot.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check whether GitHub Pages is enabled
+        id: pages-check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status="$(curl --silent --show-error --output "$RUNNER_TEMP/pages-response.json" --write-out '%{http_code}' \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer ${GH_TOKEN}" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/pages")"
+          case "$status" in
+            200)
+              echo "enabled=true" >> "$GITHUB_OUTPUT"
+              ;;
+            404)
+              echo "enabled=false" >> "$GITHUB_OUTPUT"
+              echo "::warning title=GitHub Pages is not enabled::The approved snapshot was exported, but deployment is skipped. Enable Pages with GitHub Actions as the publishing source."
+              ;;
+            *)
+              echo "::error::Unable to verify GitHub Pages configuration (HTTP ${status})."
+              exit 1
+              ;;
+          esac
+      - name: Configure GitHub Pages
+        if: steps.pages-check.outputs.enabled == 'true'
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - name: Deploy refreshed snapshot
+        if: steps.pages-check.outputs.enabled == 'true'
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
