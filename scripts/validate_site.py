@@ -108,7 +108,10 @@ def main() -> int:
     app_css = SITE / "assets/app.css"
     app_js = SITE / "assets/app.js"
     workspace_css = SITE / "assets/workspace-refinement.css"
+    design_css = SITE / "assets/workspace-design.css"
     workspace_js = SITE / "assets/workspace-enhancements.js"
+    updater_config_js = SITE / "assets/updater-config.js"
+    desktop_updater_js = SITE / "assets/desktop-updater.js"
     local_workspace_js = SITE / "assets/workspace-local-data.js"
     about_css = SITE / "assets/site.css"
     about_js = SITE / "assets/site.js"
@@ -121,7 +124,7 @@ def main() -> int:
     pwa_js = SITE / "assets/pwa.js"
     app_icon = SITE / "assets/app-icon.svg"
 
-    for required in (app_css, app_js, workspace_css, workspace_js, local_workspace_js, about_css, about_js, snapshot, sitemap, robots, nojekyll, manifest, service_worker, pwa_js, app_icon):
+    for required in (app_css, app_js, workspace_css, design_css, workspace_js, local_workspace_js, updater_config_js, desktop_updater_js, about_css, about_js, snapshot, sitemap, robots, nojekyll, manifest, service_worker, pwa_js, app_icon):
         if not required.is_file():
             fail(f"missing required site file: {required.relative_to(ROOT)}")
 
@@ -137,7 +140,7 @@ def main() -> int:
             fail("site/index.html: viewport meta tag is missing")
         if not parser.has_main:
             fail("site/index.html: semantic main landmark is missing")
-        for token in ("assets/app.css", "assets/workspace-refinement.css", "assets/app.js", "assets/workspace-enhancements.js", "assets/workspace-local-data.js", "assets/pwa.js", "manifest.webmanifest", "maplibre-gl@6.23.1"):
+        for token in ("assets/app.css", "assets/workspace-refinement.css", "assets/workspace-design.css", "assets/app.js", "assets/workspace-enhancements.js", "assets/workspace-local-data.js", "assets/updater-config.js", "assets/desktop-updater.js", "assets/pwa.js", "manifest.webmanifest", "maplibre-gl@6.23.1"):
             if token not in html:
                 fail(f"site/index.html: required workspace dependency is missing: {token}")
         if "/api/" in html:
@@ -180,7 +183,7 @@ def main() -> int:
 
     if service_worker.exists():
         worker_text = service_worker.read_text(encoding="utf-8")
-        for token in ('request.method !== "GET"', 'url.pathname.includes("/api/")', 'request.credentials === "include"', 'data/snapshot.json', 'assets/workspace-refinement.css', 'assets/workspace-enhancements.js', 'assets/workspace-local-data.js'):
+        for token in ('request.method !== "GET"', 'url.pathname.includes("/api/")', 'request.credentials === "include"', 'data/snapshot.json', 'assets/workspace-refinement.css', 'assets/workspace-design.css', 'assets/workspace-enhancements.js', 'assets/workspace-local-data.js', 'assets/updater-config.js', 'assets/desktop-updater.js'):
             if token not in worker_text:
                 fail(f"site/service-worker.js: safe offline caching rule is missing: {token}")
         if "https://tiles.openfreemap.org" in worker_text or "maplibre" in worker_text.lower():
@@ -199,8 +202,23 @@ def main() -> int:
             for key in ("organizations", "games", "countries", "cities", "mapLocations", "sources", "activity"):
                 if not isinstance(data.get(key), list):
                     fail(f"site/data/snapshot.json: {key} must be an array")
-            if data.get("mode") != "static-preview":
-                fail("site/data/snapshot.json: expected static-preview mode")
+            mode = data.get("mode")
+            if mode not in ("static-preview", "static-published"):
+                fail("site/data/snapshot.json: mode must be static-preview or static-published")
+            if mode == "static-published":
+                extended_collections = (
+                    "releases", "updates", "awards", "franchises", "financials",
+                    "markets", "stores", "newsroom", "reports", "recognition",
+                )
+                for key in extended_collections:
+                    if not isinstance(data.get(key), list):
+                        fail(f"site/data/snapshot.json: published snapshot {key} must be an array")
+                if not data.get("generatedAt") or not data.get("snapshotVersion"):
+                    fail("site/data/snapshot.json: published snapshot needs generatedAt and snapshotVersion")
+                if data.get("refreshIntervalMinutes") != 30:
+                    fail("site/data/snapshot.json: published snapshot must declare a 30-minute refresh interval")
+                if not isinstance(data.get("counts"), dict) or not isinstance(data.get("truncated"), dict):
+                    fail("site/data/snapshot.json: published snapshot counts and truncation metadata are required")
         except (json.JSONDecodeError, AttributeError) as exc:
             fail(f"site/data/snapshot.json: invalid JSON: {exc}")
 
@@ -245,6 +263,20 @@ def main() -> int:
         for token in ("LOCAL_WORKSPACE_KEY", "localStorage", "createLocalRecord", "updateLocalRecord", "deleteLocalRecord", "importLocalData", "exportLocalData"):
             if token not in app_text:
                 fail(f"site/assets/app.js: expected local data operation is missing: {token}")
+    if app_js.exists():
+        app_text = app_js.read_text(encoding="utf-8")
+        for token in ("SNAPSHOT_REFRESH_INTERVAL", "refreshSnapshot", "30 * 60 * 1000"):
+            if token not in app_text:
+                fail(f"site/assets/app.js: scheduled snapshot refresh is missing: {token}")
+    if desktop_updater_js.exists():
+        updater_text = desktop_updater_js.read_text(encoding="utf-8")
+        for token in ("updater.check", "downloadAndInstall", "Check for updates"):
+            if token not in updater_text:
+                fail(f"site/assets/desktop-updater.js: in-app update control is missing: {token}")
+    if updater_config_js.exists():
+        updater_config_text = updater_config_js.read_text(encoding="utf-8")
+        if "GIA_UPDATER_CONFIG" not in updater_config_text or "enabled" not in updater_config_text:
+            fail("site/assets/updater-config.js: generated updater availability configuration is missing")
     if local_workspace_js.exists():
         local_text = local_workspace_js.read_text(encoding="utf-8")
         for token in ("data-local-add", "data-local-edit", "data-local-delete", "importData", "exportData", "local-record-dialog"):
@@ -265,6 +297,8 @@ def main() -> int:
     print("Pages: dashboard, project overview and 404")
     print("Navigation: 18 modules, hash routes, mobile menu and Ctrl/Cmd+K search")
     print("Directory tools: local CRUD, record search, filters, sorting, CSV and JSON portability")
+    print("Public data: static preview or atomic rights-cleared snapshot, refreshed every 30 minutes")
+    print("Desktop updater: signed, in-app Tauri update channel")
     print("Map: MapLibre GL JS 6.23.1 with static, review-gated GeoJSON snapshot")
     print("Data: schema-checked JSON snapshot with explicit preview mode")
     print("CSS: responsive breakpoints and reduced-motion support")
