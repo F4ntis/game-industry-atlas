@@ -126,6 +126,16 @@ export type GameFranchiseProfileItem = {
   source: ProfileSource;
 };
 
+export type GameLineageProfileItem = {
+  relationId: string;
+  relatedGameId: string;
+  relatedGameSlug: string | null;
+  relatedGameTitle: string;
+  relationKind: string;
+  direction: "outgoing" | "incoming";
+  source: ProfileSource;
+};
+
 export type GameProfile = {
   id: string;
   slug: string | null;
@@ -142,6 +152,7 @@ export type GameProfile = {
   developersAndPublishers: GameCreditProfileItem[];
   releases: GameReleaseProfileItem[];
   franchises: GameFranchiseProfileItem[];
+  lineage: GameLineageProfileItem[];
 };
 
 async function loadOrganizationLocations(
@@ -534,6 +545,57 @@ async function loadGameFranchises(gameId: string, executor: Queryable): Promise<
   }));
 }
 
+
+async function loadGameLineage(
+  gameId: string,
+  executor: Queryable,
+): Promise<GameLineageProfileItem[]> {
+  const result = await executor.query<{
+    relation_id: string;
+    related_game_id: string;
+    related_game_slug: string | null;
+    related_game_title: string;
+    relation_kind: string;
+    direction: "outgoing" | "incoming";
+    source_name: string;
+    evidence_url: string;
+  }>(
+    "SELECT relation.id AS relation_id, " +
+    "CASE WHEN relation.source_game_id = $1::uuid THEN target_game.id ELSE source_game.id END AS related_game_id, " +
+    "CASE WHEN relation.source_game_id = $1::uuid THEN target_game.canonical_slug ELSE source_game.canonical_slug END AS related_game_slug, " +
+    "CASE WHEN relation.source_game_id = $1::uuid THEN target_game.canonical_title ELSE source_game.canonical_title END AS related_game_title, " +
+    "relation.relation_kind, " +
+    "CASE WHEN relation.source_game_id = $1::uuid THEN 'outgoing' ELSE 'incoming' END AS direction, " +
+    "source.display_name AS source_name, evidence.evidence_url " +
+    "FROM gia.game_lineage_relations relation " +
+    "JOIN gia.games source_game ON source_game.id = relation.source_game_id " +
+    "JOIN gia.games target_game ON target_game.id = relation.target_game_id " +
+    "JOIN gia.evidence_records evidence ON evidence.id = relation.evidence_record_id " +
+    "JOIN gia.data_sources source ON source.id = evidence.source_id " +
+    "WHERE (relation.source_game_id = $1::uuid OR relation.target_game_id = $1::uuid) " +
+    "AND relation.review_status = 'approved' " +
+    "AND evidence.rights_status = 'allowed' " +
+    "AND source.enabled = true " +
+    "AND source.redistribution_status = 'allowed' " +
+    "AND source.policy_reviewed_at IS NOT NULL " +
+    "ORDER BY related_game_title, relation.relation_kind, relation.id",
+    [gameId],
+  );
+
+  return result.rows.map((row) => ({
+    relationId: row.relation_id,
+    relatedGameId: row.related_game_id,
+    relatedGameSlug: row.related_game_slug,
+    relatedGameTitle: row.related_game_title,
+    relationKind: row.relation_kind,
+    direction: row.direction,
+    source: {
+      sourceName: row.source_name,
+      evidenceUrl: safeUrl(row.evidence_url) ?? row.evidence_url,
+    },
+  }));
+}
+
 export async function getGameProfile(
   identifier: string,
   executor: Queryable = getDatabasePool(),
@@ -589,12 +651,13 @@ export async function getGameProfile(
   const row = result.rows[0];
   if (!row) return null;
 
-  const [aliases, genres, developersAndPublishers, releases, franchises] = await Promise.all([
+  const [aliases, genres, developersAndPublishers, releases, franchises, lineage] = await Promise.all([
     loadGameAliases(row.id, executor),
     loadGameGenres(row.id, executor),
     loadGameCredits(row.id, executor),
     loadGameReleases(row.id, executor),
     loadGameFranchises(row.id, executor),
+    loadGameLineage(row.id, executor),
   ]);
 
   return {
@@ -613,5 +676,6 @@ export async function getGameProfile(
     developersAndPublishers,
     releases,
     franchises,
+    lineage,
   };
 }

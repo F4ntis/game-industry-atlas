@@ -37,7 +37,7 @@ try {
   );
   assert.deepEqual(
     migrations.rows.map((row) => row.migration_id),
-    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql"],
+    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql"],
     "Core, intelligence and source-import migrations must be applied",
   );
 
@@ -400,6 +400,56 @@ try {
     "VALUES ('Synthetic CI Game', 'synthetic-ci-game', 'video_game', 'announced', DATE '2026-01-15', 'day', " +
     "'Synthetic game description for profile integration tests.', 'https://game.example.invalid') RETURNING id",
   );
+  const sequelGameId = await insertId(
+    "INSERT INTO gia.games (canonical_title, canonical_slug, game_type, development_status) " +
+    "VALUES ('Synthetic CI Sequel', 'synthetic-ci-sequel', 'video_game', 'released') RETURNING id",
+  );
+  const lineageSourceId = await insertId(
+    "INSERT INTO gia.data_sources (source_key, display_name, source_category, access_model, " +
+    "redistribution_status, raw_retention_mode, license_name, policy_reviewed_at, enabled) " +
+    "VALUES ('ci-game-lineage', 'CI Game Lineage Source', 'manual', 'manual_review', " +
+    "'allowed', 'none', 'CC0 1.0', now(), true) RETURNING id",
+  );
+  const lineageEvidenceId = await insertId(
+    "INSERT INTO gia.evidence_records (source_id, evidence_url, evidence_kind, rights_status, factual_note) " +
+    "VALUES ($1, 'https://example.invalid/synthetic-game-lineage', 'manual_review', 'allowed', " +
+    "'Synthetic approved game relationship evidence') RETURNING id",
+    [lineageSourceId],
+  );
+  const restrictedLineageEvidenceId = await insertId(
+    "INSERT INTO gia.evidence_records (source_id, evidence_url, evidence_kind, rights_status, factual_note) " +
+    "VALUES ($1, 'https://example.invalid/restricted-game-lineage', 'manual_review', 'unknown', " +
+    "'Synthetic evidence without redistribution approval') RETURNING id",
+    [lineageSourceId],
+  );
+  await client.query(
+    "INSERT INTO gia.game_lineage_relations " +
+    "(source_game_id, target_game_id, relation_kind, evidence_record_id, review_status, reviewed_at, review_note) " +
+    "VALUES ($1, $2, 'sequel', $3, 'approved', now(), 'Synthetic approved relation for CI')",
+    [gameId, sequelGameId, lineageEvidenceId],
+  );
+  await client.query(
+    "INSERT INTO gia.game_lineage_relations " +
+    "(source_game_id, target_game_id, relation_kind, evidence_record_id, review_status) " +
+    "VALUES ($1, $2, 'remaster', $3, 'pending')",
+    [gameId, sequelGameId, lineageEvidenceId],
+  );
+  await client.query(
+    "INSERT INTO gia.game_lineage_relations " +
+    "(source_game_id, target_game_id, relation_kind, evidence_record_id, review_status, reviewed_at) " +
+    "VALUES ($1, $2, 'spin_off', $3, 'approved', now())",
+    [gameId, sequelGameId, restrictedLineageEvidenceId],
+  );
+  await assert.rejects(
+    () => client.query(
+      "INSERT INTO gia.game_lineage_relations " +
+      "(source_game_id, target_game_id, relation_kind, evidence_record_id, review_status, reviewed_at) " +
+      "VALUES ($1, $1, 'other', $2, 'approved', now())",
+      [gameId, lineageEvidenceId],
+    ),
+    (error) => error?.code === "23514",
+    "A game cannot be related to itself",
+  );
 
   const platformId = await insertId(
     "INSERT INTO gia.platforms (platform_key, display_name, platform_family) " +
@@ -664,6 +714,17 @@ try {
   assert.equal(gameProfile.developersAndPublishers.length, 1);
   assert.equal(gameProfile.releases.length, 1);
   assert.equal(gameProfile.franchises.length, 1);
+  assert.equal(gameProfile.lineage.length, 1, "Only approved relations with rights-cleared evidence should be shown");
+  assert.equal(gameProfile.lineage[0]?.relatedGameTitle, "Synthetic CI Sequel");
+  assert.equal(gameProfile.lineage[0]?.relationKind, "sequel");
+  assert.equal(gameProfile.lineage[0]?.direction, "outgoing");
+  assert.equal(gameProfile.lineage[0]?.source.sourceName, "CI Game Lineage Source");
+
+  const sequelProfile = await getGameProfile("synthetic-ci-sequel", client);
+  assert.ok(sequelProfile, "Related sequel profile should resolve");
+  assert.equal(sequelProfile.lineage.length, 1, "Incoming relationship should appear on the target profile");
+  assert.equal(sequelProfile.lineage[0]?.relatedGameTitle, "Synthetic CI Game");
+  assert.equal(sequelProfile.lineage[0]?.direction, "incoming");
 
   const overviewMetrics = await (await import("../src/operations.ts")).getIndustryOverviewMetrics(client);
   assert.equal(overviewMetrics.organizationsIndexed, 2, "The original studio and newly published minimal studio should be indexed");

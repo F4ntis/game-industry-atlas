@@ -267,6 +267,16 @@ export function OrganizationProfileView({ profile }: { profile: OrganizationProf
   );
 }
 
+function gameLineageLabel(relation: GameProfile["lineage"][number]) {
+  const label = relation.relationKind.replaceAll("_", " ");
+  if (relation.relationKind === "same_universe") return "Same universe as";
+  if (relation.relationKind === "crossover") return "Crossover with";
+  if (relation.relationKind === "other") {
+    return relation.direction === "incoming" ? "Related to" : "Related title";
+  }
+  return relation.direction === "incoming" ? "This game is a " + label + " of" : label;
+}
+
 export function GameProfileView({ profile }: { profile: GameProfile }) {
   return (
     <div className="space-y-5">
@@ -371,6 +381,35 @@ export function GameProfileView({ profile }: { profile: GameProfile }) {
           ) : null}
         </Panel>
       </div>
+
+      <Panel eyebrow="RELATIONSHIPS" title="Game lineage" icon={<Network className="size-4" />}>
+        {profile.lineage.length ? (
+          <div className="space-y-3">
+            {profile.lineage.map((relation) => (
+              <div key={relation.relationId} className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.05] pb-3 last:border-0 last:pb-0">
+                <div className="min-w-0">
+                  <div className="text-[9px] text-zinc-600">{gameLineageLabel(relation)}</div>
+                  <Link
+                    href={"/games/" + encodeURIComponent(relation.relatedGameSlug ?? relation.relatedGameId)}
+                    className="mt-1 block truncate text-[11px] font-medium text-zinc-200 hover:text-white"
+                  >
+                    {relation.relatedGameTitle}
+                  </Link>
+                  <div className="mt-1 text-[8px] uppercase tracking-[0.1em] text-zinc-700">
+                    {relation.direction === "outgoing" ? "Stored from this game" : "Stored from the linked game"}
+                  </div>
+                </div>
+                <EvidenceSource source={relation.source} />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <EmptyState>No approved, rights-cleared game-to-game relationships are available.</EmptyState>
+        )}
+        <p className="mt-4 border-t border-white/[0.05] pt-3 text-[9px] leading-relaxed text-zinc-600">
+          Relation labels describe the target game relative to the source game. Only approved relations with an enabled, reviewed source and allowed evidence rights appear here.
+        </p>
+      </Panel>
 
       <Panel eyebrow="DISTRIBUTION" title="Platform releases" icon={<CalendarDays className="size-4" />}>
         {profile.releases.length ? (
