@@ -7,7 +7,7 @@
 - Local record creation, editing and deletion, JSON import/export backups, directory filtering, sortable columns and CSV export.
 - Local studio coordinates are added to the interactive map without being represented as reviewed or publicly verified records.
 - Windows application and installer icon are generated from the original GAME INDUSTRY ATLAS logo.
-- Windows desktop package version bumped to 0.1.1.
+- Prepared the updater-enabled Windows bootstrap at version 0.2.0; publication remains blocked until the repository updater signing variable and secret are configured.
 
 ### Validation
 - Static workspace validation checks local data controls, PWA shell caching and JavaScript syntax.
