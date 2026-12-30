@@ -162,7 +162,7 @@ export async function listIngestionActivity(
     "($1::text IS NULL OR run.status = $1)",
     "AND ($2::text IS NULL OR position(lower($2) in lower(source.display_name)) > 0",
     "  OR position(lower($2) in lower(run.connector_key)) > 0)",
-  ].join("\\n");
+  ].join("\n");
   const values = [status, query];
 
   const count = await executor.query<{ total: string }>(
