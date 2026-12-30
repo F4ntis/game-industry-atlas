@@ -6,7 +6,7 @@
 
 **An open-source global gaming industry intelligence platform for exploring studios, publishers, games, storefronts, awards, financial disclosures and industry history.**
 
-**Current milestone: source-backed discovery, policy governance and first-party evidence review.** The worker now includes an IGDB v4 game/company discovery connector and a protected review inbox for its evidence-linked research candidates; candidate decisions are audited and never auto-publish canonical entities. The dashboard includes PostgreSQL-backed directories, a rights-gated MapLibre world map, an organization candidate inbox, game-lineage curation and a manual newsroom editorial workflow. Wikidata discoveries remain staged for human review; no worker auto-publishes organizations, offices, map points or news.
+**Current milestone: source-backed discovery, policy governance and conflict-safe first-party field review.** The worker now includes an IGDB v4 game/company discovery connector and a protected review inbox for its evidence-linked research candidates; candidate decisions are audited and never auto-publish canonical entities. The dashboard includes PostgreSQL-backed directories, a rights-gated MapLibre world map, an organization candidate inbox, game-lineage curation and a manual newsroom editorial workflow. Wikidata discoveries remain staged for human review; no worker auto-publishes organizations, offices, map points or news.
 
 **GitHub Pages deployment target:** [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/) — the complete static dashboard workspace with module navigation, client-side search, directory filters and an interactive map. The build and artifact validation pass in Actions; the first deployment still requires the one-time repository setting described in [GitHub Pages deployment](docs/engineering/GITHUB_PAGES.md). The original presentation page is available at [about.html](https://f4ntis.github.io/game-industry-atlas/about.html). The live Next.js API, PostgreSQL/PostGIS and background worker require separate server hosting.
 
@@ -39,7 +39,7 @@ Implemented:
 - country/city reference statistics use the map's same evidence and redistribution gates for public locations;
 - PostgreSQL-backed source registry and ingestion activity dashboard, with read-only APIs and sensitive diagnostic fields excluded;
 - protected source-governance workspace for disabled-by-default source registration, terms review, redistribution and retention policy, separate connector activation and immutable audit events;
-- manually invoked official-site metadata discovery for existing game/studio records, with exact-origin HTTPS/robots/DNS protections, metadata-only page snapshots and a protected review queue; accepted snapshots become eligible evidence but do not modify canonical fields;
+- manually invoked official-site metadata discovery for existing game/studio records, with exact-origin HTTPS/robots/DNS protections, metadata-only page snapshots and a protected review queue; accepted snapshots can be converted into field-level proposals, independently reviewed and separately applied with source-rights rechecks and stale-field conflict protection;
 - Industry intelligence query services keep measurement types, market-feed timing and source/licence requirements explicit;
 - Developers, Publishers and Games Library pages connected to PostgreSQL when configured;
 - interactive MapLibre world map with viewport loading, cluster expansion and developer/publisher filters;
@@ -52,7 +52,7 @@ Implemented:
 - separate transactional publication of approved candidates, with rights checks, Wikidata identifier linking, minimal canonical organization creation and an audit trail;
 - optional, source-approved ISO country reference import from a pinned MIT dataset, with versioned evidence, field provenance and safe repeat imports.
 
-Not yet implemented: scheduled official-site crawling, URL/sitemap discovery and automatic canonical field imports (manual metadata-only page snapshots are implemented), official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, additional connector scheduling, full user accounts and role management, attributable reviewer identities, scheduled newsroom collectors, automated monthly report generation and production backups.
+Not yet implemented: scheduled official-site crawling, URL/sitemap discovery and automatic canonical field imports (manual metadata-only snapshots and independently reviewed field proposals are implemented), official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, additional connector scheduling, full user accounts and role management, attributable reviewer identities, scheduled newsroom collectors, automated monthly report generation and production backups.
 
 ## Run locally
 
@@ -113,6 +113,7 @@ docs/engineering/         # implementation and validation status
 - [IGDB game and company discovery](docs/engineering/IGDB_DISCOVERY.md)
 - [Source governance and policy review](docs/engineering/SOURCE_GOVERNANCE.md)
 - [Official website metadata discovery](docs/engineering/OFFICIAL_SITE_DISCOVERY.md)
+- [Official-page field proposals and conflict-safe canonical updates](docs/engineering/OFFICIAL_FIELD_PROPOSALS.md)
 - [Evidence-backed canonical entity linking](docs/engineering/CANONICAL_ENTITY_LINKING.md)
 - [Evidence-backed canonical creation and publication](docs/engineering/CANONICAL_ENTITY_PUBLICATION.md)
 - [Protected candidate review inbox](docs/engineering/CANDIDATE_REVIEW.md)
