@@ -124,6 +124,8 @@ try {
     name_en: "Synthetic Updated Country",
     region_name: "Asia",
   });
+  const countryDirectoryCount = await client.query("SELECT count(*)::int AS total FROM gia.countries");
+  assert.equal(countryDirectoryCount.rows[0]?.total, 2, "Country importer should add a reference record without a map location");
   const countryEvidenceCount = await client.query(
     "SELECT count(*)::int AS total FROM gia.country_reference_evidence WHERE country_code = 'XY'",
   );
@@ -666,7 +668,7 @@ try {
   const overviewMetrics = await (await import("../src/operations.ts")).getIndustryOverviewMetrics(client);
   assert.equal(overviewMetrics.organizationsIndexed, 2, "The original studio and newly published minimal studio should be indexed");
   assert.equal(overviewMetrics.gamesInLibrary, 1);
-  assert.equal(overviewMetrics.countriesCovered, 2, "Country reference import should add a second country");
+  assert.equal(overviewMetrics.countriesCovered, 1, "Countries covered counts approved public organization locations, not reference rows");
   assert.equal(overviewMetrics.sourceBackedUpdates30d, 3, "The profile fixture and both candidate publication audit events should be counted");
 
   const spatial = await client.query(
