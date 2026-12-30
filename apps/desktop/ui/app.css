@@ -242,3 +242,8 @@ h1 { margin: 0; font-size: clamp(29px, 3vw, 39px); line-height: 1.1; font-weight
   .price-region-label { justify-content:space-between; }
   .price-region-label .input { flex:1; min-width:0; }
 }
+
+.price-selection-actions { display:flex; flex-wrap:wrap; gap:8px; }
+@media (max-width:640px) {
+  .price-selection-actions { display:grid; grid-template-columns:1fr 1fr; }
+}
