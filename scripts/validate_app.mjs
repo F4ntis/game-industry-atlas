@@ -279,7 +279,7 @@ const sectionSource = fs.readFileSync(path.join(web, "lib/sections.ts"), "utf8")
 const knownSections = new Set([
   "explore", "developers", "publishers", "countries", "cities", "games", "releases",
   "updates", "awards", "franchises", "financials", "markets", "stores", "newsroom",
-  "reports", "data-sources", "data-activity", "review-inbox", "external-entity-review", "lineage-review", "newsroom-review", "recognition",
+  "reports", "data-sources", "data-activity", "review-inbox", "external-entity-review", "canonical-publication", "lineage-review", "newsroom-review", "recognition",
 ]);
 for (const match of navigationSource.matchAll(/href:\s*"\/([^"]*)"/g)) {
   const slug = match[1];
