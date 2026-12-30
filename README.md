@@ -48,11 +48,18 @@ The public workspace provides the navigation and interactive interface for these
 
 ## How the platform works
 
-GIA separates public browsing from protected data operations. The web and Windows clients use a public-only snapshot; the server runtime handles authentication, database operations and controlled publication.
+GAME INDUSTRY ATLAS ships **two separate products**:
+
+- **Public website:** `site/` is a static HTML/CSS/JavaScript website on GitHub Pages. It reads a public-only JSON snapshot. It has no login, server runtime or direct database access.
+- **Windows desktop application:** the Tauri installer opens the separately hosted `apps/web` Next.js application. That server application uses the live API, GitHub OAuth and PostgreSQL/PostGIS. The installer does not contain the GitHub Pages site or its snapshot.
+
+The products share the canonical data model, but have independent interfaces and delivery paths. The Pages snapshot publisher does not refresh, cache or delay desktop data. Desktop pages request current server data when opened; protected changes are validated and audited by the backend.
 
 <p align="center">
-  <img src="docs/product/assets/gia-platform-architecture.svg" alt="GAME INDUSTRY ATLAS platform architecture: public web and Windows clients, server runtime, source connectors and the public snapshot boundary" width="100%">
+  <img src="docs/product/assets/gia-platform-architecture.svg" alt="GAME INDUSTRY ATLAS architecture: static GitHub Pages website and separate live Windows desktop app connect to the governed data platform through different paths" width="100%">
 </p>
+
+
 
 ### Evidence before publication
 
@@ -74,7 +81,7 @@ These rules are part of the product architecture, not just presentation guidelin
 
 ## Download the Windows application
 
-<p><strong>Current published Windows build: v0.1.0.</strong> The updater-enabled 1.0.0 bootstrap build is prepared in this branch; it is prepared in the repository but cannot be released until the updater signing variable and secret are configured.</p>
+<p><strong>Current published Windows build: v0.1.0.</strong> The live-runtime 1.0.0 candidate is being prepared; do not install it as a production app until the hosted Next.js runtime, OAuth and signed updater are configured and tested.</p>
 
 <a href="https://github.com/F4ntis/game-industry-atlas/releases/latest/download/GAME-INDUSTRY-ATLAS-Setup.exe"><strong>Download the latest GAME-INDUSTRY-ATLAS-Setup.exe</strong></a>
 
@@ -82,42 +89,36 @@ The installer targets Windows 10/11 x64, installs for the current user and uses 
 
 **Windows security notice:** the published installer is not signed with a commercial code-signing certificate. Windows may display a SmartScreen or unknown-publisher warning. Download it only from the official repository Releases page.
 
-Versions 0.1.x do not contain the updater. The first updater-enabled release will be **v1.0.0**. Install that bootstrap version once using its setup executable; later signed versions can be checked, downloaded, signature-verified and installed from inside the application without manually downloading each installer. See the [one-time updater signing setup](docs/engineering/TAURI_UPDATER_SETUP.md).
+Versions 0.1.x do not contain the updater. The first live-runtime, updater-enabled release is planned as **v1.0.0**. It must open the separately hosted Next.js application rather than the GitHub Pages website. A release must not be published until the production runtime URL and signing keys are configured and tested. See the [one-time updater signing setup](docs/engineering/TAURI_UPDATER_SETUP.md).
 ### Browser version
 
 The same public workspace is available at [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/). It can also be installed as a desktop PWA through Microsoft Edge or Google Chrome.
 
-### Static data refresh
+### Static website data refresh
 
-The web and desktop clients read a versioned JSON snapshot; they do not query PostgreSQL directly. GitHub Actions runs the public snapshot publisher on a 30-minute cron schedule and also refreshes the snapshot during a normal site deployment when the database connection is configured. The exporter uses the canonical database query services, includes only published or rights-cleared fields, records a generation timestamp and truncation metadata, and replaces the file atomically. The open page checks for a newer snapshot every 30 minutes and also provides a manual **Refresh data** control.
+This section applies **only to the GitHub Pages website**. Its checked-in `site/data/snapshot.json` is a static preview. When `GIA_DATABASE_URL` is configured, GitHub Actions exports a rights-cleared public snapshot on the 30-minute schedule and during normal site deployments. GitHub Pages never connects directly to PostgreSQL. GitHub Actions cron timing is best-effort, not a real-time guarantee.
 
-Set the repository Actions secret `GIA_DATABASE_URL` to enable data publication. If the secret is missing, the database is unavailable, or validation fails, the workflow skips deployment and preserves the last published Pages version. GitHub Actions cron scheduling can be delayed during platform load, so the 30-minute value is the configured interval rather than a hard real-time guarantee.
+The Windows application does not read this snapshot. It uses the hosted Next.js API and database through the separately configured `GIA_DESKTOP_APP_URL`. A website snapshot refresh cannot make desktop records stale or delay a desktop query.
 
 ### Local workspace features
 
-The public browser and Windows clients support a device-local workspace: add, edit and delete records in the catalogue modules, search and filter local entries, sort directory columns, and export CSV or a complete JSON backup. JSON files can be imported on another installation to move data between devices. Studio and city coordinates can be shown on the map when provided.
-
-Local records are stored in the browser or desktop WebView storage. They are **not synchronized between devices, sent to a server, or automatically published as verified public facts**. Clearing browser/app data without first exporting a backup can remove those local records.
+Device-local create/edit/delete and JSON portability belong to the static website workspace. They do not provide shared persistence. The Windows application uses authenticated server operations and stores canonical changes in PostgreSQL; authorized users see the shared records through the backend.
 
 ## Current availability and scope
 
-The repository is versioned **1.0.0**. Production and release activation gates are listed in the [1.0.0 release checklist](docs/engineering/RELEASE_1_0_CHECKLIST.md); the published Windows binary and public data publisher do not become 1.0.0 automatically when the source manifests are bumped.
-
-
-The following distinction is important: the repository contains server-side application and data-management foundations, but the public GitHub Pages and Windows builds are static clients.
+The products are intentionally separate. GitHub Pages serves static files; the Windows application opens the hosted Next.js runtime and uses its live API.
 
 | Component | Current state |
 | --- | --- |
-| Public web workspace | Published on GitHub Pages; 1.0.0 code changes are awaiting merge and deployment. |
-| Windows desktop app | Code/package version 1.0.0 is prepared; the published installer remains v0.1.0 until the updater signing variable and secret are configured. |
-| Public data snapshot | GitHub Pages serves a static JSON snapshot. A scheduled workflow exports a rights-cleared snapshot every 30 minutes when `GIA_DATABASE_URL` is configured; the checked-in fallback remains `static-preview`. |
-| Device-local workspace | Add, edit and delete records, filter and sort directories, and import/export JSON backups. Local data stays on this device and is not published or synchronized. |
-| Next.js API and authentication | Application code is in the repository; production hosting and connection to the public clients are separate deployment work. |
-| PostgreSQL / PostGIS | Database schema, migrations and integration tests are included; production data is not bundled with the desktop app. |
-| Discovery worker | Connector and review foundations are included; provider credentials, source approvals and worker hosting must be configured separately. |
-| Protected review and publishing tools | Require the separately hosted, authenticated backend. They are not available as offline desktop features. |
+| Public web workspace | Static GitHub Pages site with its own public-only JSON snapshot and device-local editing tools. |
+| Windows desktop app | Tauri shell configured to open the separately hosted Next.js application; it does not bundle `site/` or the Pages snapshot. |
+| Next.js runtime and API | Server-rendered, authenticated application with dynamic data access. Production hosting must be configured at the HTTPS URL in `GIA_DESKTOP_APP_URL`. |
+| PostgreSQL / PostGIS | Schema, migrations and integration tests are included. A production database must be provisioned and populated with approved records. |
+| GitHub OAuth and roles | Implemented in the Next.js runtime; production OAuth credentials and callback URL must be configured. |
+| Discovery worker | Connector and review foundations exist; provider credentials, source approvals and worker scheduling require separate configuration. |
+| Protected review and publishing tools | Available only through the authenticated server application, never through the static Pages website. |
 
-**The desktop installer does not contain a private database, production API, provider credentials or the ingestion worker.** It does not simulate server functionality. The checked-in fallback snapshot is intentionally empty rather than populated with unverified sample companies, games or financial figures. Automated discovery still stages candidates for review; it does not bypass evidence, editorial or redistribution-rights approval.
+The public website is not a fallback runtime for Windows. The desktop client requires the configured HTTPS server and does not silently switch to a stale snapshot when the backend is offline. The current public Windows release remains `desktop-v0.1.0`; the new live-runtime installer is not ready to publish until its production host, OAuth configuration and updater signing have been verified.
 
 ## Technology
 
@@ -202,7 +203,7 @@ apps/
   desktop/                Tauri Windows desktop wrapper
 packages/
   database/               PostgreSQL/PostGIS schema, migrations and queries
-site/                     Public static workspace for GitHub Pages and desktop
+site/                     Static public website for GitHub Pages only
 docs/
   architecture/           Architecture decisions
   engineering/            Implementation and operational guides
@@ -219,6 +220,7 @@ scripts/                  Validation scripts
 - [Architecture decisions](docs/architecture/README.md)
 - [Database foundation](docs/engineering/DATABASE_FOUNDATION.md)
 - [Windows desktop application](docs/engineering/WINDOWS_DESKTOP_APP.md)
+- [Live desktop runtime deployment](docs/engineering/DESKTOP_LIVE_RUNTIME.md)
 - [GitHub Pages deployment](docs/engineering/GITHUB_PAGES.md)
 - [Authentication and application roles](docs/engineering/AUTHENTICATION_AND_ACCESS.md)
 - [Source governance](docs/engineering/SOURCE_GOVERNANCE.md)

@@ -1,7 +1,7 @@
 # GitHub Pages product and delivery plan
 
-**Status:** the static workspace has local catalogue operations, a redesigned black/white/red interface, a rights-aware snapshot exporter and a 30-minute publishing workflow. Actual public data refresh requires the repository `GIA_DATABASE_URL` secret. The signed in-app updater is implemented as a bootstrap release path, but its signing variable/secret must be configured before v1.0.0 can be published.  
-**Decision:** GitHub Pages is the public static application and installable PWA. The existing Next.js application, PostgreSQL/PostGIS database and worker stay on server hosting.
+**Status:** this plan covers only the static GitHub Pages website. The Windows desktop application is a separate Tauri product that opens the hosted Next.js runtime and uses live API/database queries.  
+**Decision:** GitHub Pages remains static and reads only its public snapshot. The desktop installer must never bundle `site/` or the Pages snapshot. The Next.js application, PostgreSQL/PostGIS database and worker stay on server hosting.
 
 ## 1. Product goal
 
@@ -79,25 +79,22 @@ This publication cycle does not mean every upstream source is fetched every 30 m
 
 Large catalogues must remain bounded. The current exporter pages query results in batches and caps standard collections at 10,000 rows, with a separate 500-location map cap. It writes `truncated` flags into the snapshot so limits are visible rather than silently presenting a partial set as complete. Measure the real snapshot size before raising those limits or introducing split-by-domain files.
 
-## 5. Desktop installation and offline behaviour
+## 5. PWA installation and offline behaviour
 
-Provide two desktop entry points:
+The GitHub Pages website may be installed as a browser PWA through Microsoft Edge or Google Chrome:
+- the service worker caches only the same-origin static site shell and last valid public snapshot;
+- local browser records remain local to the browser profile;
+- live backend operations, OAuth, protected moderation and third-party map tiles are unavailable in the static site;
+- the PWA is not the Windows desktop application.
 
-**Native Windows application**
-- The Tauri 2 wrapper in `apps/desktop/` bundles the public `site/` workspace and produces an NSIS `.exe` setup installer for 64-bit Windows.
-- The installer uses a current-user install by default and installs the WebView2 runtime through its bootstrapper if needed.
-- Users download the latest `GAME-INDUSTRY-ATLAS-Setup.exe` from GitHub Releases and launch the app from the Windows Start menu.
-- The application contains the public static interface and the latest downloaded public snapshot; it does not bundle Next.js, PostgreSQL, credentials or workers.
-- The 1.0.0 bootstrap adds a signed Tauri updater. Users install that bootstrap once, then check, download and install subsequent signed versions inside the application. Versions 0.1.x do not contain the updater.
-- Map styles/tiles and server-connected features still need internet access.
+The native Windows application is a separate product:
+- Tauri opens the hosted `apps/web` Next.js runtime at `GIA_DESKTOP_APP_URL`;
+- the desktop app uses the server's live API and PostgreSQL/PostGIS, with GitHub OAuth and role-based permissions;
+- it does not bundle this site's HTML, JavaScript, CSS, service worker or snapshot;
+- it needs an internet connection and the server runtime to operate;
+- it has a separate installer and signed updater workflow.
 
-**Browser PWA**
-- Users may still install the GitHub Pages website from Microsoft Edge or Google Chrome.
-- The service worker caches the same-origin public app shell and last valid public snapshot.
-- Live backend requests, OAuth, protected moderation and third-party map tiles remain online-only.
-- Authenticated API responses, mutation requests, third-party tiles and private data must never be cached.
-
-The PWA and native application are distribution shells for the public interface; neither replaces the separately hosted backend.
+The two products have separate interfaces and release paths. The Pages snapshot refresh schedule has no effect on desktop data freshness.
 
 ## 6. User experience requirements
 

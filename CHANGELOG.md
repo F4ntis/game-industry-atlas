@@ -3,24 +3,24 @@
 ## [1.0.0] - 2026-12-30 (release candidate)
 
 ### Added
-- Aligned the root, web, worker, database and Windows desktop package versions at 1.0.0.
-- Introduced persistent device-local catalogue operations, global record search, table sorting, filtered CSV export and JSON backup/restore.
-- Reworked the public workspace to a restrained black, white and red visual system with larger typography, navigation icons and controls.
-- Added a rights-aware static snapshot exporter with atomic replacement, 10,000-row directory bounds, a 5,000-location map bound and explicit truncation metadata.
-- Configured a 30-minute static snapshot publication workflow and a matching visible-client refresh cycle.
-- Added the original project logo to the Windows application, installer and uninstaller icon generation.
-- Added the Tauri signed updater module, in-app update check/install UI and Windows release pipeline.
+- Split the products: GitHub Pages is a static site; the Windows Tauri app opens the separately hosted Next.js application.
+- Configured Tauri to use a required HTTPS desktop runtime URL and excluded the Pages assets and JSON snapshot from the installer.
+- Added a live API/PostgreSQL health indicator to the server application.
+- Moved the signed updater bridge into the Next.js public runtime and restricted remote native permissions to the configured HTTPS origin.
+- Added a standalone Next.js Docker image and production Compose definition for PostgreSQL/PostGIS.
 
 ### Validation
-- Web lint, TypeScript checks, production build and PostgreSQL/PostGIS integration tests passed on the 1.0.0 package-version commit.
-- Static-site and documentation validation passed on the latest release-candidate commits.
-- The Windows release build and the signed update flow must pass on the final 1.0.0 commit before the release tag is published.
+- Web lint, TypeScript, Next.js production build, PostgreSQL/PostGIS integration tests, static-site validation and documentation checks are run in CI.
+- The Windows preview build compiles against a non-production URL; it is not a user-installable release.
+- The Docker image build is included in web CI.
 
 ### Release status
-- The repository code is versioned 1.0.0; the currently published Windows installer remains 0.1.0.
-- Publishing the updater-enabled desktop-v1.0.0 bootstrap requires TAURI_UPDATER_PUBLIC_KEY and TAURI_SIGNING_PRIVATE_KEY in GitHub Actions.
-- Public data updates require the GIA_DATABASE_URL Actions secret and a production database containing reviewed, rights-cleared canonical records.
-- The separately hosted Next.js backend, GitHub OAuth, production worker and operational backup/monitoring setup remain deployment gates. See the 1.0.0 production checklist: docs/engineering/RELEASE_1_0_CHECKLIST.md.
+- The repository source is a 1.0.0 release candidate; the only published Windows installer remains `desktop-v0.1.0`.
+- A production installer requires `GIA_DESKTOP_APP_URL`, GitHub OAuth, a connected PostgreSQL/PostGIS deployment, and updater signing keys.
+- The static website data publisher and its 30-minute snapshot cadence are independent of live desktop queries.
+- Production data coverage, source ingestion, backup/restore and monitoring remain explicit release gates. See [DESKTOP_LIVE_RUNTIME.md](docs/engineering/DESKTOP_LIVE_RUNTIME.md) and [V1.0_RELEASE_CRITERIA.md](docs/product/V1.0_RELEASE_CRITERIA.md).
+
+
 
 ## [0.9.27] - 2026-12-30
 

@@ -1,5 +1,7 @@
 # GitHub Pages workspace
 
+> **Product boundary:** this guide describes only the static website. The Windows desktop application is a separate Tauri product and loads the hosted Next.js runtime described in [DESKTOP_LIVE_RUNTIME.md](./DESKTOP_LIVE_RUNTIME.md). The desktop app does not bundle this directory, read this snapshot or wait for the Pages publishing schedule.
+
 ## What is published
 
 The `site/` directory publishes the complete static workspace UI for GAME INDUSTRY ATLAS at:
@@ -59,13 +61,13 @@ GitHub Actions cron schedules are not hard real-time timers; GitHub may delay sc
 
 ## Desktop installation and offline mode
 
-The static workspace is also an installable Progressive Web App (PWA). The root document links `manifest.webmanifest`; the manifest uses relative `start_url` and `scope` values so it remains inside the project-site path `/game-industry-atlas/`. The service worker is served from the same directory and therefore cannot control unrelated paths on the host.
+The static website is an installable Progressive Web App (PWA). The root document links `manifest.webmanifest`; the manifest uses relative `start_url` and `scope` values so it remains inside the project-site path `/game-industry-atlas/`. The service worker is served from the same directory and therefore cannot control unrelated paths on the host.
 
-On desktop, open the deployed Pages URL in Microsoft Edge or Google Chrome and use the browser's **Install this site as an app / Install page as app** command. The installed app opens in a standalone window. The README contains browser-specific menu instructions.
+On desktop, open the deployed Pages URL in Microsoft Edge or Google Chrome and use the browser's **Install this site as an app / Install page as app** command. The installed PWA opens in a standalone browser window.
 
-The service worker caches only same-origin public application files and the public JSON snapshot. User-created records are saved by the browser's local storage API and are not part of the service-worker cache. It deliberately bypasses non-GET requests, requests carrying Authorization, credentialed requests and `/api/` paths. It does not cache cross-origin map tiles/styles. Offline mode therefore supports the application shell and last successfully loaded public snapshot; sign-in, live backend operations and map tiles still need a network connection.
+The service worker caches only same-origin static application files and the public JSON snapshot. User-created records are saved by the browser's local storage API and are not part of the service-worker cache. It bypasses non-GET requests, requests carrying Authorization, credentialed requests and `/api/` paths. It does not cache cross-origin map tiles/styles. Offline mode therefore supports the website shell and last successfully loaded public snapshot; map tiles and any separately hosted services still need a network connection.
 
-The PWA is not a native Windows `.exe` installer. A signed native package would be a separate Tauri-based distribution project. Before Pages is enabled and deployed, the install link in the README is a target URL rather than a working download.
+The PWA is not the native Windows application. Tauri opens the hosted `apps/web` Next.js runtime, uses its live API and PostgreSQL/PostGIS queries, and has a separate installer/update workflow. The Tauri installer never bundles the Pages site or its snapshot.
 
 ## Data snapshot contract
 

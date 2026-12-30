@@ -2,51 +2,45 @@
 
 ## How the update flow works
 
-The Windows app uses the Tauri v2 updater plugin and the static release manifest:
+The native Tauri shell uses the Tauri v2 updater plugin and the GitHub Release manifest:
 
 `https://github.com/F4ntis/game-industry-atlas/releases/latest/download/latest.json`
 
-Inside the installed application, **Check for updates** asks that manifest for a newer Windows build. When an update is available, the app shows its version and release notes, asks for confirmation, downloads the signed update package and starts the Windows installer. Windows closes the running app while the installer applies the update.
+Inside the installed application, **Check for updates** asks that manifest for a newer Windows build. When an update is available, the app shows its version and release notes, asks for confirmation, downloads the signed update package and starts the Windows installer.
 
 The updater verifies the package signature against the public key embedded in the application. Unsigned or incorrectly signed packages are rejected. The signing private key must never be committed to this repository.
 
+The Windows app opens the separate Next.js server runtime at `GIA_DESKTOP_APP_URL`. Its updater permissions are allowed only for that exact HTTPS origin. See [Live desktop runtime deployment](./DESKTOP_LIVE_RUNTIME.md).
+
 ## One-time key setup
 
-The repository administrator must create one updater key pair and keep the private key in a secure backup.
-
-From the repository root, run:
+From the repository root, generate one updater key pair:
 
 ```powershell
 cd apps/desktop
 npm run tauri -- signer generate -w "$env:USERPROFILE\.tauri\game-industry-atlas.key"
 ```
 
-The command creates a private key file and its matching `.pub` public-key file. Keep the private key outside the repository. The repository `.gitignore` excludes `*.key` and `*.pem`, but do not rely on ignore rules as a substitute for secure storage.
+The command creates a private key and its matching `.pub` public-key file. Keep the private key outside the repository and store a secure backup. Never paste the private key into an issue, pull request, source file, workflow YAML, log or chat.
 
-In **GitHub → Settings → Secrets and variables → Actions**, add:
+## GitHub configuration
+
+In **GitHub → Settings → Secrets and variables → Actions**, configure:
 
 | Name | Type | Value |
 | --- | --- | --- |
-| `TAURI_UPDATER_PUBLIC_KEY` | Repository variable | Full contents of `game-industry-atlas.key.pub` |
-| `TAURI_SIGNING_PRIVATE_KEY` | Repository secret | Full contents of the private `game-industry-atlas.key` file |
-| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Repository secret | The key password, only if one was set |
+| `GIA_DESKTOP_APP_URL` | Repository variable | Canonical HTTPS origin of the hosted `apps/web` runtime. It must not be the GitHub Pages URL. |
+| `TAURI_UPDATER_PUBLIC_KEY` | Repository variable | Full contents of `game-industry-atlas.key.pub`. |
+| `TAURI_SIGNING_PRIVATE_KEY` | Repository secret | Full contents of the private key file. |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Repository secret | Key password, only if one was set. |
 
-Do not paste the private key into an issue, pull request, source file, workflow YAML, log or chat message. Do not rotate or regenerate it casually: already-installed clients trust the public key embedded in their build.
+The desktop release workflow rejects a missing runtime URL and refuses to publish updater artifacts when the signing values are missing. The first live-runtime release requires a manual installation; later signed releases can be checked and installed from the app.
 
-## Bootstrap release
+Do not rotate or regenerate the key casually. Already-installed clients trust the public key embedded in their build.
 
-Versions 0.1.x do not contain the updater plugin; v1.0.0 is the first updater-enabled bootstrap. They cannot gain an updater merely from a website change.
+## Build behaviour
 
-After the public variable and private secret have been configured, publish the updater-enabled bootstrap release:
-
-`desktop-v1.0.0`
-
-Install the **1.0.0** Windows setup once using the regular installer. This is the last version that needs a manual setup download for normal updates. Afterward, later signed releases can be checked and installed from inside the application.
-
-The release workflow fails deliberately when either signing value is missing. It does not publish unsigned updater artifacts.
-
-## Developer build behaviour
-
-Pull-request and local builds call `scripts/configure-tauri-updater.mjs` without `--release`. They compile the plugin and the update UI, but leave update checks disabled and updater artifact generation off. A signed release build calls the same script with `--release`, requires both signing values, embeds the public key, enables updater artifacts and creates the frontend availability flag.
-
-This prevents a development build with a placeholder public key from pretending that signed updates are configured.
+- Local development uses `http://localhost:3000` and starts the Next.js workspace from the Tauri `beforeDevCommand`.
+- Pull-request builds use `https://preview.invalid/` for compile-time verification and have no remote native permissions. The preview installer is not a user-facing build.
+- Release builds require `GIA_DESKTOP_APP_URL`, configure Tauri remote permissions for that origin, then enable updater artifacts with the public key and signing secret.
+- The updater config and JavaScript bundle are served from `apps/web/public/desktop/`, not from the GitHub Pages site.
