@@ -472,6 +472,9 @@ try {
   const pendingCurationItems = await listGameLineageForCuration("pending", client);
   assert.equal(pendingCurationItems.length, 1, "The curation queue should expose only pending relations");
   assert.equal(pendingCurationItems[0]?.relationKind, "remaster");
+  const allCurationItems = await listGameLineageForCuration("all", client);
+  assert.equal(allCurationItems.length, 5, "The history view should return pending, approved and rejected relations");
+  assert.ok(allCurationItems.some((item) => item.relationKind === "remake" && item.reviewStatus === "rejected"));
 
   const pendingPrequel = await createPendingGameLineageOnClient(client, {
     sourceGameId: gameId,
