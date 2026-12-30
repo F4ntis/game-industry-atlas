@@ -36,6 +36,7 @@ const requiredWebFiles = [
   "app/api/health/route.ts",
   "app/api/organizations/route.ts",
   "app/api/review-candidates/route.ts",
+  "app/api/candidate-publications/route.ts",
   "app/api/data-sources/route.ts",
   "app/api/countries/route.ts",
   "app/api/cities/route.ts",
@@ -73,6 +74,7 @@ const requiredDatabaseFiles = [
   "migrations/002_industry_intelligence.sql",
   "migrations/003_source_import_candidates.sql",
   "migrations/004_franchise_graph.sql",
+  "migrations/005_candidate_publication.sql",
 ];
 const requiredOperationExports = [
   "listAwardResults",
@@ -237,13 +239,14 @@ const migrationDirectory = path.join(database, "migrations");
 if (fs.existsSync(migrationDirectory)) {
   const migrations = fs.readdirSync(migrationDirectory).filter((name) => name.endsWith(".sql")).sort();
   if (
-    migrations.length !== 4 ||
+    migrations.length !== 5 ||
     migrations[0] !== "001_core.sql" ||
     migrations[1] !== "002_industry_intelligence.sql" ||
     migrations[2] !== "003_source_import_candidates.sql" ||
-    migrations[3] !== "004_franchise_graph.sql"
+    migrations[3] !== "004_franchise_graph.sql" ||
+    migrations[4] !== "005_candidate_publication.sql"
   ) {
-    errors.push("Expected exactly four ordered foundation SQL migrations");
+    errors.push("Expected exactly five ordered foundation SQL migrations");
   }
   for (const name of migrations) {
     if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(name)) errors.push("Invalid migration filename: " + name);
@@ -264,7 +267,7 @@ console.log("Database required files: " + requiredDatabaseFiles.length);
 console.log("Worker required files: " + requiredWorkerFiles.length);
 console.log("Wikidata discovery connector and candidate inbox: validated");
 console.log("Read-only directory API routes: 2");
-console.log("Token-protected source review API and dashboard inbox: validated");
+console.log("Token-protected source review and candidate publication APIs: validated");
 console.log("Read-only data source registry and ingestion activity APIs: validated");
 console.log("Country and city directory APIs: validated");
 console.log("Map location API and MapLibre component: validated");

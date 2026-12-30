@@ -201,6 +201,13 @@ export type ImportCandidateReviewItem = {
   licenseName: string | null;
   redistributionStatus: string;
   evidenceObservedAt: string;
+  sourceEnabled: boolean;
+  sourcePolicyReviewed: boolean;
+  evidenceRightsStatus: string;
+  publicationStatus: "not_published" | "published";
+  publicationAction: "created" | "linked" | null;
+  publishedOrganizationUnitId: string | null;
+  publishedAt: string | null;
 };
 
 type CandidateReviewRow = {
@@ -220,7 +227,14 @@ type CandidateReviewRow = {
   source_display_name: string;
   license_name: string | null;
   redistribution_status: string;
+  source_enabled: boolean;
+  source_policy_reviewed_at: Date | null;
+  evidence_rights_status: string;
   evidence_observed_at: Date;
+  publication_status: "not_published" | "published";
+  publication_action: "created" | "linked" | null;
+  published_organization_unit_id: string | null;
+  published_at: Date | null;
 };
 
 function normalizeCandidatePage(page = 1, pageSize = 20) {
@@ -248,6 +262,13 @@ function mapCandidateReviewRow(row: CandidateReviewRow): ImportCandidateReviewIt
     licenseName: row.license_name,
     redistributionStatus: row.redistribution_status,
     evidenceObservedAt: row.evidence_observed_at.toISOString(),
+    sourceEnabled: row.source_enabled,
+    sourcePolicyReviewed: row.source_policy_reviewed_at !== null,
+    evidenceRightsStatus: row.evidence_rights_status,
+    publicationStatus: row.publication_status,
+    publicationAction: row.publication_action,
+    publishedOrganizationUnitId: row.published_organization_unit_id,
+    publishedAt: row.published_at?.toISOString() ?? null,
   };
 }
 
@@ -284,8 +305,10 @@ export async function listImportCandidates(
     "candidate.candidate_roles, candidate.candidate_data, candidate.candidate_sha256, " +
     "candidate.review_status, candidate.review_note, candidate.resolved_organization_unit_id, " +
     "candidate.first_seen_at, candidate.last_seen_at, candidate.reviewed_at, " +
+    "candidate.publication_status, candidate.publication_action, candidate.published_organization_unit_id, candidate.published_at, " +
     "source.display_name AS source_display_name, source.license_name, source.redistribution_status, " +
-    "evidence.observed_at AS evidence_observed_at " +
+    "source.enabled AS source_enabled, source.policy_reviewed_at AS source_policy_reviewed_at, " +
+    "evidence.rights_status AS evidence_rights_status, evidence.observed_at AS evidence_observed_at " +
     "FROM gia.source_import_candidates candidate " +
     "JOIN gia.data_sources source ON source.id = candidate.source_id " +
     "JOIN gia.evidence_records evidence ON evidence.id = candidate.evidence_record_id " +
@@ -361,4 +384,272 @@ export async function reviewImportCandidate(
     [candidateId, decision.reviewStatus, reviewNote, resolvedId],
   );
   return result.rows[0] ? mapCandidateReviewRow(result.rows[0]) : null;
+}
+
+
+export type CandidatePublicationAction = "created" | "linked";
+
+export type CandidatePublicationResult = {
+  candidateId: string;
+  organizationUnitId: string;
+  displayName: string;
+  action: CandidatePublicationAction;
+  publicationStatus: "published";
+  publishedAt: string;
+};
+
+export class CandidatePublicationError extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = "CandidatePublicationError";
+    this.code = code;
+  }
+}
+
+type CandidatePublicationRow = {
+  id: string;
+  source_id: string;
+  source_external_id: string;
+  canonical_name: string;
+  candidate_roles: CandidateRole[];
+  review_status: CandidateReviewStatus;
+  resolved_organization_unit_id: string | null;
+  publication_status: "not_published" | "published";
+  publication_action: CandidatePublicationAction | null;
+  published_organization_unit_id: string | null;
+  published_at: Date | null;
+  evidence_record_id: string;
+  source_enabled: boolean;
+  source_redistribution_status: string;
+  source_policy_reviewed_at: Date | null;
+  evidence_rights_status: string;
+};
+
+function candidateOrganizationSlug(name: string, sourceExternalId: string): string {
+  const readable = name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 96);
+  return (readable || "organization") + "-" + sourceExternalId.toLowerCase();
+}
+
+/**
+ * Publishes one previously approved candidate. Call inside an existing transaction.
+ * Only the reviewed source label and source-backed roles are copied; unverified
+ * country, inception, website and location claims are deliberately excluded.
+ */
+export async function publishApprovedImportCandidateOnClient(
+  client: PoolClient,
+  candidateId: string,
+): Promise<CandidatePublicationResult> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateId)) {
+    throw new CandidatePublicationError("invalid_candidate_id", "Candidate ID must be a UUID");
+  }
+
+  const selected = await client.query<CandidatePublicationRow>(
+    "SELECT candidate.id, candidate.source_id, candidate.source_external_id, candidate.canonical_name, " +
+    "candidate.candidate_roles, candidate.review_status, candidate.resolved_organization_unit_id, " +
+    "candidate.publication_status, candidate.publication_action, candidate.published_organization_unit_id, " +
+    "candidate.published_at, candidate.evidence_record_id, source.enabled AS source_enabled, " +
+    "source.redistribution_status AS source_redistribution_status, " +
+    "source.policy_reviewed_at AS source_policy_reviewed_at, evidence.rights_status AS evidence_rights_status " +
+    "FROM gia.source_import_candidates candidate " +
+    "JOIN gia.data_sources source ON source.id = candidate.source_id " +
+    "JOIN gia.evidence_records evidence ON evidence.id = candidate.evidence_record_id " +
+    "WHERE candidate.id = $1::uuid FOR UPDATE OF candidate",
+    [candidateId],
+  );
+  const candidate = selected.rows[0];
+  if (!candidate) {
+    throw new CandidatePublicationError("candidate_not_found", "The source candidate does not exist.");
+  }
+
+  if (candidate.publication_status === "published") {
+    return {
+      candidateId: candidate.id,
+      organizationUnitId: candidate.published_organization_unit_id!,
+      displayName: candidate.canonical_name,
+      action: candidate.publication_action!,
+      publicationStatus: "published",
+      publishedAt: candidate.published_at!.toISOString(),
+    };
+  }
+
+  if (candidate.review_status !== "approved") {
+    throw new CandidatePublicationError(
+      "candidate_not_approved",
+      "Only a human-approved candidate can be published.",
+    );
+  }
+  if (
+    !candidate.source_enabled ||
+    candidate.source_redistribution_status !== "allowed" ||
+    candidate.source_policy_reviewed_at === null ||
+    candidate.evidence_rights_status !== "allowed"
+  ) {
+    throw new CandidatePublicationError(
+      "source_policy_blocked",
+      "The source and evidence must have a reviewed, enabled policy that allows redistribution.",
+    );
+  }
+
+  let organizationUnitId: string;
+  let action: CandidatePublicationAction;
+  const existingIdentifier = await client.query<{ entity_kind: string; entity_id: string }>(
+    "SELECT entity_kind, entity_id FROM gia.external_identifiers " +
+    "WHERE namespace = 'wikidata' AND external_id = $1 FOR UPDATE",
+    [candidate.source_external_id],
+  );
+
+  if (existingIdentifier.rows[0]) {
+    const existing = existingIdentifier.rows[0];
+    if (existing.entity_kind !== "organization_unit") {
+      throw new CandidatePublicationError(
+        "external_id_conflict",
+        "This Wikidata identifier is already linked to a different entity type.",
+      );
+    }
+    if (
+      candidate.resolved_organization_unit_id &&
+      candidate.resolved_organization_unit_id !== existing.entity_id
+    ) {
+      throw new CandidatePublicationError(
+        "external_id_conflict",
+        "This Wikidata identifier is already linked to another organization.",
+      );
+    }
+    organizationUnitId = existing.entity_id;
+    action = "linked";
+  } else if (candidate.resolved_organization_unit_id) {
+    const existingOrganization = await client.query<{ id: string }>(
+      "SELECT id FROM gia.organization_units WHERE id = $1::uuid FOR UPDATE",
+      [candidate.resolved_organization_unit_id],
+    );
+    if (!existingOrganization.rows[0]) {
+      throw new CandidatePublicationError(
+        "resolved_org_not_found",
+        "The organization selected during review no longer exists.",
+      );
+    }
+    organizationUnitId = existingOrganization.rows[0].id;
+    action = "linked";
+  } else {
+    const slug = candidateOrganizationSlug(candidate.canonical_name, candidate.source_external_id);
+    const created = await client.query<{ id: string }>(
+      "INSERT INTO gia.organization_units (display_name, canonical_slug, unit_type, operating_status) " +
+      "VALUES ($1, $2, 'other', 'unknown') " +
+      "ON CONFLICT (canonical_slug) DO NOTHING RETURNING id",
+      [candidate.canonical_name, slug],
+    );
+    if (!created.rows[0]) {
+      throw new CandidatePublicationError(
+        "slug_conflict",
+        "An organization already uses the generated slug; link this candidate to the existing organization after review.",
+      );
+    }
+    organizationUnitId = created.rows[0].id;
+    action = "created";
+
+    await client.query(
+      "INSERT INTO gia.field_evidence " +
+      "(entity_kind, entity_id, field_path, evidence_record_id, confidence, review_status, reviewed_at, review_note) " +
+      "VALUES ('organization_unit', $1::uuid, 'display_name', $2::uuid, 1.0, 'approved', now(), $3)",
+      [
+        organizationUnitId,
+        candidate.evidence_record_id,
+        "Human-approved candidate label; Wikidata country, date, website and location claims were not promoted.",
+      ],
+    );
+  }
+
+  for (const role of [...new Set(candidate.candidate_roles)]) {
+    await client.query(
+      "INSERT INTO gia.organization_roles (organization_unit_id, role, is_primary) " +
+      "VALUES ($1::uuid, $2, false) ON CONFLICT (organization_unit_id, role) DO NOTHING",
+      [organizationUnitId, role],
+    );
+    await client.query(
+      "INSERT INTO gia.field_evidence " +
+      "(entity_kind, entity_id, field_path, evidence_record_id, confidence, review_status, reviewed_at, review_note) " +
+      "SELECT 'organization_unit', $1::uuid, $2, $3::uuid, 1.0, 'approved', now(), $4 " +
+      "WHERE NOT EXISTS (" +
+      "SELECT 1 FROM gia.field_evidence WHERE entity_kind = 'organization_unit' " +
+      "AND entity_id = $1::uuid AND field_path = $2 AND evidence_record_id = $3::uuid AND review_status = 'approved')",
+      [
+        organizationUnitId,
+        "roles." + role,
+        candidate.evidence_record_id,
+        "Human-approved source class match; no unverified company attributes were inferred.",
+      ],
+    );
+  }
+
+  await client.query(
+    "INSERT INTO gia.external_identifiers (entity_kind, entity_id, namespace, external_id, source_id) " +
+    "VALUES ('organization_unit', $1::uuid, 'wikidata', $2, $3::uuid)",
+    [organizationUnitId, candidate.source_external_id, candidate.source_id],
+  );
+
+  await client.query(
+    "INSERT INTO gia.candidate_publication_events " +
+    "(candidate_id, organization_unit_id, publication_action, evidence_record_id) " +
+    "VALUES ($1::uuid, $2::uuid, $3, $4::uuid)",
+    [candidate.id, organizationUnitId, action, candidate.evidence_record_id],
+  );
+
+  await client.query(
+    "INSERT INTO gia.entity_change_events " +
+    "(entity_kind, entity_id, change_kind, field_path, new_value, source_evidence_id, actor_kind) " +
+    "VALUES ('organization_unit', $1::uuid, $2, $3, " +
+    "jsonb_build_object('candidateId', $4::uuid, 'sourceExternalId', $5, 'action', $6), $7::uuid, 'human')",
+    [
+      organizationUnitId,
+      action === "created" ? "created" : "relationship_added",
+      action === "created" ? null : "external_identifiers.wikidata",
+      candidate.id,
+      candidate.source_external_id,
+      action,
+      candidate.evidence_record_id,
+    ],
+  );
+
+  const published = await client.query<{ published_at: Date }>(
+    "UPDATE gia.source_import_candidates SET publication_status = 'published', " +
+    "publication_action = $2, published_organization_unit_id = $3::uuid, " +
+    "published_at = now(), resolved_organization_unit_id = COALESCE(resolved_organization_unit_id, $3::uuid), " +
+    "updated_at = now() WHERE id = $1::uuid RETURNING published_at",
+    [candidate.id, action, organizationUnitId],
+  );
+
+  return {
+    candidateId: candidate.id,
+    organizationUnitId,
+    displayName: candidate.canonical_name,
+    action,
+    publicationStatus: "published",
+    publishedAt: published.rows[0].published_at.toISOString(),
+  };
+}
+
+export async function publishApprovedImportCandidate(
+  candidateId: string,
+  pool: Pool = getDatabasePool(),
+): Promise<CandidatePublicationResult> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await publishApprovedImportCandidateOnClient(client, candidateId);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }

@@ -37,7 +37,7 @@ try {
   );
   assert.deepEqual(
     migrations.rows.map((row) => row.migration_id),
-    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql"],
+    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql"],
     "Core, intelligence and source-import migrations must be applied",
   );
 
@@ -117,7 +117,7 @@ try {
     sourceExternalId: "Q90000001",
     sourceUrl: "https://www.wikidata.org/entity/Q90000001",
     canonicalName: "Synthetic Wikidata Candidate",
-    candidateRoles: ["developer", "publisher"],
+    candidateRoles: ["developer"],
     candidateData: { countryIso2: "PL", countryName: "Poland", inceptionDate: "2012-04-03" },
     candidateSha256: "a".repeat(64),
   };
@@ -153,6 +153,37 @@ try {
   assert.ok(reviewResult, "A pending candidate should accept one review decision");
   assert.equal(reviewResult.reviewStatus, "approved");
   assert.equal(reviewResult.resolvedOrganizationUnitId, studioId);
+
+  const { publishApprovedImportCandidateOnClient } = await import("../src/import-candidates.ts");
+  const linkedPublication = await publishApprovedImportCandidateOnClient(client, candidateLookup.rows[0].id);
+  assert.equal(linkedPublication.action, "linked");
+  assert.equal(linkedPublication.organizationUnitId, studioId);
+  assert.equal(linkedPublication.publicationStatus, "published");
+  const repeatedPublication = await publishApprovedImportCandidateOnClient(client, candidateLookup.rows[0].id);
+  assert.deepEqual(repeatedPublication, linkedPublication, "Publication retry must be idempotent");
+
+  const publishedCandidateList = await listImportCandidates(
+    { reviewStatus: "approved", query: "Synthetic Wikidata Candidate" },
+    client,
+  );
+  assert.equal(publishedCandidateList.total, 1);
+  assert.equal(publishedCandidateList.items[0]?.publicationStatus, "published");
+  assert.equal(publishedCandidateList.items[0]?.publishedOrganizationUnitId, studioId);
+  assert.equal(publishedCandidateList.items[0]?.sourceEnabled, true);
+  assert.equal(publishedCandidateList.items[0]?.sourcePolicyReviewed, true);
+  assert.equal(publishedCandidateList.items[0]?.evidenceRightsStatus, "allowed");
+  const publishedExternalId = await client.query(
+    "SELECT entity_kind, entity_id FROM gia.external_identifiers WHERE namespace = 'wikidata' AND external_id = $1",
+    [wikidataCandidate.sourceExternalId],
+  );
+  assert.equal(publishedExternalId.rows[0]?.entity_kind, "organization_unit");
+  assert.equal(publishedExternalId.rows[0]?.entity_id, studioId);
+  const publicationAudit = await client.query(
+    "SELECT publication_action FROM gia.candidate_publication_events WHERE candidate_id = $1",
+    [candidateLookup.rows[0].id],
+  );
+  assert.equal(publicationAudit.rows[0]?.publication_action, "linked");
+
   const pendingInboxAfterDecision = await listImportCandidates(
     { reviewStatus: "pending", query: "Synthetic Wikidata Candidate" },
     client,
@@ -216,8 +247,53 @@ try {
     "A reviewed candidate must not accept a second decision",
   );
 
+  const createCandidate = {
+    ...wikidataCandidate,
+    sourceExternalId: "Q90000003",
+    sourceUrl: "https://www.wikidata.org/entity/Q90000003",
+    canonicalName: "Synthetic Newly Published Studio",
+    candidateRoles: ["developer"],
+    candidateData: {},
+    candidateSha256: "e".repeat(64),
+  };
+  await stageImportCandidatesOnClient(client, sourceId, ingestionRunId, [createCandidate]);
+  const createCandidateRow = await client.query(
+    "SELECT id FROM gia.source_import_candidates WHERE source_id = $1 AND source_external_id = $2",
+    [sourceId, createCandidate.sourceExternalId],
+  );
+  await reviewImportCandidate(
+    createCandidateRow.rows[0].id,
+    { reviewStatus: "approved", reviewNote: "Synthetic create-publication test" },
+    client,
+  );
+  const createdPublication = await publishApprovedImportCandidateOnClient(client, createCandidateRow.rows[0].id);
+  assert.equal(createdPublication.action, "created");
+  const createdOrganization = await client.query(
+    "SELECT display_name, canonical_slug, unit_type, operating_status, legal_entity_id, website_url, founded_on " +
+    "FROM gia.organization_units WHERE id = $1",
+    [createdPublication.organizationUnitId],
+  );
+  assert.equal(createdOrganization.rows[0]?.display_name, createCandidate.canonicalName);
+  assert.match(createdOrganization.rows[0]?.canonical_slug ?? "", /-q90000003$/);
+  assert.equal(createdOrganization.rows[0]?.unit_type, "other");
+  assert.equal(createdOrganization.rows[0]?.operating_status, "unknown");
+  assert.equal(createdOrganization.rows[0]?.legal_entity_id, null);
+  assert.equal(createdOrganization.rows[0]?.website_url, null);
+  assert.equal(createdOrganization.rows[0]?.founded_on, null);
+  const createdRoles = await client.query(
+    "SELECT role FROM gia.organization_roles WHERE organization_unit_id = $1",
+    [createdPublication.organizationUnitId],
+  );
+  assert.deepEqual(createdRoles.rows.map((row) => row.role), ["developer"]);
+  const createdLocationCount = await client.query(
+    "SELECT count(*)::int AS total FROM gia.organization_locations WHERE organization_unit_id = $1",
+    [createdPublication.organizationUnitId],
+  );
+  assert.equal(createdLocationCount.rows[0]?.total, 0, "Candidate publication must not infer an office or map point");
+
   await client.query(
-    "INSERT INTO gia.organization_roles (organization_unit_id, role, is_primary) VALUES ($1, 'developer', true)",
+    "INSERT INTO gia.organization_roles (organization_unit_id, role, is_primary) VALUES ($1, 'developer', true) " +
+    "ON CONFLICT (organization_unit_id, role) DO NOTHING",
     [studioId],
   );
 

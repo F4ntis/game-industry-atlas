@@ -37,6 +37,13 @@ type Candidate = {
   licenseName: string | null;
   redistributionStatus: string;
   evidenceObservedAt: string;
+  sourceEnabled: boolean;
+  sourcePolicyReviewed: boolean;
+  evidenceRightsStatus: string;
+  publicationStatus: "not_published" | "published";
+  publicationAction: "created" | "linked" | null;
+  publishedOrganizationUnitId: string | null;
+  publishedAt: string | null;
 };
 
 type ApiResponse = {
@@ -160,6 +167,34 @@ export function ReviewInbox() {
     }
   }
 
+  async function publish(candidateId: string) {
+    setBusyId(candidateId);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/candidate-publications", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+        },
+        body: JSON.stringify({ candidateId }),
+      });
+      const payload = await response.json() as {
+        data?: { action: "created" | "linked"; displayName: string; organizationUnitId: string };
+        message?: string;
+      };
+      if (!response.ok) throw new Error(payload.message ?? "The candidate could not be published.");
+      const actionLabel = payload.data?.action === "linked" ? "linked to the existing organization" : "added as a new organization";
+      setNotice((payload.data?.displayName ?? "Candidate") + " was " + actionLabel + ". Only the approved name and roles were published.");
+      await loadCandidates(token, status, appliedQuery, pagination.page);
+    } catch (publishError) {
+      setError(publishError instanceof Error ? publishError.message : "The candidate could not be published.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextQuery = query.trim();
@@ -260,7 +295,7 @@ export function ReviewInbox() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-md border border-white/[0.07] bg-white/[0.025] px-2 py-1 text-[9px] font-semibold tracking-wide text-zinc-500">{candidate.sourceExternalId}</span>
-                        <span className={`rounded-md px-2 py-1 text-[9px] font-medium ${candidate.reviewStatus === "pending" ? "bg-amber-500/[0.08] text-amber-300/80" : "bg-white/[0.05] text-zinc-400"}`}>{candidate.reviewStatus.toUpperCase()}</span>
+                        <span className={`rounded-md px-2 py-1 text-[9px] font-medium ${candidate.publicationStatus === "published" ? "bg-emerald-500/[0.08] text-emerald-300/80" : candidate.reviewStatus === "pending" ? "bg-amber-500/[0.08] text-amber-300/80" : "bg-white/[0.05] text-zinc-400"}`}>{candidate.publicationStatus === "published" ? "PUBLISHED" : candidate.reviewStatus.toUpperCase()}</span>
                       </div>
                       <h2 className="mt-3 break-words text-[16px] font-semibold tracking-tight text-zinc-100">{candidate.canonicalName}</h2>
                       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -315,9 +350,49 @@ export function ReviewInbox() {
                         {busyId === candidate.id ? <span className="inline-flex items-center gap-1.5 text-[9px] text-zinc-600"><LoaderCircle className="size-3 animate-spin" /> Saving decision…</span> : null}
                       </div>
                     </div>
+                  ) : candidate.reviewStatus === "approved" ? (
+                    <div className="mt-4 border-t border-white/[0.06] pt-4">
+                      {candidate.publicationStatus === "published" ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-emerald-300/80">
+                          <span className="inline-flex items-center gap-2">
+                            <CheckCircle2 className="size-3.5" />
+                            Published {candidate.publishedAt ? formatDate(candidate.publishedAt) : ""}
+                            · {candidate.publicationAction === "linked" ? "linked to an existing organization" : "new organization created"}
+                          </span>
+                          {candidate.publishedOrganizationUnitId ? (
+                            <a href={"/organizations/" + candidate.publishedOrganizationUnitId} className="text-zinc-400 underline decoration-white/20 underline-offset-2 hover:text-white">
+                              Open organization profile
+                            </a>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          <div>
+                            <div className="text-[10px] font-semibold tracking-wide text-zinc-300">APPROVED · READY FOR PUBLICATION</div>
+                            <p className="mt-1 max-w-3xl text-[10px] leading-relaxed text-zinc-500">
+                              This separate step publishes only the reviewed name and developer/publisher roles. Country, inception date, website and locations remain excluded until independently verified.
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={busyId === candidate.id || !candidate.sourceEnabled || !candidate.sourcePolicyReviewed || candidate.redistributionStatus !== "allowed" || candidate.evidenceRightsStatus !== "allowed"}
+                              onClick={() => void publish(candidate.id)}
+                              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] px-3 text-[10px] font-medium text-emerald-300/80 hover:bg-emerald-500/[0.1] disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <CheckCircle2 className="size-3.5" />
+                              {busyId === candidate.id ? "Publishing…" : candidate.resolvedOrganizationUnitId ? "Link existing organization" : "Publish organization"}
+                            </button>
+                            {(!candidate.sourceEnabled || !candidate.sourcePolicyReviewed || candidate.redistributionStatus !== "allowed" || candidate.evidenceRightsStatus !== "allowed") ? (
+                              <span className="text-[9px] text-amber-300/70">Blocked: source/evidence policy must be enabled, reviewed and allow redistribution.</span>
+                            ) : null}
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   ) : (
                     <div className="mt-4 flex items-center gap-2 border-t border-white/[0.06] pt-3 text-[10px] text-zinc-500">
-                      <CheckCircle2 className="size-3.5" /> Reviewed {candidate.reviewedAt ? formatDate(candidate.reviewedAt) : "at an unknown time"} · not automatically published
+                      <CheckCircle2 className="size-3.5" /> Reviewed {candidate.reviewedAt ? formatDate(candidate.reviewedAt) : "at an unknown time"} · not published
                     </div>
                   )}
                 </article>

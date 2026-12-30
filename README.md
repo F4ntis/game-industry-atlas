@@ -6,7 +6,7 @@
 
 **An open-source global gaming industry intelligence platform for exploring studios, publishers, games, storefronts, awards, financial disclosures and industry history.**
 
-**Current milestone: source-backed discovery inbox and protected human review.** The dashboard includes PostgreSQL-backed directories and a rights-gated MapLibre world map. A Wikidata WDQS v2 worker now discovers video game developer/publisher candidates and stages them for review; it does not auto-publish companies, offices or map points.
+**Current milestone: source-backed discovery inbox and protected human review.** The dashboard includes PostgreSQL-backed directories and a rights-gated MapLibre world map. A Wikidata WDQS v2 worker discovers video game developer/publisher candidates, stages them for review and supports a separate human-triggered publication step; it never auto-publishes offices or map points.
 
 **Project website:** [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/) — the full static dashboard workspace with all product modules, client-side navigation/search, directory filters and an interactive map. The original presentation page is available at [about.html](https://f4ntis.github.io/game-industry-atlas/about.html). GitHub Pages serves the browser interface and static data snapshot; the live Next.js API, PostgreSQL/PostGIS and background worker still require separate server hosting.
 
@@ -40,9 +40,10 @@ Implemented:
 - database health endpoint at `/api/health`;
 - PostgreSQL/PostGIS integration smoke tests in GitHub Actions;
 - Wikidata WDQS v2 discovery worker with QID pagination, retry limits, deterministic normalization, evidence-linked candidate staging and review-decision preservation;
-- protected organization review inbox with source/evidence details, filtering, pagination and one-time pending-candidate decisions (no automatic publication).
+- protected organization review inbox with source/evidence details, filtering, pagination and one-time pending-candidate decisions;
+- separate transactional publication of approved candidates, with rights checks, Wikidata identifier linking, minimal canonical organization creation and an audit trail.
 
-Not yet implemented: canonical organization creation from approved candidates, verified country and game imports, official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, scheduled worker orchestration, full user accounts and role management, editorial publishing tools, automated monthly report generation and production backups.
+Not yet implemented: verified country and game imports, official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, scheduled worker orchestration, full user accounts and role management, editorial publishing tools, automated monthly report generation and production backups.
 
 ## Run locally
 
