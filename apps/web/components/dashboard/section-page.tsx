@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, Database, Info, Search } from "luc
 import type { SectionConfig } from "@/lib/sections";
 
 export type SectionRecordPage = {
-  records: Array<{ id: string; cells: string[] }>;
+  records: Array<{ id: string; cells: string[]; href?: string }>;
   total: number;
   page: number;
   pageSize: number;
@@ -252,7 +252,14 @@ export function SectionPage({
                 <tr key={record.id} className="border-b border-white/[0.04] last:border-0 transition hover:bg-white/[0.02]">
                   {config.columns.map((column, index) => (
                     <td key={column} className={`max-w-[280px] px-5 py-3.5 text-[10px] ${index === 0 ? "font-medium text-zinc-200" : "text-zinc-500"}`}>
-                      <span className="block truncate">{record.cells[index] ?? "—"}</span>
+                      {index === 0 && record.href ? (
+                        <Link href={record.href} className="group inline-flex max-w-full items-center gap-1.5 hover:text-white">
+                          <span className="block truncate">{record.cells[index] ?? "—"}</span>
+                          <ArrowRight className="size-3 shrink-0 text-zinc-700 transition group-hover:translate-x-0.5 group-hover:text-[#e25a60]" />
+                        </Link>
+                      ) : (
+                        <span className="block truncate">{record.cells[index] ?? "—"}</span>
+                      )}
                     </td>
                   ))}
                 </tr>
