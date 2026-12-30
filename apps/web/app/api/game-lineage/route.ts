@@ -1,4 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
 import { isDatabaseConfigured } from "@gia/database";
 import {
   GameLineageCurationError,
@@ -12,42 +11,12 @@ import {
   type GameLineageReviewStatus,
   type GameLineageKind,
 } from "@gia/database/game-lineage";
+import { authorizeApiRequest } from "@/lib/api-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const noStore = { "Cache-Control": "no-store" };
-
-function authState(request: Request): "authorized" | "unauthorized" | "not_configured" {
-  const expected = process.env.GIA_REVIEW_TOKEN?.trim();
-  if (!expected || expected.length < 32) return "not_configured";
-
-  const authorization = request.headers.get("authorization") ?? "";
-  const provided = authorization.match(/^Bearer (.+)$/i)?.[1];
-  if (!provided) return "unauthorized";
-
-  const expectedBytes = Buffer.from(expected, "utf8");
-  const providedBytes = Buffer.from(provided, "utf8");
-  if (expectedBytes.length !== providedBytes.length) return "unauthorized";
-  return timingSafeEqual(expectedBytes, providedBytes) ? "authorized" : "unauthorized";
-}
-
-function authFailure(state: "unauthorized" | "not_configured") {
-  return Response.json(
-    {
-      error: state === "not_configured" ? "review_access_not_configured" : "unauthorized",
-      message: state === "not_configured"
-        ? "Game lineage curation access is not configured on this server."
-        : "A valid review token is required.",
-    },
-    { status: state === "not_configured" ? 503 : 401, headers: noStore },
-  );
-}
-
-function hasSameOrigin(request: Request) {
-  const origin = request.headers.get("origin");
-  return !origin || origin === new URL(request.url).origin;
-}
 
 async function parseBody(request: Request, maxBytes = 8_192): Promise<Record<string, unknown> | Response> {
   const contentLength = Number(request.headers.get("content-length") ?? "0");
@@ -104,22 +73,9 @@ function errorResponse(error: unknown) {
   });
 }
 
-function authorizedRequest(request: Request) {
-  const state = authState(request);
-  if (state !== "authorized") return authFailure(state);
-  if (!hasSameOrigin(request)) {
-    return Response.json(
-      { error: "origin_not_allowed", message: "Cross-origin curation requests are not allowed." },
-      { status: 403, headers: noStore },
-    );
-  }
-  if (!isDatabaseConfigured()) return databaseUnavailable();
-  return null;
-}
-
 export async function GET(request: Request) {
-  const failure = authorizedRequest(request);
-  if (failure) return failure;
+  const session = await authorizeApiRequest(request, "read_review_queues");
+  if (session instanceof Response) return session;
 
   const params = new URL(request.url).searchParams;
   const lookup = params.get("lookup");
@@ -161,8 +117,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const failure = authorizedRequest(request);
-  if (failure) return failure;
+  const session = await authorizeApiRequest(request, "manage_lineage", true);
+  if (session instanceof Response) return session;
 
   const body = await parseBody(request, 256 * 1024);
   if (body instanceof Response) return body;
@@ -175,7 +131,7 @@ export async function POST(request: Request) {
     if (body.mode === "bulk_commit") {
       const data = await importGameLineageBatch({
         batchLabel: typeof body.batchLabel === "string" ? body.batchLabel : "",
-        submittedByLabel: typeof body.submittedByLabel === "string" ? body.submittedByLabel : "",
+        submittedByLabel: session.user.githubLogin,
         rows: body.rows,
       });
       return Response.json({ data }, { status: 201, headers: noStore });
@@ -194,8 +150,8 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const failure = authorizedRequest(request);
-  if (failure) return failure;
+  const session = await authorizeApiRequest(request, "manage_lineage", true);
+  if (session instanceof Response) return session;
 
   const body = await parseBody(request);
   if (body instanceof Response) return body;
@@ -210,7 +166,7 @@ export async function PATCH(request: Request) {
     const data = await reviewGameLineage({
       relationId: typeof body.relationId === "string" ? body.relationId : "",
       reviewStatus: body.reviewStatus,
-      reviewerLabel: typeof body.reviewerLabel === "string" ? body.reviewerLabel : "",
+      reviewerLabel: session.user.githubLogin,
       reviewNote: typeof body.reviewNote === "string" ? body.reviewNote : null,
     });
     return Response.json({ data }, { status: 200, headers: noStore });
