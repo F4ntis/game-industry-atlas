@@ -328,15 +328,13 @@ export function ExternalEntityReview() {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          Authorization: "Bearer " + token,
-        },
+                  },
         body: JSON.stringify({
           action: "link",
           candidateId: candidate.id,
           canonicalEntityId: target.id,
           evidenceRecordId: evidence.id,
-          reviewerLabel: reviewerLabel.trim(),
-          linkNote: linkNotes[candidate.id]?.trim() || null,
+                    linkNote: linkNotes[candidate.id]?.trim() || null,
         }),
       });
       const payload = await response.json() as ApiResponse<{
@@ -347,7 +345,7 @@ export function ExternalEntityReview() {
       if (!response.ok) throw new Error(payload.message ?? "The canonical candidate link could not be saved.");
       setNotice(candidate.canonicalName + " was linked to " + (payload.data?.canonicalName ?? target.canonicalName) +
         ". Only the IGDB identifier and evidence link were recorded; candidate metadata was not copied.");
-      await loadCandidates(token, status, kind, appliedQuery, pagination.page);
+      await loadCandidates(status, kind, appliedQuery, pagination.page);
     } catch (linkError) {
       setError(linkError instanceof Error ? linkError.message : "The canonical candidate link could not be saved.");
     } finally {
@@ -619,7 +617,7 @@ export function ExternalEntityReview() {
                             </p>
                             <button
                               type="button"
-                              disabled={busyId === candidate.id || !reviewerLabel.trim() || !selectedTargets[candidate.id] || !selectedEvidence[candidate.id]}
+                              disabled={busyId === candidate.id || !selectedTargets[candidate.id] || !selectedEvidence[candidate.id]}
                               onClick={() => void linkCandidate(candidate)}
                               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-sky-400/20 bg-sky-400/[0.06] px-3 text-[10px] text-sky-100 disabled:opacity-40"
                             >
@@ -643,13 +641,13 @@ export function ExternalEntityReview() {
                               : "Rights are conditional or not cleared. This decision only moderates the private research candidate; it grants no public redistribution permission."}
                           </p>
                           <div className="flex flex-wrap gap-2">
-                            <button type="button" disabled={busyId === candidate.id || !reviewerLabel.trim()} onClick={() => void decide(candidate, "duplicate")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-500/20 px-3 text-[10px] text-amber-200/80 disabled:opacity-40">
+                            <button type="button" disabled={busyId === candidate.id} onClick={() => void decide(candidate, "duplicate")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-500/20 px-3 text-[10px] text-amber-200/80 disabled:opacity-40">
                               Mark duplicate
                             </button>
-                            <button type="button" disabled={busyId === candidate.id || !reviewerLabel.trim()} onClick={() => void decide(candidate, "rejected")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-500/20 px-3 text-[10px] text-red-300/80 disabled:opacity-40">
+                            <button type="button" disabled={busyId === candidate.id} onClick={() => void decide(candidate, "rejected")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-500/20 px-3 text-[10px] text-red-300/80 disabled:opacity-40">
                               {busyId === candidate.id ? <LoaderCircle className="size-3 animate-spin" /> : <XCircle className="size-3" />} Reject
                             </button>
-                            <button type="button" disabled={busyId === candidate.id || !reviewerLabel.trim()} onClick={() => void decide(candidate, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.05] px-3 text-[10px] text-emerald-200/90 disabled:opacity-40">
+                            <button type="button" disabled={busyId === candidate.id} onClick={() => void decide(candidate, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.05] px-3 text-[10px] text-emerald-200/90 disabled:opacity-40">
                               {busyId === candidate.id ? <LoaderCircle className="size-3 animate-spin" /> : <ShieldCheck className="size-3" />} Approve research candidate
                             </button>
                           </div>
