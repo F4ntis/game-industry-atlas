@@ -247,3 +247,9 @@ h1 { margin: 0; font-size: clamp(29px, 3vw, 39px); line-height: 1.1; font-weight
 @media (max-width:640px) {
   .price-selection-actions { display:grid; grid-template-columns:1fr 1fr; }
 }
+
+.price-comparison-header-actions { display:flex; align-items:center; flex-wrap:wrap; gap:9px; }
+@media (max-width:640px) {
+  .price-comparison-header-actions { align-items:stretch; width:100%; }
+  .price-comparison-header-actions .button { flex:1; }
+}
