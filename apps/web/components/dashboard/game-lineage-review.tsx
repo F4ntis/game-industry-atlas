@@ -323,8 +323,7 @@ export function GameLineageReview() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: "Bearer " + token,
-        },
+                  },
         body: JSON.stringify({
           mode: "bulk_preview",
           batchLabel: bulkBatchLabel.trim(),
@@ -363,13 +362,11 @@ export function GameLineageReview() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: "Bearer " + token,
-        },
+                  },
         body: JSON.stringify({
           mode: "bulk_commit",
           batchLabel: bulkBatchLabel.trim(),
-          submittedByLabel: bulkSubmittedByLabel.trim(),
-          rows,
+                    rows,
         }),
       });
       const payload = await response.json() as ApiPayload<BulkImportOutcome>;
@@ -383,7 +380,7 @@ export function GameLineageReview() {
         " duplicates skipped, " + payload.data.invalid + " invalid rows skipped. No relationship was approved.",
       );
       setQueueStatus("pending");
-      await load(token, "pending");
+      await load("pending");
     } catch (commitError) {
       setError(commitError instanceof Error ? commitError.message : "The lineage batch could not be imported.");
     } finally {
@@ -400,8 +397,7 @@ export function GameLineageReview() {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          Authorization: "Bearer " + token,
-        },
+                  },
         body: JSON.stringify({
           relationId: item.id,
           reviewStatus,
@@ -766,7 +762,7 @@ export function GameLineageReview() {
                           <button type="button" disabled={busyId === item.id || false} onClick={() => void decide(item, "rejected")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-500/20 px-3 text-[10px] text-red-300/80 hover:bg-red-500/[0.06] disabled:opacity-40">
                             {busyId === item.id ? <LoaderCircle className="size-3 animate-spin" /> : <XCircle className="size-3" />} Reject
                           </button>
-                          <button type="button" disabled={busyId === item.id || !eligible || !reviewerLabel.trim()} onClick={() => void decide(item, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.05] px-3 text-[10px] text-emerald-200/90 hover:bg-emerald-500/[0.1] disabled:opacity-40">
+                          <button type="button" disabled={busyId === item.id || !eligible} onClick={() => void decide(item, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.05] px-3 text-[10px] text-emerald-200/90 hover:bg-emerald-500/[0.1] disabled:opacity-40">
                             {busyId === item.id ? <LoaderCircle className="size-3 animate-spin" /> : <CheckCircle2 className="size-3" />} Approve
                           </button>
                         </div>
