@@ -155,6 +155,15 @@ try {
   assert.equal(reviewResult.resolvedOrganizationUnitId, studioId);
 
   const { publishApprovedImportCandidateOnClient } = await import("../src/import-candidates.ts");
+  await assert.rejects(
+    () => publishApprovedImportCandidateOnClient(client, candidateLookup.rows[0].id),
+    (error) => error?.code === "source_policy_blocked",
+    "Publication must be blocked while the source is disabled and its policy is unreviewed",
+  );
+  await client.query(
+    "UPDATE gia.data_sources SET enabled = true, policy_reviewed_at = now() WHERE id = $1",
+    [sourceId],
+  );
   const linkedPublication = await publishApprovedImportCandidateOnClient(client, candidateLookup.rows[0].id);
   assert.equal(linkedPublication.action, "linked");
   assert.equal(linkedPublication.organizationUnitId, studioId);
