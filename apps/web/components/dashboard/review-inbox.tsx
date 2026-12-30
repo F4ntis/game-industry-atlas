@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -105,10 +105,6 @@ export function ReviewInbox() {
     }
   }, []);
 
-  useEffect(() => {
-    if (connected && token) void loadCandidates(token, status, appliedQuery, 1);
-  }, [connected, token, status, appliedQuery, loadCandidates]);
-
   function connect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = draftToken.trim();
@@ -120,6 +116,7 @@ export function ReviewInbox() {
     setNotice(null);
     setToken(value);
     setConnected(true);
+    void loadCandidates(value, status, appliedQuery, 1);
   }
 
   function disconnect() {
@@ -165,7 +162,9 @@ export function ReviewInbox() {
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setAppliedQuery(query.trim());
+    const nextQuery = query.trim();
+    setAppliedQuery(nextQuery);
+    void loadCandidates(token, status, nextQuery, 1);
   }
 
   return (
@@ -207,7 +206,7 @@ export function ReviewInbox() {
             </button>
           </form>
           <p className="mt-4 border-t border-white/[0.06] pt-4 text-[10px] leading-relaxed text-zinc-600">
-            The token is sent only to this application server and stays in this browser tab's memory. It is not saved to local storage or cookies. Use this review tool only over HTTPS.
+            The token is sent only to this application server and stays in this browser tab&apos;s memory. It is not saved to local storage or cookies. Use this review tool only over HTTPS.
           </p>
         </section>
       ) : (
@@ -222,7 +221,10 @@ export function ReviewInbox() {
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {statusOptions.map((option) => (
-                  <button key={option.value} type="button" onClick={() => setStatus(option.value)} aria-pressed={status === option.value} className={`h-8 rounded-md border px-3 text-[10px] font-medium transition ${status === option.value ? "border-red-500/30 bg-red-500/[0.1] text-red-200" : "border-white/[0.07] text-zinc-500 hover:bg-white/[0.035] hover:text-zinc-200"}`}>
+                  <button key={option.value} type="button" onClick={() => {
+                    setStatus(option.value);
+                    void loadCandidates(token, option.value, appliedQuery, 1);
+                  }} aria-pressed={status === option.value} className={`h-8 rounded-md border px-3 text-[10px] font-medium transition ${status === option.value ? "border-red-500/30 bg-red-500/[0.1] text-red-200" : "border-white/[0.07] text-zinc-500 hover:bg-white/[0.035] hover:text-zinc-200"}`}>
                     {option.label}
                   </button>
                 ))}
