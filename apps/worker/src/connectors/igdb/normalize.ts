@@ -25,7 +25,7 @@ function safeDate(unixSeconds: unknown): string | null {
 
 function safeIgdbPageUrl(value: unknown, entityKind: "game" | "organization_unit", slug: string | null): string | null {
   const expectedPath = entityKind === "game" ? "/games/" : "/companies/";
-  if (typeof value === "string") {
+  if (typeof value === "string" && value.trim()) {
     try {
       const url = new URL(value);
       if (
@@ -41,8 +41,9 @@ function safeIgdbPageUrl(value: unknown, entityKind: "game" | "organization_unit
         return "https://www.igdb.com" + url.pathname;
       }
     } catch {
-      // Use a validated slug below when the provider URL is missing or malformed.
+      return null;
     }
+    return null;
   }
   return slug ? "https://www.igdb.com" + expectedPath + slug : null;
 }
