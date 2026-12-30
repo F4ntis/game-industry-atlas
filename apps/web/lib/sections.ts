@@ -243,6 +243,17 @@ export const sectionConfigs: Record<string, SectionConfig> = {
     emptyTitle: "No game relationships are awaiting review",
     emptyDescription: "Create a relation from canonical game records and attach a supporting evidence record. Public profiles show approved relations only.",
   },
+  "newsroom-review": {
+    title: "Newsroom review",
+    eyebrow: "DATA QUALITY",
+    description: "Review source-backed newsroom drafts and publish or withdraw them after rights checks.",
+    icon: Newspaper,
+    dataScope: "Editorial statuses, evidence rights, source policies and publication audit history",
+    capabilities: ["Search and attach evidence records", "Approve, reject and publish editorial drafts", "Withdraw published items with an audit trail"],
+    columns: ["Headline", "Source", "Evidence rights", "Editorial status", "Last decision"],
+    emptyTitle: "No newsroom items are awaiting editorial review",
+    emptyDescription: "Create a draft from an existing evidence record. Public newsroom items require a separate approve and publish decision.",
+  },
   recognition: {
     title: "Industry recognition",
     eyebrow: "SYSTEM",
