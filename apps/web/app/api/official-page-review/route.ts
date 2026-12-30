@@ -1,4 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
 import { isDatabaseConfigured } from "@gia/database";
 import {
   OfficialPageDiscoveryError,
@@ -7,47 +6,12 @@ import {
   reviewOfficialPageCandidate,
   type OfficialPageCandidateFilters,
 } from "@gia/database/official-pages";
+import { authorizeApiRequest } from "@/lib/api-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const noStore = { "Cache-Control": "no-store" };
-
-function authState(request: Request): "authorized" | "unauthorized" | "not_configured" {
-  const expected = process.env.GIA_REVIEW_TOKEN?.trim();
-  if (!expected || expected.length < 32) return "not_configured";
-  const authorization = request.headers.get("authorization") ?? "";
-  const provided = authorization.match(/^Bearer (.+)$/i)?.[1];
-  if (!provided) return "unauthorized";
-  const expectedBytes = Buffer.from(expected, "utf8");
-  const providedBytes = Buffer.from(provided, "utf8");
-  if (expectedBytes.length !== providedBytes.length) return "unauthorized";
-  return timingSafeEqual(expectedBytes, providedBytes) ? "authorized" : "unauthorized";
-}
-
-function authorize(request: Request, mutation = false) {
-  const state = authState(request);
-  if (state !== "authorized") {
-    return Response.json({
-      error: state === "not_configured" ? "review_access_not_configured" : "unauthorized",
-      message: state === "not_configured"
-        ? "Official page review access is not configured on this server."
-        : "A valid review token is required.",
-    }, { status: state === "not_configured" ? 503 : 401, headers: noStore });
-  }
-  const origin = request.headers.get("origin");
-  if (mutation && origin && origin !== new URL(request.url).origin) {
-    return Response.json({ error: "origin_not_allowed", message: "Cross-origin review requests are not allowed." }, {
-      status: 403, headers: noStore,
-    });
-  }
-  if (!isDatabaseConfigured()) {
-    return Response.json({ error: "database_not_configured", message: "The official page review database is not configured." }, {
-      status: 503, headers: noStore,
-    });
-  }
-  return null;
-}
 
 async function parseBody(request: Request): Promise<Record<string, unknown> | Response> {
   const contentLength = Number(request.headers.get("content-length") ?? "0");
@@ -93,8 +57,8 @@ function errorResponse(error: unknown) {
 }
 
 export async function GET(request: Request) {
-  const failure = authorize(request);
-  if (failure) return failure;
+  const session = await authorizeApiRequest(request, "read_review_queues");
+  if (session instanceof Response) return session;
   const params = new URL(request.url).searchParams;
   try {
     if (params.get("lookup") === "events") {
@@ -130,8 +94,8 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const failure = authorize(request, true);
-  if (failure) return failure;
+  const session = await authorizeApiRequest(request, "review_candidates", true);
+  if (session instanceof Response) return session;
   const parsed = await parseBody(request);
   if (parsed instanceof Response) return parsed;
   if (
@@ -141,7 +105,7 @@ export async function PATCH(request: Request) {
     typeof parsed.reviewerLabel !== "string" ||
     typeof parsed.rationale !== "string"
   ) {
-    return Response.json({ error: "invalid_request", message: "action=review, candidateId, decision, reviewerLabel and rationale are required." }, {
+    return Response.json({ error: "invalid_request", message: "action=review, candidateId, decision and rationale are required." }, {
       status: 400, headers: noStore,
     });
   }
@@ -149,7 +113,7 @@ export async function PATCH(request: Request) {
     const data = await reviewOfficialPageCandidate(
       parsed.candidateId,
       parsed.decision,
-      parsed.reviewerLabel,
+      session.user.githubLogin,
       parsed.rationale,
     );
     return Response.json({ data }, { status: 200, headers: noStore });
