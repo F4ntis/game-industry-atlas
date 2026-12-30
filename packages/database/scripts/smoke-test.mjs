@@ -436,6 +436,22 @@ try {
     candidateData: { provider: "IGDB", slug: "ci-igdb-company", websiteCandidates: ["https://company.example.invalid/"] },
     candidateSha256: "b".repeat(64),
   };
+  const igdbNewGameCandidate = {
+    entityKind: "game",
+    sourceExternalId: "502",
+    sourceUrl: "https://www.igdb.com/games/ci-igdb-new-game",
+    canonicalName: "CI IGDB New Game",
+    candidateData: { provider: "IGDB", slug: "ci-igdb-new-game", unverifiedReleaseDate: "2026-05-01" },
+    candidateSha256: "d".repeat(64),
+  };
+  const igdbNewCompanyCandidate = {
+    entityKind: "organization_unit",
+    sourceExternalId: "902",
+    sourceUrl: "https://www.igdb.com/companies/ci-igdb-new-company",
+    canonicalName: "CI IGDB New Company",
+    candidateData: { provider: "IGDB", slug: "ci-igdb-new-company", websiteCandidates: ["https://unverified.example.invalid/"] },
+    candidateSha256: "e".repeat(64),
+  };
   await assert.rejects(
     () => stageExternalEntityCandidatesOnClient(client, igdbSourceId, igdbRunId, [igdbGameCandidate]),
     (error) => error?.code === "source_policy_blocked",
@@ -450,9 +466,9 @@ try {
     client,
     igdbSourceId,
     igdbRunId,
-    [igdbGameCandidate, igdbCompanyCandidate],
+    [igdbGameCandidate, igdbCompanyCandidate, igdbNewGameCandidate, igdbNewCompanyCandidate],
   );
-  assert.deepEqual(firstIgdbStage, { inserted: 2, refreshed: 0, preservedReviewed: 0, skipped: 0 });
+  assert.deepEqual(firstIgdbStage, { inserted: 4, refreshed: 0, preservedReviewed: 0, skipped: 0 });
 
   const igdbCandidateBeforeReview = await client.query(
     "SELECT id::text, review_status, first_seen_ingestion_run_id::text " +
@@ -500,6 +516,14 @@ try {
     searchExternalEntityLinkEvidence,
     searchExternalEntityLinkTargets,
   } = await import("../src/external-candidates.ts");
+  const {
+    listExternalPublicationCandidates,
+    searchExternalPublicationEvidence,
+    createExternalCanonicalDraftOnClient,
+    listExternalCanonicalDrafts,
+    reviewExternalCanonicalDraftOnClient,
+    publishExternalCanonicalDraftOnClient,
+  } = await import("../src/external-publication.ts");
 
   const igdbLinkEvidenceSourceId = await insertId(
     "INSERT INTO gia.data_sources (source_key, display_name, source_category, access_model, " +
@@ -520,6 +544,218 @@ try {
     [igdbLinkEvidenceSourceId],
   );
 
+  const createPublicationEvidence = async (slug, note) => insertId(
+    "INSERT INTO gia.evidence_records (source_id, evidence_url, evidence_kind, rights_status, factual_note) " +
+    "VALUES ($1, $2, 'manual_review', 'allowed', $3) RETURNING id",
+    [igdbLinkEvidenceSourceId, "https://example.invalid/canonical-publication/" + slug, note],
+  );
+  const gamePublicationEvidence = {
+    canonical_title: await createPublicationEvidence("game-title", "Synthetic first-party evidence for the canonical game title."),
+    game_type: await createPublicationEvidence("game-type", "Synthetic first-party evidence for game classification."),
+    development_status: await createPublicationEvidence("game-status", "Synthetic first-party evidence for development status."),
+    first_announced_on: await createPublicationEvidence("game-announced-on", "Synthetic first-party evidence for the announcement date."),
+    announcement_date_precision: await createPublicationEvidence("game-date-precision", "Synthetic evidence for the announcement date precision."),
+    description: await createPublicationEvidence("game-description", "Synthetic first-party source supporting the game description."),
+    official_website_url: await createPublicationEvidence("game-website", "Synthetic first-party source supporting the official game website."),
+  };
+  const companyPublicationEvidence = {
+    display_name: await createPublicationEvidence("company-name", "Synthetic first-party evidence for the canonical company name."),
+    "roles.developer": await createPublicationEvidence("company-developer-role", "Synthetic first-party evidence that this company develops games."),
+    "roles.publisher": await createPublicationEvidence("company-publisher-role", "Synthetic first-party evidence that this company publishes games."),
+  };
+
+  const newGameCandidateRow = await client.query(
+    "SELECT id::text, evidence_record_id::text FROM gia.external_entity_candidates " +
+    "WHERE source_id = $1::uuid AND entity_kind = 'game' AND source_external_id = '502'",
+    [igdbSourceId],
+  );
+  const newCompanyCandidateRow = await client.query(
+    "SELECT id::text, evidence_record_id::text FROM gia.external_entity_candidates " +
+    "WHERE source_id = $1::uuid AND entity_kind = 'organization_unit' AND source_external_id = '902'",
+    [igdbSourceId],
+  );
+  assert.equal(newGameCandidateRow.rows.length, 1);
+  assert.equal(newCompanyCandidateRow.rows.length, 1);
+  const newGameCandidateId = newGameCandidateRow.rows[0].id;
+  const newCompanyCandidateId = newCompanyCandidateRow.rows[0].id;
+
+  await reviewExternalEntityCandidateOnClient(client, {
+    candidateId: newGameCandidateId,
+    reviewStatus: "approved",
+    reviewerLabel: "CI game research reviewer",
+    reviewNote: "Synthetic approved unmatched game candidate.",
+  });
+  await reviewExternalEntityCandidateOnClient(client, {
+    candidateId: newCompanyCandidateId,
+    reviewStatus: "approved",
+    reviewerLabel: "CI company research reviewer",
+    reviewNote: "Synthetic approved unmatched company candidate.",
+  });
+
+  const publicationEvidenceSearch = await searchExternalPublicationEvidence("canonical-publication/game-title", client);
+  assert.equal(publicationEvidenceSearch.length, 1);
+  assert.equal(publicationEvidenceSearch[0]?.id, gamePublicationEvidence.canonical_title);
+
+  const publicationCandidates = await listExternalPublicationCandidates({
+    entityKind: "game",
+    query: "CI IGDB New Game",
+    page: 1,
+    pageSize: 10,
+  }, client);
+  assert.equal(publicationCandidates.total, 1);
+  assert.equal(publicationCandidates.items[0]?.id, newGameCandidateId);
+  assert.equal(publicationCandidates.items[0]?.sourceRedistributionStatus, "allowed");
+
+  const gameDraftData = {
+    canonicalTitle: "CI Canonical Publication Game",
+    gameType: "video_game",
+    developmentStatus: "announced",
+    firstAnnouncedOn: "2026-04-15",
+    announcementDatePrecision: "day",
+    description: "A synthetic first-party verified game for the canonical publication smoke test.",
+    officialWebsiteUrl: "https://canonical-game.example.invalid/",
+  };
+  await assert.rejects(
+    () => createExternalCanonicalDraftOnClient(client, {
+      candidateId: newGameCandidateId,
+      entityKind: "game",
+      draftData: gameDraftData,
+      fieldEvidence: { canonical_title: gamePublicationEvidence.canonical_title },
+      submittedByLabel: "CI game submitter",
+    }),
+    (error) => error?.code === "missing_field_evidence",
+    "Every populated game field must have a separate evidence mapping.",
+  );
+  await assert.rejects(
+    () => createExternalCanonicalDraftOnClient(client, {
+      candidateId: newGameCandidateId,
+      entityKind: "game",
+      draftData: { canonicalTitle: "CI Canonical Publication Game" },
+      fieldEvidence: { canonical_title: newGameCandidateRow.rows[0].evidence_record_id },
+      submittedByLabel: "CI game submitter",
+    }),
+    (error) => error?.code === "field_evidence_blocked",
+    "An IGDB candidate's own secondary evidence must not support canonical creation.",
+  );
+  const gameDraft = await createExternalCanonicalDraftOnClient(client, {
+    candidateId: newGameCandidateId,
+    entityKind: "game",
+    draftData: gameDraftData,
+    fieldEvidence: gamePublicationEvidence,
+    submittedByLabel: "CI game submitter",
+  });
+  assert.equal(gameDraft.status, "pending_review");
+  assert.equal(gameDraft.canonicalName, "CI Canonical Publication Game");
+  const pendingPublicationDrafts = await listExternalCanonicalDrafts({ status: "pending_review" }, client);
+  assert.ok(pendingPublicationDrafts.some((draft) => draft.id === gameDraft.id));
+  await assert.rejects(
+    () => reviewExternalCanonicalDraftOnClient(client, {
+      draftId: gameDraft.id,
+      decision: "approved",
+      reviewerLabel: "CI game submitter",
+    }),
+    (error) => error?.code === "independent_review_required",
+    "The publication submitter must not approve their own draft.",
+  );
+  const approvedGameDraft = await reviewExternalCanonicalDraftOnClient(client, {
+    draftId: gameDraft.id,
+    decision: "approved",
+    reviewerLabel: "CI game independent reviewer",
+    reviewNote: "All seven game fields were checked against distinct synthetic first-party evidence.",
+  });
+  assert.equal(approvedGameDraft.decision, "approved");
+  await assert.rejects(
+    () => publishExternalCanonicalDraftOnClient(client, {
+      draftId: gameDraft.id,
+      publisherLabel: "CI game independent reviewer",
+    }),
+    (error) => error?.code === "independent_publication_required",
+    "Publication must be a separate actor decision from submission and review.",
+  );
+  const publishedGame = await publishExternalCanonicalDraftOnClient(client, {
+    draftId: gameDraft.id,
+    publisherLabel: "CI game publisher",
+  });
+  assert.equal(publishedGame.entityKind, "game");
+  assert.equal(publishedGame.canonicalName, "CI Canonical Publication Game");
+  const publishedGameRecord = await client.query(
+    "SELECT canonical_title, game_type, development_status, first_announced_on::text, announcement_date_precision, " +
+    "description, official_website_url FROM gia.games WHERE id = $1::uuid",
+    [publishedGame.canonicalEntityId],
+  );
+  assert.equal(publishedGameRecord.rows[0]?.canonical_title, gameDraftData.canonicalTitle);
+  assert.equal(publishedGameRecord.rows[0]?.game_type, "video_game");
+  assert.equal(publishedGameRecord.rows[0]?.development_status, "announced");
+  assert.equal(publishedGameRecord.rows[0]?.first_announced_on, "2026-04-15");
+  assert.equal(publishedGameRecord.rows[0]?.announcement_date_precision, "day");
+  assert.equal(publishedGameRecord.rows[0]?.description, gameDraftData.description);
+  assert.equal(publishedGameRecord.rows[0]?.official_website_url, gameDraftData.officialWebsiteUrl);
+  const publishedGameEvidence = await client.query(
+    "SELECT field_path, evidence_record_id::text, review_status FROM gia.field_evidence " +
+    "WHERE entity_kind = 'game' AND entity_id = $1::uuid ORDER BY field_path",
+    [publishedGame.canonicalEntityId],
+  );
+  assert.equal(publishedGameEvidence.rows.length, 7);
+  assert.ok(publishedGameEvidence.rows.every((row) => row.review_status === "approved"));
+  const gamePublicationAudit = await client.query(
+    "SELECT entity_kind, canonical_entity_id::text, external_identifier_id::text, name_evidence_record_id::text, published_by_label " +
+    "FROM gia.external_entity_candidate_publications WHERE candidate_id = $1::uuid",
+    [newGameCandidateId],
+  );
+  assert.equal(gamePublicationAudit.rows.length, 1);
+  assert.equal(gamePublicationAudit.rows[0]?.canonical_entity_id, publishedGame.canonicalEntityId);
+  assert.equal(gamePublicationAudit.rows[0]?.published_by_label, "CI game publisher");
+  const publishedGameAgain = await publishExternalCanonicalDraftOnClient(client, {
+    draftId: gameDraft.id,
+    publisherLabel: "CI retry publisher",
+  });
+  assert.equal(publishedGameAgain.canonicalEntityId, publishedGame.canonicalEntityId);
+  assert.equal((await listExternalCanonicalDrafts({ status: "published" }, client)).some((draft) => draft.id === gameDraft.id), true);
+  assert.equal((await listExternalPublicationCandidates({ entityKind: "game", page: 1, pageSize: 20 }, client)).items.some((item) => item.id === newGameCandidateId), false);
+
+  const companyDraft = await createExternalCanonicalDraftOnClient(client, {
+    candidateId: newCompanyCandidateId,
+    entityKind: "organization_unit",
+    draftData: {
+      displayName: "CI Canonical Publication Studio",
+      roles: ["developer", "publisher"],
+    },
+    fieldEvidence: companyPublicationEvidence,
+    submittedByLabel: "CI company submitter",
+  });
+  const approvedCompanyDraft = await reviewExternalCanonicalDraftOnClient(client, {
+    draftId: companyDraft.id,
+    decision: "approved",
+    reviewerLabel: "CI company independent reviewer",
+    reviewNote: "The company name and both roles have separate supporting evidence.",
+  });
+  assert.equal(approvedCompanyDraft.decision, "approved");
+  const publishedCompany = await publishExternalCanonicalDraftOnClient(client, {
+    draftId: companyDraft.id,
+    publisherLabel: "CI company publisher",
+  });
+  assert.equal(publishedCompany.entityKind, "organization_unit");
+  assert.equal(publishedCompany.canonicalName, "CI Canonical Publication Studio");
+  const publishedCompanyRoles = await client.query(
+    "SELECT role, is_primary FROM gia.organization_roles WHERE organization_unit_id = $1::uuid ORDER BY role",
+    [publishedCompany.canonicalEntityId],
+  );
+  assert.deepEqual(publishedCompanyRoles.rows.map((row) => row.role), ["developer", "publisher"]);
+  assert.equal(publishedCompanyRoles.rows.filter((row) => row.is_primary).length, 1);
+  const publishedCompanyEvidence = await client.query(
+    "SELECT field_path, review_status FROM gia.field_evidence WHERE entity_kind = 'organization_unit' AND entity_id = $1::uuid ORDER BY field_path",
+    [publishedCompany.canonicalEntityId],
+  );
+  assert.equal(publishedCompanyEvidence.rows.length, 3);
+  assert.ok(publishedCompanyEvidence.rows.every((row) => row.review_status === "approved"));
+  const companyPublicationAudit = await client.query(
+    "SELECT entity_kind, canonical_entity_id::text, published_by_label FROM gia.external_entity_candidate_publications WHERE candidate_id = $1::uuid",
+    [newCompanyCandidateId],
+  );
+  assert.equal(companyPublicationAudit.rows.length, 1);
+  assert.equal(companyPublicationAudit.rows[0]?.canonical_entity_id, publishedCompany.canonicalEntityId);
+  assert.equal(companyPublicationAudit.rows[0]?.published_by_label, "CI company publisher");
+  
 
   const igdbOnlyEvidence = await client.query(
     "SELECT evidence_record_id::text FROM gia.external_entity_candidates WHERE id = $1::uuid",
