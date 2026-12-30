@@ -379,7 +379,13 @@ async function runStage(options: Options): Promise<void> {
         },
         token.accessToken,
         clientId,
-        async (_kind, _records, candidates) => {
+        async (kind, records, candidates, _pageNumber, cursorAfter) => {
+          summary.pagesRead += 1;
+          summary.recordsSeen += records.length;
+          summary.candidatesFound += candidates.length;
+          summary.recordsSkipped += Math.max(0, records.length - candidates.length);
+          if (kind === "games") summary.afterGameId = cursorAfter;
+          else summary.afterCompanyId = cursorAfter;
           if (!candidates.length) return;
           await client.query("BEGIN");
           try {
@@ -397,17 +403,7 @@ async function runStage(options: Options): Promise<void> {
             await client.query("ROLLBACK").catch(() => undefined);
             throw error;
           }
-        },
-      ).then((collected) => {
-        Object.assign(summary, collected, {
-          recordsCreated: summary.recordsCreated,
-          recordsUpdated: summary.recordsUpdated,
-          recordsPreserved: summary.recordsPreserved,
-        });
-      });
-      const finalSummary = await collectSummaryCursor(summary, activeRun, options, client);
-      summary.afterGameId = finalSummary.afterGameId;
-      summary.afterCompanyId = finalSummary.afterCompanyId;
+        },      );
     } catch (error) {
       failure = error instanceof IgdbApiError
         ? { code: error.safeCode, message: error.message }
@@ -441,19 +437,6 @@ async function runStage(options: Options): Promise<void> {
     client.release();
     await closeDatabasePool();
   }
-}
-
-async function collectSummaryCursor(
-  summary: CollectionSummary,
-  context: { initialGameId: number | null; initialCompanyId: number | null },
-  options: Options,
-  _client: PoolClient,
-) {
-  // The page collector returns cursor and counters; this helper is replaced below by the collector result.
-  return {
-    afterGameId: summary.afterGameId ?? context.initialGameId ?? options.afterGameId ?? null,
-    afterCompanyId: summary.afterCompanyId ?? context.initialCompanyId ?? options.afterCompanyId ?? null,
-  };
 }
 
 async function main(): Promise<void> {
