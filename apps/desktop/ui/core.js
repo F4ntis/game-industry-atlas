@@ -1,3 +1,19 @@
+export function createRequestGate() {
+  let sequence = 0;
+  return {
+    next() {
+      sequence += 1;
+      return sequence;
+    },
+    invalidate() {
+      sequence += 1;
+    },
+    isCurrent(requestId) {
+      return requestId === sequence;
+    }
+  };
+}
+
 export function normalizeBackendUrl(value) {
   const input = String(value ?? "").trim();
   if (!input) throw new Error("Enter the HTTPS address of your GIA backend.");
