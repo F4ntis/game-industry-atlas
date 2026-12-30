@@ -93,7 +93,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const session = await authorizeApiRequest(request, "submit_field_proposal", true);
+  const session = await authorizeApiRequest(request, "submit_canonical_draft", true);
   if (session instanceof Response) return session;
 
   const contentLength = Number(request.headers.get("content-length") ?? "0");
