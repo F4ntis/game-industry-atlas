@@ -61,6 +61,10 @@ The worker needs a persistent process or scheduled runner, the same database, it
 
 In **Settings → Secrets and variables → Actions → Variables**, set `GIA_DESKTOP_APP_URL` to the canonical public HTTPS origin of the deployed Next.js application. The Windows release workflow rejects a missing, non-HTTPS, localhost or preview URL. Never point it at the GitHub Pages site.
 
+## Required desktop runtime variable
+
+In **Settings → Secrets and variables → Actions → Variables**, set `GIA_DESKTOP_APP_URL` to the canonical public HTTPS origin of the deployed Next.js application. The Windows release workflow rejects a missing, non-HTTPS, localhost or preview URL. Never point it at the GitHub Pages site.
+
 ## Required signed Windows 1.0.0 bootstrap
 
 The installer currently published in GitHub Releases is **0.1.0**. That version does not contain the updater. Install the first updater-enabled **1.0.0** setup once; subsequent signed releases can then be checked, downloaded, signature-verified and installed from inside the Windows application.
