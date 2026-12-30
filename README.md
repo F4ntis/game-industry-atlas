@@ -6,7 +6,7 @@
 
 **An open-source global gaming industry intelligence platform for exploring studios, publishers, games, storefronts, awards, financial disclosures and industry history.**
 
-**Current milestone: source-backed discovery, policy governance and conflict-safe first-party field review.** The worker now includes an IGDB v4 game/company discovery connector and a protected review inbox for its evidence-linked research candidates; candidate decisions are audited and never auto-publish canonical entities. The dashboard includes PostgreSQL-backed directories, a rights-gated MapLibre world map, an organization candidate inbox, game-lineage curation and a manual newsroom editorial workflow. Wikidata discoveries remain staged for human review; no worker auto-publishes organizations, offices, map points or news.
+**Current milestone: source-backed discovery, GitHub sign-in, role-based access and conflict-safe first-party field review.** The worker now includes an IGDB v4 game/company discovery connector and a protected review inbox for its evidence-linked research candidates; candidate decisions are audited and never auto-publish canonical entities. The dashboard includes PostgreSQL-backed directories, a rights-gated MapLibre world map, an organization candidate inbox, game-lineage curation and a manual newsroom editorial workflow. Wikidata discoveries remain staged for human review; no worker auto-publishes organizations, offices, map points or news.
 
 **GitHub Pages deployment target:** [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/) — the complete static dashboard workspace with module navigation, client-side search, directory filters and an interactive map. The build and artifact validation pass in Actions; the first deployment still requires the one-time repository setting described in [GitHub Pages deployment](docs/engineering/GITHUB_PAGES.md). The original presentation page is available at [about.html](https://f4ntis.github.io/game-industry-atlas/about.html). The live Next.js API, PostgreSQL/PostGIS and background worker require separate server hosting.
 
@@ -52,7 +52,7 @@ Implemented:
 - separate transactional publication of approved candidates, with rights checks, Wikidata identifier linking, minimal canonical organization creation and an audit trail;
 - optional, source-approved ISO country reference import from a pinned MIT dataset, with versioned evidence, field provenance and safe repeat imports.
 
-Not yet implemented: scheduled official-site crawling, URL/sitemap discovery and automatic canonical field imports (manual metadata-only snapshots and independently reviewed field proposals are implemented), official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, additional connector scheduling, full user accounts and role management, attributable reviewer identities, scheduled newsroom collectors, automated monthly report generation and production backups.
+Not yet implemented: scheduled official-site crawling, URL/sitemap discovery and automatic canonical field imports (manual metadata-only snapshots and independently reviewed field proposals are implemented), official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, additional connector scheduling, team-scoped permissions, SSO beyond GitHub, scheduled newsroom collectors, automated monthly report generation and production backups.
 
 ## Run locally
 
@@ -73,7 +73,7 @@ npm run dev
 
 The first `npm run db:seed:countries` invocation only registers the country dataset as disabled. Inspect `DATA_LICENSES.md`, review the upstream MIT licence and data-use conditions, then explicitly approve the source row before rerunning the import. The script never enables its own source. See [country reference data](docs/engineering/COUNTRY_REFERENCE_DATA.md).
 
-Open http://localhost:3000. The database health endpoint is http://localhost:3000/api/health. The world map uses the OpenFreeMap dark style by default; change `NEXT_PUBLIC_MAP_STYLE_URL` in `.env.local` to use another compatible style URL. To use the protected organization, game-lineage, newsroom, external-entity, canonical-publication, source-governance and official-page review tools locally, set `GIA_REVIEW_TOKEN` in `.env.local` to a unique random secret of at least 32 characters; keep it private and use HTTPS outside local development. See [candidate review setup](docs/engineering/CANDIDATE_REVIEW.md) and [newsroom editorial workflow](docs/engineering/NEWSROOM_EDITORIAL.md).
+Open http://localhost:3000. The database health endpoint is http://localhost:3000/api/health. The world map uses the OpenFreeMap dark style by default; change `NEXT_PUBLIC_MAP_STYLE_URL` in `.env.local` to use another compatible style URL. Protected moderation tools require a GitHub OAuth application, `AUTH_SECRET`, a configured PostgreSQL database and an administrator bootstrap GitHub ID. See [authentication and application access](docs/engineering/AUTHENTICATION_AND_ACCESS.md), [candidate review](docs/engineering/CANDIDATE_REVIEW.md) and [newsroom editorial workflow](docs/engineering/NEWSROOM_EDITORIAL.md).
 
 The workspace lockfile is committed. Use `npm ci` for a reproducible installation.
 
@@ -114,6 +114,7 @@ docs/engineering/         # implementation and validation status
 - [Source governance and policy review](docs/engineering/SOURCE_GOVERNANCE.md)
 - [Official website metadata discovery](docs/engineering/OFFICIAL_SITE_DISCOVERY.md)
 - [Official-page field proposals and conflict-safe canonical updates](docs/engineering/OFFICIAL_FIELD_PROPOSALS.md)
+- [GitHub OAuth and application roles](docs/engineering/AUTHENTICATION_AND_ACCESS.md)
 - [Evidence-backed canonical entity linking](docs/engineering/CANONICAL_ENTITY_LINKING.md)
 - [Evidence-backed canonical creation and publication](docs/engineering/CANONICAL_ENTITY_PUBLICATION.md)
 - [Protected candidate review inbox](docs/engineering/CANDIDATE_REVIEW.md)
