@@ -117,13 +117,13 @@ export function OfficialPageReview() {
     return payload;
   }
 
-  async function load(preferredId?: string) {
+  async function load(preferredId?: string, nextPage = page, nextStatus = status, nextKind = kind, nextQuery = query) {
     const params = new URLSearchParams({
-      status,
-      kind,
-      page: String(page),
+      status: nextStatus,
+      kind: nextKind,
+      page: String(nextPage),
       pageSize: "20",
-      q: query,
+      q: nextQuery,
     });
     const result = await request<Candidate[]>("/api/official-page-review?" + params.toString());
     const nextRecords = result.data ?? [];
@@ -211,10 +211,18 @@ export function OfficialPageReview() {
     }
   }
 
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
+  async function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPage(1);
-    setTimeout(() => { void refresh(); }, 0);
+    setBusy(true);
+    setNotice(null);
+    try {
+      await load(undefined, 1, status, kind, query);
+    } catch (error) {
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "Could not apply filters." });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -331,9 +339,9 @@ export function OfficialPageReview() {
               )}
               {pagination && pagination.totalPages > 1 && (
                 <div className="flex items-center justify-between rounded-lg border border-white/[0.07] bg-[#101013] px-3 py-2">
-                  <button type="button" className={buttonClass} disabled={busy || page <= 1} onClick={() => { setPage(page - 1); setTimeout(() => { void refresh(); }, 0); }}>Previous</button>
+                  <button type="button" className={buttonClass} disabled={busy || page <= 1} onClick={() => { const nextPage = page - 1; setPage(nextPage); setBusy(true); void load(undefined, nextPage).catch((error) => setNotice({ kind: "error", text: error instanceof Error ? error.message : "Could not load previous page." })).finally(() => setBusy(false)); }}>Previous</button>
                   <span className="text-[9px] text-zinc-600">Page {page} / {pagination.totalPages}</span>
-                  <button type="button" className={buttonClass} disabled={busy || page >= pagination.totalPages} onClick={() => { setPage(page + 1); setTimeout(() => { void refresh(); }, 0); }}>Next</button>
+                  <button type="button" className={buttonClass} disabled={busy || page >= pagination.totalPages} onClick={() => { const nextPage = page + 1; setPage(nextPage); setBusy(true); void load(undefined, nextPage).catch((error) => setNotice({ kind: "error", text: error instanceof Error ? error.message : "Could not load next page." })).finally(() => setBusy(false)); }}>Next</button>
                 </div>
               )}
             </div>
