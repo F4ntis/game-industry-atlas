@@ -44,7 +44,7 @@ jobs:
     env:
       DATABASE_URL: ${{ secrets.GIA_DATABASE_URL }}
       SNAPSHOT_OUTPUT: site/data/snapshot.json
-      SNAPSHOT_MAX_RECORDS: "5000"
+      SNAPSHOT_MAX_RECORDS: "10000"
     steps:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
