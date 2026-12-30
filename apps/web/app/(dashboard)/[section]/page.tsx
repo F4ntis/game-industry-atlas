@@ -8,6 +8,7 @@ import {
   type OrganizationDirectoryRole,
 } from "@gia/database/directory";
 import { SectionPage, type SectionDataState, type SectionQueryFilters, type SectionRecordPage } from "@/components/dashboard/section-page";
+import { ReviewInbox } from "@/components/dashboard/review-inbox";
 import { sectionConfigs } from "@/lib/sections";
 
 export const dynamic = "force-dynamic";
@@ -63,6 +64,7 @@ export default async function SectionRoute({ params, searchParams }: SectionPage
   const { section } = await params;
   const config = sectionConfigs[section];
   if (!config) notFound();
+  if (section === "review-inbox") return <ReviewInbox />;
 
   const rawFilters = searchParams ? await searchParams : {};
   const rawQuery = firstValue(rawFilters.q);
