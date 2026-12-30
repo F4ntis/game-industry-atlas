@@ -1,0 +1,24 @@
+{
+  "name": "@gia/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --experimental-strip-types --test ./test/*.test.mjs",
+    "wikidata:preview": "node --experimental-strip-types ./src/commands/wikidata-discovery.ts --preview",
+    "wikidata:stage": "node --experimental-strip-types ./src/commands/wikidata-discovery.ts --stage"
+  },
+  "dependencies": {
+    "@gia/database": "0.1.0",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "8.23.1",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

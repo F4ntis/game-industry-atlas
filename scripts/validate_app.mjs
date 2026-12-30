@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const web = path.join(root, "apps/web");
 const database = path.join(root, "packages/database");
+const worker = path.join(root, "apps/worker");
 const errors = [];
 const webRequire = createRequire(path.join(web, "package.json"));
 const rootRequire = createRequire(path.join(root, "package.json"));
@@ -55,10 +56,21 @@ const requiredDatabaseFiles = [
   "tsconfig.json",
   "src/index.ts",
   "src/directory.ts",
+  "src/import-candidates.ts",
   "scripts/migrate.mjs",
   "scripts/smoke-test.mjs",
   "migrations/001_core.sql",
   "migrations/002_industry_intelligence.sql",
+  "migrations/003_source_import_candidates.sql",
+];
+const requiredWorkerFiles = [
+  "package.json",
+  "tsconfig.json",
+  "src/commands/wikidata-discovery.ts",
+  "src/connectors/wikidata/query.ts",
+  "src/connectors/wikidata/normalize.ts",
+  "test/wikidata-query.test.mjs",
+  "test/wikidata-normalize.test.mjs",
 ];
 
 for (const relative of requiredWebFiles) {
@@ -67,10 +79,14 @@ for (const relative of requiredWebFiles) {
 for (const relative of requiredDatabaseFiles) {
   if (!fs.existsSync(path.join(database, relative))) errors.push("Missing required database file: " + relative);
 }
+for (const relative of requiredWorkerFiles) {
+  if (!fs.existsSync(path.join(worker, relative))) errors.push("Missing required worker file: " + relative);
+}
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const webPackage = JSON.parse(fs.readFileSync(path.join(web, "package.json"), "utf8"));
 const databasePackage = JSON.parse(fs.readFileSync(path.join(database, "package.json"), "utf8"));
+const workerPackage = JSON.parse(fs.readFileSync(path.join(worker, "package.json"), "utf8"));
 if (!packageJson.workspaces?.includes("apps/*") || !packageJson.workspaces?.includes("packages/*")) {
   errors.push("Root npm workspaces must include apps/* and packages/*");
 }
@@ -85,11 +101,26 @@ if (webPackage.dependencies?.["maplibre-gl"] !== "6.23.1") {
 if (!databasePackage.exports?.["./directory"]?.types || !databasePackage.exports?.["./directory"]?.default) {
   errors.push("Database directory subpath exports are missing");
 }
+if (!databasePackage.exports?.["./imports"]?.types || !databasePackage.exports?.["./imports"]?.default) {
+  errors.push("Database import-candidate subpath exports are missing");
+}
+if (workerPackage.name !== "@gia/worker" || workerPackage.dependencies?.["@gia/database"] !== "0.1.0") {
+  errors.push("Worker workspace package name or database dependency is incorrect");
+}
+if (!workerPackage.scripts?.typecheck || !workerPackage.scripts?.test || !workerPackage.scripts?.["wikidata:stage"]) {
+  errors.push("Worker typecheck, test or Wikidata staging scripts are missing");
+}
 if (databasePackage.name !== "@gia/database" || databasePackage.dependencies?.pg !== "8.23.1") {
   errors.push("Database workspace package name or pg driver version is incorrect");
 }
 if (!packageJson.scripts?.["db:migrate"] || !packageJson.scripts?.["db:test"]) {
   errors.push("Root database migration and smoke-test scripts are missing");
+}
+if (!packageJson.scripts?.["wikidata:preview"] || !packageJson.scripts?.["wikidata:stage"] || !packageJson.scripts?.["wikidata:test"]) {
+  errors.push("Root Wikidata preview, stage and test scripts are missing");
+}
+if (!packageJson.scripts?.typecheck?.includes("--workspace @gia/worker")) {
+  errors.push("Root typecheck must include the worker workspace");
 }
 if (!databasePackage.scripts?.["smoke-test"]?.includes("--experimental-strip-types")) {
   errors.push("Database smoke test must use the Node.js 22.18+ native TypeScript strip-types runtime");
@@ -120,6 +151,7 @@ function walkSourceTree(directory) {
 
 walkSourceTree(web);
 walkSourceTree(path.join(database, "src"));
+walkSourceTree(path.join(worker, "src"));
 
 const logoPath = path.join(web, "public/brand/game-industry-atlas-logo.webp");
 if (fs.existsSync(logoPath)) {
@@ -159,8 +191,13 @@ for (const slug of knownSections) {
 const migrationDirectory = path.join(database, "migrations");
 if (fs.existsSync(migrationDirectory)) {
   const migrations = fs.readdirSync(migrationDirectory).filter((name) => name.endsWith(".sql")).sort();
-  if (migrations.length !== 2 || migrations[0] !== "001_core.sql" || migrations[1] !== "002_industry_intelligence.sql") {
-    errors.push("Expected exactly the two ordered foundation SQL migrations");
+  if (
+    migrations.length !== 3 ||
+    migrations[0] !== "001_core.sql" ||
+    migrations[1] !== "002_industry_intelligence.sql" ||
+    migrations[2] !== "003_source_import_candidates.sql"
+  ) {
+    errors.push("Expected exactly the three ordered foundation SQL migrations");
   }
   for (const name of migrations) {
     if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(name)) errors.push("Invalid migration filename: " + name);
@@ -178,6 +215,8 @@ if (errors.length) {
 console.log("Application scaffold validation PASSED");
 console.log("Web required files: " + requiredWebFiles.length);
 console.log("Database required files: " + requiredDatabaseFiles.length);
+console.log("Worker required files: " + requiredWorkerFiles.length);
+console.log("Wikidata discovery connector and candidate inbox: validated");
 console.log("Read-only directory API routes: 2");
 console.log("Map location API and MapLibre component: validated");
 console.log("TypeScript / TSX files parsed: " + parsedSourceFiles);

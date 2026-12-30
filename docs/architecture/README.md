@@ -7,3 +7,4 @@ Architecture Decision Records (ADRs) preserve important technical decisions and 
 - [ADR-0003 — AI is not the source of truth](ADR-0003-ai-is-not-source-of-truth.md)
 - [ADR-0004 — PostgreSQL/PostGIS and immutable SQL migrations](ADR-0004-postgis-and-sql-migrations.md)
 - [ADR-0005 — Interactive world map with MapLibre and rights-gated PostGIS points](ADR-0005-interactive-world-map.md)
+- [ADR-0006 — Wikidata discovery inbox](ADR-0006-wikidata-discovery-inbox.md)

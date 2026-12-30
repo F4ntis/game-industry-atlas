@@ -11,6 +11,10 @@
     "./directory": {
       "types": "./src/directory.ts",
       "default": "./src/directory.ts"
+    },
+    "./imports": {
+      "types": "./src/import-candidates.ts",
+      "default": "./src/import-candidates.ts"
     }
   },
   "scripts": {

@@ -37,6 +37,7 @@ jobs:
           npm run validate:docs
           node --check packages/database/scripts/migrate.mjs
           node --check packages/database/scripts/smoke-test.mjs
+          npm run wikidata:test
       - name: Lint
         run: npm run lint
       - name: Typecheck web and database workspaces

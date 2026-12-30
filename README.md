@@ -6,7 +6,7 @@
 
 **An open-source global gaming industry intelligence platform for exploring studios, publishers, games, storefronts, awards, financial disclosures and industry history.**
 
-**Current milestone: interactive world map.** The dashboard now includes PostgreSQL-backed directories and a MapLibre world map that displays only public, evidence-approved locations with explicitly allowed redistribution rights. The catalogue still awaits verified world/company/game imports.
+**Current milestone: source-backed discovery inbox.** The dashboard includes PostgreSQL-backed directories and a rights-gated MapLibre world map. A Wikidata WDQS v2 worker now discovers video game developer/publisher candidates and stages them for review; it does not auto-publish companies, offices or map points.
 
 **Project website:** [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/) — the full static dashboard workspace with all product modules, client-side navigation/search, directory filters and an interactive map. The original presentation page is available at [about.html](https://f4ntis.github.io/game-industry-atlas/about.html). GitHub Pages serves the browser interface and static data snapshot; the live Next.js API, PostgreSQL/PostGIS and background worker still require separate server hosting.
 
@@ -33,9 +33,10 @@ Implemented:
 - interactive MapLibre world map with viewport loading, cluster expansion and developer/publisher filters;
 - PostGIS map-location API gated by approved coordinate evidence and source redistribution rights;
 - database health endpoint at `/api/health`;
-- PostgreSQL/PostGIS integration smoke tests in GitHub Actions.
+- PostgreSQL/PostGIS integration smoke tests in GitHub Actions;
+- Wikidata WDQS v2 discovery worker with QID pagination, retry limits, deterministic normalization, evidence-linked candidate staging and review-decision preservation.
 
-Not yet implemented: verified country/company/game imports, production tile hosting with an SLA, data connectors, background workers, user accounts, admin review UI, live market feeds, newsroom publishing and production backups.
+Not yet implemented: automated approval/publishing of reviewed candidates, verified country and game imports, production tile hosting with an SLA, scheduled worker orchestration, user accounts/admin review UI, live market feeds, newsroom publishing and production backups.
 
 ## Run locally
 
@@ -48,6 +49,8 @@ npm ci
 npm run db:migrate
 npm run db:status
 npm run db:test
+npm run wikidata:test
+npm run wikidata:preview -- --limit 100 --pages 1
 npm run dev
 ```
 
@@ -64,6 +67,7 @@ npm run lint
 npm run typecheck
 npm run db:migrate
 npm run db:test
+npm run wikidata:test
 npm run build
 ```
 
@@ -72,7 +76,7 @@ npm run build
 ```text
 apps/web/                 # Next.js dashboard application
 packages/database/        # PostgreSQL/PostGIS client, migrations and smoke tests
-apps/worker/              # planned background worker
+apps/worker/              # Wikidata discovery worker and source connectors
 packages/                 # shared domain packages
 scripts/                  # repository validation scripts
 docs/product/             # PRD and product documentation
@@ -86,6 +90,7 @@ docs/engineering/         # implementation and validation status
 - [Full product specification](docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md)
 - [Pre-implementation audit](docs/product/AUDYT_PRZED_IMPLEMENTACJĄ.md)
 - [Database foundation](docs/engineering/DATABASE_FOUNDATION.md)
+- [Wikidata discovery and candidate review](docs/engineering/WIKIDATA_DISCOVERY.md)
 - [Directory API](docs/engineering/DIRECTORY_API.md)
 - [Interactive world map](docs/engineering/WORLD_MAP.md)
 - [GitHub Pages website and deployment](docs/engineering/GITHUB_PAGES.md)

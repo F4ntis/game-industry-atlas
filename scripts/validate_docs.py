@@ -19,13 +19,16 @@ REQUIRED = [
     "docs/engineering/DATABASE_FOUNDATION.md", "docs/engineering/DIRECTORY_API.md",
     "docs/engineering/WORLD_MAP.md",
     "docs/engineering/GITHUB_PAGES.md",
+    "docs/engineering/WIKIDATA_DISCOVERY.md",
     "docs/architecture/ADR-0005-interactive-world-map.md",
+    "docs/architecture/ADR-0006-wikidata-discovery-inbox.md",
     "docs/architecture/ADR-0001-modular-monolith.md",
     "docs/architecture/ADR-0002-source-evidence-and-data-rights.md",
     "docs/architecture/ADR-0003-ai-is-not-source-of-truth.md",
     "docs/architecture/ADR-0004-postgis-and-sql-migrations.md",
     "packages/database/migrations/001_core.sql",
     "packages/database/migrations/002_industry_intelligence.sql",
+    "packages/database/migrations/003_source_import_candidates.sql",
     "LICENSE",
 ]
 ERRORS: list[str] = []

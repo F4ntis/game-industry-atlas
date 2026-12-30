@@ -28,7 +28,7 @@ The smoke test creates synthetic rows inside one transaction and always rolls it
 |---|---|---|
 | Geography | `countries`, `admin_regions`, `cities` | ISO identifiers, administrative hierarchy and city centroid |
 | Source governance | `data_sources`, `evidence_records`, `field_evidence` | Provenance, rights and field-level verification |
-| Ingestion | `data_ingestion_runs`, `source_checkpoints` | Retry-safe import history and connector cursors |
+| Ingestion | `data_ingestion_runs`, `source_checkpoints`, `source_import_candidates` | Retry-safe import history, connector cursors and human-reviewed discovery candidates |
 | Organizations | `legal_entities`, `organization_units`, `organization_roles`, `organization_relationships` | Legal companies, studio/label units and relations |
 | Offices | `organization_locations` | Public business locations, coordinates and precision |
 | Games | `games`, `game_aliases`, `platforms`, `game_releases`, `game_organization_roles`, `genres` | Catalogue, release dates and company roles |
@@ -49,6 +49,8 @@ The smoke test creates synthetic rows inside one transaction and always rolls it
 - Award nominations require evidence and a single recipient type.
 - Store terms record effective dates and the methodology/basis of revenue-share numbers.
 - Office coordinates include precision and public-visibility fields. Never add private home addresses.
+- Automatically discovered companies are stored in `source_import_candidates`, not in public organization tables.
+- Candidate refreshes preserve approved/rejected/duplicate review decisions and reviewer notes.
 - The schema contains no fabricated seed companies, games, awards, market prices or financial amounts.
 
 ## Migration policy
@@ -63,4 +65,4 @@ The smoke test creates synthetic rows inside one transaction and always rolls it
 
 ## Current limitations
 
-This milestone creates the schema and health-check only. It does not import world country data, companies, games or prices. It does not yet include repository functions for every domain, authentication, user roles, production backups, replicas or live connectors. Those are separate milestones.
+The Wikidata discovery worker can stage video game developer and publisher candidates into a review inbox. It does not automatically create public studios, company profiles, office locations or map markers. Country/game datasets, other source connectors, authenticated review UI, production scheduling, backups and replicas remain separate milestones.
