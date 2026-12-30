@@ -53,7 +53,7 @@ function PanelTitle({ eyebrow, title, action }: { eyebrow: string; title: string
   return (
     <div className="flex items-center justify-between gap-3">
       <div>
-        <div className="text-[9px] font-semibold tracking-[0.18em] text-zinc-600">{eyebrow}</div>
+        <div className="text-[11px] font-semibold tracking-[0.18em] text-zinc-600">{eyebrow}</div>
         <h2 className="mt-1 text-[14px] font-semibold tracking-tight text-zinc-200">{title}</h2>
       </div>
       {action ? <span className="text-[10px] text-zinc-600">{action}</span> : null}
@@ -77,10 +77,10 @@ export function OverviewDashboard({
             <span className="size-1.5 rounded-full bg-[#d92d32]" />
             GLOBAL GAMING INDUSTRY
           </div>
-          <h1 className="text-[26px] font-semibold tracking-[-0.04em] text-white sm:text-[30px]">
+          <h1 className="text-[34px] font-semibold tracking-[-0.04em] text-white sm:text-[38px]">
             Industry overview
           </h1>
-          <p className="mt-2 max-w-[650px] text-[12px] leading-relaxed text-zinc-500 sm:text-[13px]">
+          <p className="mt-2 max-w-[650px] text-[15px] leading-relaxed text-zinc-400 sm:text-[15px]">
             A connected view of the companies, games, markets and people behind the global gaming industry.
           </p>
         </div>
