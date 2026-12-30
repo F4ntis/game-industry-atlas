@@ -12,7 +12,7 @@
 
 ## Install on a PC
 
-GAME INDUSTRY ATLAS is being prepared as an installable **Progressive Web App (PWA)**. After the GitHub Pages site has been published, open [the application](https://f4ntis.github.io/game-industry-atlas/) in Microsoft Edge or Google Chrome and install it from the browser menu:
+The GitHub Pages workspace includes an installable **Progressive Web App (PWA)**. After the GitHub Pages site has been published, open [the application](https://f4ntis.github.io/game-industry-atlas/) in Microsoft Edge or Google Chrome and install it from the browser menu:
 
 - **Microsoft Edge:** open the application, select **Settings and more → Apps → Install this site as an app**.
 - **Google Chrome:** open the application, select **More → Cast, save and share → Install page as app** (the menu wording may vary by browser version).
