@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
+import Image from "next/image";
 import { AlertCircle, CheckCircle2, LoaderCircle, RefreshCw, ShieldCheck, UserRound, XCircle } from "lucide-react";
 
 type RoleKey = "administrator" | "submitter" | "reviewer" | "publisher" | "source_manager";
@@ -163,7 +164,7 @@ export function AccessControl() {
                 <div className="flex min-w-0 items-center gap-3">
                   {user.avatarUrl ? (
                     // GitHub profile avatars are public OAuth profile metadata.
-                    <img src={user.avatarUrl} alt="" className="size-10 rounded-full border border-white/10" />
+                    <Image src={user.avatarUrl} alt="" width={40} height={40} unoptimized className="size-10 rounded-full border border-white/10" />
                   ) : (
                     <div className="flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-zinc-500"><UserRound className="size-4" /></div>
                   )}
