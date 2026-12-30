@@ -38,6 +38,7 @@ const requiredWebFiles = [
   "app/api/review-candidates/route.ts",
   "app/api/candidate-publications/route.ts",
   "app/api/game-lineage/route.ts",
+  "app/api/news-editorial/route.ts",
   "app/api/data-sources/route.ts",
   "app/api/countries/route.ts",
   "app/api/cities/route.ts",
@@ -49,12 +50,14 @@ const requiredWebFiles = [
   "app/(dashboard)/[section]/page.tsx",
   "app/(dashboard)/[section]/[recordId]/page.tsx",
   "app/(dashboard)/lineage-review/page.tsx",
+  "app/(dashboard)/newsroom-review/page.tsx",
   "components/dashboard/dashboard-shell.tsx",
   "components/dashboard/sidebar.tsx",
   "components/dashboard/command-search.tsx",
   "components/dashboard/overview-dashboard.tsx",
   "components/dashboard/review-inbox.tsx",
   "components/dashboard/game-lineage-review.tsx",
+  "components/dashboard/newsroom-review.tsx",
   "components/dashboard/section-page.tsx",
   "components/dashboard/profile-page.tsx",
   "components/dashboard/world-map-preview.tsx",
@@ -73,6 +76,7 @@ const requiredDatabaseFiles = [
   "src/profiles.ts",
   "src/country-reference.ts",
   "src/game-lineage.ts",
+  "src/newsroom-editorial.ts",
   "scripts/seed-countries.mjs",
   "scripts/migrate.mjs",
   "scripts/smoke-test.mjs",
@@ -83,6 +87,7 @@ const requiredDatabaseFiles = [
   "migrations/005_candidate_publication.sql",
   "migrations/006_country_reference_evidence.sql",
   "migrations/007_game_lineage_relations.sql",
+  "migrations/008_news_editorial_events.sql",
 ];
 const requiredOperationExports = [
   "listAwardResults",
@@ -233,7 +238,7 @@ const sectionSource = fs.readFileSync(path.join(web, "lib/sections.ts"), "utf8")
 const knownSections = new Set([
   "explore", "developers", "publishers", "countries", "cities", "games", "releases",
   "updates", "awards", "franchises", "financials", "markets", "stores", "newsroom",
-  "reports", "data-sources", "data-activity", "review-inbox", "lineage-review", "recognition",
+  "reports", "data-sources", "data-activity", "review-inbox", "lineage-review", "newsroom-review", "recognition",
 ]);
 for (const match of navigationSource.matchAll(/href:\s*"\/([^"]*)"/g)) {
   const slug = match[1];
@@ -250,16 +255,17 @@ const migrationDirectory = path.join(database, "migrations");
 if (fs.existsSync(migrationDirectory)) {
   const migrations = fs.readdirSync(migrationDirectory).filter((name) => name.endsWith(".sql")).sort();
   if (
-    migrations.length !== 7 ||
+    migrations.length !== 8 ||
     migrations[0] !== "001_core.sql" ||
     migrations[1] !== "002_industry_intelligence.sql" ||
     migrations[2] !== "003_source_import_candidates.sql" ||
     migrations[3] !== "004_franchise_graph.sql" ||
     migrations[4] !== "005_candidate_publication.sql" ||
     migrations[5] !== "006_country_reference_evidence.sql" ||
-    migrations[6] !== "007_game_lineage_relations.sql"
+    migrations[6] !== "007_game_lineage_relations.sql" ||
+    migrations[7] !== "008_news_editorial_events.sql"
   ) {
-    errors.push("Expected exactly seven ordered foundation SQL migrations");
+    errors.push("Expected exactly eight ordered foundation SQL migrations");
   }
   for (const name of migrations) {
     if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(name)) errors.push("Invalid migration filename: " + name);
