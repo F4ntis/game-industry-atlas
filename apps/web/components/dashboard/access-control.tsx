@@ -181,13 +181,13 @@ export function AccessControl() {
                   <div className="mb-2 text-[8px] font-semibold uppercase tracking-wider text-zinc-600">Role grants</div>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {directory.roles.map((role) => {
-                      const enabled = user.accountStatus === "active" && user.roles.includes(role.roleKey);
+                      const enabled = user.grantedRoles.some((grant) => grant.roleKey === role.roleKey);
                       return (
                         <label key={role.roleKey} className="flex items-start gap-2 rounded-md border border-white/[0.045] p-2.5">
                           <input
                             type="checkbox"
                             checked={enabled}
-                            disabled={busy || user.accountStatus === "suspended" || (role.roleKey === "administrator" && enabled)}
+                            disabled={busy || user.accountStatus === "suspended"}
                             onChange={(event) => void changeRole(user, role.roleKey, event.target.checked)}
                             className="mt-0.5 accent-sky-400"
                           />
