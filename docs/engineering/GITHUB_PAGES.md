@@ -32,7 +32,7 @@ The following features work in the Pages build:
 - interactive map navigation, zoom and rendering of reviewed public locations included in the snapshot;
 - source-status and data-activity views based on the snapshot.
 
-The current snapshot intentionally contains empty organization, game, country, city and map-location arrays. The PostgreSQL database has not yet been populated with reviewed catalogue records. The website displays explicit empty states rather than fabricated records. Search can still find the available modules; record search and CSV export become useful when reviewed records are published into the snapshot.
+The checked-in `site/data/snapshot.json` is the empty `static-preview` fallback. When `GIA_DATABASE_URL` is configured, the public publisher queries the canonical database and replaces that fallback with a generated `static-published` snapshot. The exporter only calls the public directory and operations services, which apply the project's evidence, publication and redistribution-rights filters. It does not publish discovery candidates or private moderation records.
 
 GitHub Pages cannot run the Next.js Node.js server, dynamic API routes, PostgreSQL/PostGIS queries or background workers. Consequently, the Pages build cannot provide shared database writes, live provider results, authentication, protected moderation, automated ingestion or server-backed publication. Those require separate hosting. Device-local CRUD is deliberately separate from canonical server records.
 
@@ -43,6 +43,19 @@ The full server-backed application still consists of:
 - secure environment variables, backups and operational monitoring.
 
 When that backend is deployed, the static Pages workspace can consume published JSON snapshots or a separately hosted API. The Pages site itself remains static.
+
+## Automatic public snapshot publication
+
+The public client remains a static site: it only downloads `site/data/snapshot.json` and never connects to PostgreSQL. The repository has two publishing paths:
+
+- `.github/workflows/pages.yml` builds a static Pages deployment on website changes. When the `GIA_DATABASE_URL` secret is present it exports a fresh approved snapshot before validation. When the secret is absent, it attempts to retain the last snapshot already published on Pages rather than replacing it with an empty fallback.
+- `.github/workflows/publish-public-snapshot.yml` runs on the `*/30 * * * *` schedule and on manual dispatch. It checks the database secret, verifies the migration state, exports the public snapshot, validates it and deploys a new static artifact. Missing configuration or a failed export skips deployment; the last deployed website remains online.
+
+The exporter covers developers, publishers, games, countries, cities, map locations, releases, game-linked updates, award results and programmes, franchises, finance observations, public-company listings, storefronts, published newsroom items, reports, source summaries and public ingestion activity. It records `generatedAt`, `snapshotVersion`, `counts` and `truncated` flags. The default exporter cap is 5,000 rows per paginated collection, with a 500-location map cap; any capped collection is marked in the snapshot metadata. The previous deployed static snapshot is not replaced when a database query, schema check or build fails.
+
+The open web or desktop workspace checks the snapshot on launch, then polls the static JSON every 30 minutes while visible. It also checks after a suspended tab becomes active and provides a **Refresh data** button. If a request fails, the last available snapshot remains in view. Device-local records are kept separately in local storage and are not overwritten by snapshot refreshes.
+
+GitHub Actions cron schedules are not hard real-time timers; GitHub may delay scheduled starts during periods of high load. The configured interval is 30 minutes, but individual deployments may arrive later. See [GitHub's scheduled workflow troubleshooting notes](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows#scheduled-events).
 
 ## Desktop installation and offline mode
 
@@ -81,7 +94,7 @@ The `.github/workflows/pages.yml` workflow:
 1. checks out the repository;
 2. copies the existing project logo into the artifact;
 3. validates local references, dashboard routes, accessibility basics, CSS, snapshot JSON and sitemap;
-4. runs `node --check` on the browser application, search/sort/export layer and local record manager;
+4. runs syntax checks on the exporter, workspace, updater and PWA browser scripts;
 5. uploads `site/` as a Pages artifact;
 6. checks whether a Pages site is configured, warning and skipping deployment when it is not;
 7. deploys on pushes or manual workflow runs from `main` when Pages is enabled, never on pull requests.
