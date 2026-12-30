@@ -37,7 +37,7 @@ try {
   );
   assert.deepEqual(
     migrations.rows.map((row) => row.migration_id),
-    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql"],
+    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql"],
     "Core, intelligence and source-import migrations must be applied",
   );
 
@@ -61,6 +61,79 @@ try {
     "'Temporary CI-only test evidence') RETURNING id",
     [sourceId],
   );
+
+  const { seedCountryReferenceOnClient } = await import("../src/country-reference.ts");
+  const blockedCountryInput = {
+    sourceVersion: "fixture-0",
+    evidenceUrl: "https://example.invalid/ci-countries/fixture-0",
+    payloadSha256: "d".repeat(64),
+    records: [{ iso2: "XY", iso3: "XYZ", nameEn: "Synthetic Reference Country", regionName: "Europe" }],
+  };
+  await assert.rejects(
+    () => seedCountryReferenceOnClient(client, sourceId, blockedCountryInput),
+    (error) => error?.code === "source_policy_blocked",
+    "Country import must reject a disabled or unreviewed source",
+  );
+
+  const countrySourceId = await insertId(
+    "INSERT INTO gia.data_sources (source_key, display_name, source_category, access_model, " +
+    "redistribution_status, raw_retention_mode, license_name, license_url, attribution_required, " +
+    "attribution_text, policy_reviewed_at, enabled) " +
+    "VALUES ('ci-country-reference', 'CI Country Reference', 'community', 'public_page', " +
+    "'allowed', 'hash_only', 'MIT', 'https://opensource.org/license/mit/', true, " +
+    "'Synthetic CI attribution', now(), true) RETURNING id",
+  );
+  const firstCountryImport = await seedCountryReferenceOnClient(client, countrySourceId, {
+    sourceVersion: "fixture-1",
+    evidenceUrl: "https://example.invalid/ci-countries/fixture-1",
+    payloadSha256: "f".repeat(64),
+    records: [{ iso2: "XY", iso3: "XYZ", nameEn: "Synthetic Reference Country", regionName: "Europe" }],
+  });
+  assert.equal(firstCountryImport.recordsCreated, 1);
+  assert.equal(firstCountryImport.recordsUpdated, 0);
+  assert.equal(firstCountryImport.recordsSkipped, 0);
+  assert.equal(firstCountryImport.fieldEvidenceLinks, 4);
+
+  const repeatedCountryImport = await seedCountryReferenceOnClient(client, countrySourceId, {
+    sourceVersion: "fixture-1",
+    evidenceUrl: "https://example.invalid/ci-countries/fixture-1",
+    payloadSha256: "f".repeat(64),
+    records: [{ iso2: "XY", iso3: "XYZ", nameEn: "Synthetic Reference Country", regionName: "Europe" }],
+  });
+  assert.equal(repeatedCountryImport.recordsCreated, 0);
+  assert.equal(repeatedCountryImport.recordsUpdated, 0);
+  assert.equal(repeatedCountryImport.recordsSkipped, 1);
+  assert.equal(repeatedCountryImport.fieldEvidenceLinks, 0);
+  assert.equal(repeatedCountryImport.evidenceRecordId, firstCountryImport.evidenceRecordId);
+
+  const changedCountryImport = await seedCountryReferenceOnClient(client, countrySourceId, {
+    sourceVersion: "fixture-2",
+    evidenceUrl: "https://example.invalid/ci-countries/fixture-2",
+    payloadSha256: "e".repeat(64),
+    records: [{ iso2: "XY", iso3: "XYZ", nameEn: "Synthetic Updated Country", regionName: "Asia" }],
+  });
+  assert.equal(changedCountryImport.recordsCreated, 0);
+  assert.equal(changedCountryImport.recordsUpdated, 1);
+  assert.equal(changedCountryImport.recordsSkipped, 0);
+  assert.equal(changedCountryImport.fieldEvidenceLinks, 4);
+  const countryImportRow = await client.query(
+    "SELECT iso_alpha3, name_en, region_name FROM gia.countries WHERE iso_alpha2 = 'XY'",
+  );
+  assert.deepEqual(countryImportRow.rows[0], {
+    iso_alpha3: "XYZ",
+    name_en: "Synthetic Updated Country",
+    region_name: "Asia",
+  });
+  const countryEvidenceCount = await client.query(
+    "SELECT count(*)::int AS total FROM gia.country_reference_evidence WHERE country_code = 'XY'",
+  );
+  assert.equal(countryEvidenceCount.rows[0]?.total, 8, "Each source snapshot should retain its field provenance");
+  const countryImportRuns = await client.query(
+    "SELECT count(*)::int AS total FROM gia.data_ingestion_runs " +
+    "WHERE source_id = $1 AND connector_key = 'reference.countries-list' AND status = 'succeeded'",
+    [countrySourceId],
+  );
+  assert.equal(countryImportRuns.rows[0]?.total, 3);
 
   const ingestionRunId = await insertId(
     "INSERT INTO gia.data_ingestion_runs (source_id, connector_key, run_kind, status, started_at) " +
@@ -593,7 +666,7 @@ try {
   const overviewMetrics = await (await import("../src/operations.ts")).getIndustryOverviewMetrics(client);
   assert.equal(overviewMetrics.organizationsIndexed, 2, "The original studio and newly published minimal studio should be indexed");
   assert.equal(overviewMetrics.gamesInLibrary, 1);
-  assert.equal(overviewMetrics.countriesCovered, 1);
+  assert.equal(overviewMetrics.countriesCovered, 2, "Country reference import should add a second country");
   assert.equal(overviewMetrics.sourceBackedUpdates30d, 3, "The profile fixture and both candidate publication audit events should be counted");
 
   const spatial = await client.query(

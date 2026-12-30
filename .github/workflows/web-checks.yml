@@ -38,6 +38,7 @@ jobs:
           node --check packages/database/scripts/migrate.mjs
           node --check packages/database/scripts/smoke-test.mjs
           node --check packages/database/scripts/check-wikidata-source.mjs
+          node --check packages/database/scripts/seed-countries.mjs
           npm run wikidata:test
       - name: Lint
         run: npm run lint
@@ -82,6 +83,7 @@ jobs:
         run: |
           node --check packages/database/scripts/migrate.mjs
           node --check packages/database/scripts/smoke-test.mjs
+          node --check packages/database/scripts/seed-countries.mjs
       - name: Apply migrations
         run: npm run db:migrate
       - name: Verify migration checksums and status

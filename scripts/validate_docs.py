@@ -25,6 +25,8 @@ REQUIRED = [
     "docs/engineering/OPERATIONS_DASHBOARD.md",
     "docs/engineering/INDUSTRY_MODULES.md",
     "docs/engineering/ENTITY_PROFILES.md",
+    "docs/engineering/COUNTRY_REFERENCE_DATA.md",
+    "docs/architecture/ADR-0009-country-reference-data.md",
     "docs/architecture/ADR-0008-approved-candidate-publication.md",
     "docs/architecture/ADR-0007-protected-review-inbox.md",
     "docs/architecture/ADR-0005-interactive-world-map.md",
@@ -38,6 +40,9 @@ REQUIRED = [
     "packages/database/migrations/003_source_import_candidates.sql",
     "packages/database/migrations/004_franchise_graph.sql",
     "packages/database/migrations/005_candidate_publication.sql",
+    "packages/database/migrations/006_country_reference_evidence.sql",
+    "packages/database/src/country-reference.ts",
+    "packages/database/scripts/seed-countries.mjs",
     "packages/database/scripts/check-wikidata-source.mjs",
     "LICENSE",
 ]
