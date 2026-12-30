@@ -192,3 +192,19 @@ h1 { margin: 0; font-size: clamp(29px, 3vw, 39px); line-height: 1.1; font-weight
   .profile-list-item { align-items: flex-start; flex-direction: column; gap: 7px; }
   .profile-facts { grid-template-columns: 1fr 1fr; }
 }
+
+.directory-filter-wrap { flex: 1; min-width: 0; }
+.directory-filters { display: grid; gap: 9px; }
+.directory-search-row { display: flex; gap: 8px; width: min(100%, 630px); }
+.directory-search-row .search-main { flex: 1; }
+.directory-filter-row { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.filter-field { display: grid; gap: 5px; min-width: 140px; }
+.filter-field > span { color: #777e85; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; }
+.filter-field .input { height: 34px; min-width: 120px; }
+.filter-reset { min-height: 34px; }
+@media (max-width: 620px) {
+  .directory-search-row { width: 100%; }
+  .directory-filter-row { align-items: stretch; }
+  .filter-field { flex: 1 1 130px; }
+  .filter-reset { align-self: flex-end; }
+}
