@@ -37,7 +37,7 @@ try {
   );
   assert.deepEqual(
     migrations.rows.map((row) => row.migration_id),
-    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql"],
+    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql"],
     "Core, intelligence and source-import migrations must be applied",
   );
 
@@ -461,6 +461,8 @@ try {
     searchGameLineageGames,
     searchGameLineageEvidence,
     listGameLineageForCuration,
+    previewGameLineageImport,
+    importGameLineageBatchOnClient,
   } = await import("../src/game-lineage.ts");
 
   const gameLookup = await searchGameLineageGames("Synthetic CI", client);
@@ -482,6 +484,7 @@ try {
   const approvedPrequel = await reviewGameLineageOnClient(client, {
     relationId: pendingPrequel.id,
     reviewStatus: "approved",
+    reviewerLabel: "CI lineage reviewer",
     reviewNote: "Synthetic approved through the curation service",
   });
   assert.equal(approvedPrequel.reviewStatus, "approved");
@@ -498,6 +501,7 @@ try {
     () => reviewGameLineageOnClient(client, {
       relationId: pendingRemake.id,
       reviewStatus: "approved",
+      reviewerLabel: "CI lineage reviewer",
       reviewNote: "This must remain blocked because the evidence rights are unknown.",
     }),
     (error) => error?.code === "source_policy_blocked",
@@ -508,6 +512,7 @@ try {
   const rejectedRemake = await reviewGameLineageOnClient(client, {
     relationId: pendingRemake.id,
     reviewStatus: "rejected",
+    reviewerLabel: "CI lineage reviewer",
     reviewNote: "The evidence record has no redistribution permission.",
   });
   assert.equal(rejectedRemake.reviewStatus, "rejected");
@@ -515,6 +520,107 @@ try {
   const allCurationItems = await listGameLineageForCuration("all", client);
   assert.equal(allCurationItems.length, 5, "The history view should return pending, approved and rejected relations");
   assert.ok(allCurationItems.some((item) => item.relationKind === "remake" && item.reviewStatus === "rejected"));
+
+  const bulkRows = [
+    {
+      sourceGameId: sequelGameId,
+      targetGameId: gameId,
+      relationKind: "sequel",
+      evidenceRecordId: lineageEvidenceId,
+    },
+    {
+      sourceGameId: sequelGameId,
+      targetGameId: gameId,
+      relationKind: "sequel",
+      evidenceRecordId: lineageEvidenceId,
+    },
+    {
+      sourceGameId: gameId,
+      targetGameId: gameId,
+      relationKind: "other",
+      evidenceRecordId: lineageEvidenceId,
+    },
+    {
+      sourceGameId: gameId,
+      targetGameId: sequelGameId,
+      relationKind: "sequel",
+      evidenceRecordId: lineageEvidenceId,
+    },
+  ];
+  const bulkPreview = await previewGameLineageImport(bulkRows, client);
+  assert.deepEqual(
+    { total: bulkPreview.total, ready: bulkPreview.ready, duplicates: bulkPreview.duplicates, invalid: bulkPreview.invalid },
+    { total: 4, ready: 1, duplicates: 2, invalid: 1 },
+    "Bulk preview must detect valid rows, repeated rows, existing edges and self-relations.",
+  );
+  assert.equal(bulkPreview.approvalBlocked, 0, "Rights-cleared evidence should be marked approval eligible.");
+
+  const importedBatch = await importGameLineageBatchOnClient(client, {
+    batchLabel: "CI verified lineage batch",
+    submittedByLabel: "CI import operator",
+    rows: bulkRows,
+  });
+  assert.equal(importedBatch.total, 4);
+  assert.equal(importedBatch.created, 1);
+  assert.equal(importedBatch.duplicates, 2);
+  assert.equal(importedBatch.invalid, 1);
+
+  const batchAudit = await client.query<{
+    row_status: string;
+    relation_id: string | null;
+    issue_code: string | null;
+  }>(
+    "SELECT row_status, relation_id::text, issue_code FROM gia.game_lineage_import_rows " +
+    "WHERE batch_id = $1::uuid ORDER BY row_number",
+    [importedBatch.batchId],
+  );
+  assert.deepEqual(batchAudit.rows.map((row) => row.row_status), ["created", "duplicate", "invalid", "duplicate"]);
+  assert.ok(batchAudit.rows[0]?.relation_id, "A created import row must link to its pending relation.");
+
+  const batchMetadata = await client.query<{
+    submitted_by_label: string;
+    row_count: number;
+    created_count: number;
+    duplicate_count: number;
+    invalid_count: number;
+  }>(
+    "SELECT submitted_by_label, row_count, created_count, duplicate_count, invalid_count " +
+    "FROM gia.game_lineage_import_batches WHERE id = $1::uuid",
+    [importedBatch.batchId],
+  );
+  assert.deepEqual(batchMetadata.rows[0], {
+    submitted_by_label: "CI import operator",
+    row_count: 4,
+    created_count: 1,
+    duplicate_count: 2,
+    invalid_count: 1,
+  });
+
+  const importedRelationId = batchAudit.rows[0]?.relation_id;
+  assert.ok(importedRelationId);
+  const importedPending = await client.query(
+    "SELECT review_status, import_batch_id::text FROM gia.game_lineage_relations WHERE id = $1::uuid",
+    [importedRelationId],
+  );
+  assert.equal(importedPending.rows[0]?.review_status, "pending");
+  assert.equal(importedPending.rows[0]?.import_batch_id, importedBatch.batchId);
+
+  const approvedImported = await reviewGameLineageOnClient(client, {
+    relationId: importedRelationId,
+    reviewStatus: "approved",
+    reviewerLabel: "CI bulk reviewer",
+    reviewNote: "Approved after checking the linked source evidence.",
+  });
+  assert.equal(approvedImported.reviewStatus, "approved");
+  const reviewerAttribution = await client.query<{ reviewed_by_label: string }>(
+    "SELECT reviewed_by_label FROM gia.game_lineage_relations WHERE id = $1::uuid",
+    [importedRelationId],
+  );
+  assert.equal(reviewerAttribution.rows[0]?.reviewed_by_label, "CI bulk reviewer");
+
+  const afterBulkHistory = await listGameLineageForCuration("all", client);
+  assert.equal(afterBulkHistory.length, 6, "Bulk import should add exactly one new relationship to the review history.");
+  assert.ok(afterBulkHistory.some((item) => item.id === importedRelationId && item.reviewedByLabel === "CI bulk reviewer"));
 
   const platformId = await insertId(
     "INSERT INTO gia.platforms (platform_key, display_name, platform_family) " +
