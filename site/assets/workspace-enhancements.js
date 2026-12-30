@@ -34,7 +34,7 @@
   }
 
   function recordLabel(record) {
-    return record.displayName || record.title || record.name || record.countryName || record.cityName || "Unnamed record";
+    return record.displayName || record.title || record.name || record.countryName || record.cityName || record.cells?.[0] || "Unnamed record";
   }
 
   function recordText(record) {
