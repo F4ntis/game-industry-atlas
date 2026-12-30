@@ -678,15 +678,29 @@ document.addEventListener("click",async event=>{
       setConnectionStatus("offline","Not connected","Configure API address");
       setView("overview");
     }
+    if (action.dataset.action==="run-diagnostics") {
+      try {
+        state.backendUrl=normalizeBackendUrl(document.getElementById("backend-url")?.value);
+        await checkConnection();
+      } catch(error) {
+        state.health=null;
+        state.connectionError=error.message||"Invalid backend address.";
+        setConnectionStatus("offline","Connection failed","Check backend settings");
+      }
+      render();
+    }
     if (action.dataset.action==="test-connection") {
       try {
         state.backendUrl=normalizeBackendUrl(document.getElementById("backend-url")?.value);
         const ok=await checkConnection();
+        render();
         const target=document.getElementById("settings-message");
         if (target) target.innerHTML=ok
           ? '<div class="notice success">Backend responded successfully. Save the address to keep this connection.</div>'
           : '<div class="notice error">'+escapeHtml(state.connectionError||"Connection failed.")+'</div>';
       } catch(error) {
+        state.connectionError=error.message||"Invalid backend address.";
+        render();
         const target=document.getElementById("settings-message");
         if (target) target.innerHTML='<div class="notice error">'+escapeHtml(error.message)+'</div>';
       }
