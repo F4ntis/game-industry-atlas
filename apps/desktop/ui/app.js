@@ -152,7 +152,9 @@ function updatePriceSelectionUi() {
   const count=state.selectedPriceGames.length;
   const label=document.getElementById("price-selection-count");
   const button=document.getElementById("compare-selected-prices");
+  const clearButton=document.getElementById("clear-price-selection");
   if (label) label.textContent=count+" of 10 games selected";
+  if (clearButton) clearButton.disabled=count===0;
   if (button) {
     button.disabled=count===0 || count>10;
     button.textContent=count?"Compare "+count+" selected "+(count===1?"game":"games"):"Compare selected prices";
@@ -247,7 +249,7 @@ function pricesView() {
     '<div class="notice">The standard GG.deals API returns an aggregated lowest official-retail price, not separate Steam, GOG or Epic price rows. The client never requests or displays keyshop prices.</div>'+
     '<div class="toolbar" style="margin-top:16px"><form class="search-form" id="directory-search"><input class="input" name="q" value="'+
     escapeHtml(state.query)+'" maxlength="100" placeholder="Search games for a price check" aria-label="Search games for a price check"><button class="button" type="submit">Search</button></form><label class="price-region-label"><span>Market</span><select class="input" id="price-region">'+regionOptions+'</select></label></div>'+
-    '<div class="price-selection-toolbar"><div><strong id="price-selection-count">0 of 10 games selected</strong><span>Select several games to compare official-retail prices in one request.</span></div><button class="button primary" id="compare-selected-prices" type="button" disabled>Compare selected prices</button></div>'+
+    '<div class="price-selection-toolbar"><div><strong id="price-selection-count">0 of 10 games selected</strong><span>Select several games to compare official-retail prices in one request.</span></div><div class="price-selection-actions"><button class="button subtle" id="clear-price-selection" type="button" disabled>Clear selection</button><button class="button primary" id="compare-selected-prices" type="button" disabled>Compare selected prices</button></div></div>'+
     '<section class="panel" id="directory-panel"><div class="loading-state"><span class="loader"></span><p>Loading games</p></div></section>'+
     '<div id="profile-result" aria-live="polite"></div><div id="price-result" aria-live="polite"></div><div class="price-attribution"><span>Price data provided by GG.deals. Values are refreshed by the provider; check the linked source for the current offer.</span><a class="inline-link" href="https://gg.deals/" target="_blank" rel="noopener noreferrer">GG.deals — data source ↗</a></div>';
 }
@@ -572,6 +574,14 @@ document.addEventListener("click",async event=>{
     if (action.dataset.action==="settings") setView("settings");
     if (action.dataset.action==="retry-directory") loadDirectory(state.view==="prices"?"prices":state.view, state.page);
     if (action.dataset.action==="retry-price-comparison") compareSelectedPrices();
+    if (action.dataset.action==="clear-price-selection") {
+      state.selectedPriceGames=[];
+      requestGates.price.invalidate();
+      const result=document.getElementById("price-result");
+      if (result) result.innerHTML="";
+      document.querySelectorAll("[data-price-select]").forEach(input=>{input.checked=false;input.disabled=false;});
+      updatePriceSelectionUi();
+    }
     if (action.dataset.action==="reset-filters") {
       state.query="";
       state.page=1;
