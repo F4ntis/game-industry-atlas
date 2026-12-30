@@ -94,7 +94,6 @@ function statusClass(status: EditorialStatus) {
 }
 
 export function NewsroomReview() {
-  const [token, setToken] = useState("");
   const [connected, setConnected] = useState(false);
   const [items, setItems] = useState<NewsItem[]>([]);
   const [queueStatus, setQueueStatus] = useState<QueueStatus>("pending_review");
@@ -117,8 +116,7 @@ export function NewsroomReview() {
   const [sourcePublishedAt, setSourcePublishedAt] = useState("");
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
 
-  async function load(nextToken = token, nextStatus: QueueStatus = queueStatus) {
-    if (!nextToken) return;
+  async function load(nextStatus: QueueStatus = queueStatus) {
     setLoading(true);
     setError(null);
     try {
@@ -138,18 +136,13 @@ export function NewsroomReview() {
     }
   }
 
-  async function connect(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (token.trim().length < 32) {
-      setError("Enter the server review token (at least 32 characters).");
-      return;
-    }
-    await load(token.trim(), queueStatus);
+  async function connect(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    await load(queueStatus);
   }
 
   function disconnect() {
     setConnected(false);
-    setToken("");
     setItems([]);
     setQueueStatus("pending_review");
     setEvidenceQuery("");
@@ -237,7 +230,6 @@ export function NewsroomReview() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: "Bearer " + token,
         },
         body: JSON.stringify({
           evidenceRecordId: selectedEvidence.id,
@@ -262,7 +254,7 @@ export function NewsroomReview() {
       setGameResults([]);
       setSelectedGame(null);
       setQueueStatus("pending_review");
-      await load(token, "pending_review");
+      await load("pending_review");
     } catch (createError) {
       setError(createError instanceof Error ? createError.message : "The newsroom item could not be created.");
     } finally {
@@ -279,7 +271,6 @@ export function NewsroomReview() {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          Authorization: "Bearer " + token,
         },
         body: JSON.stringify({
           newsItemId: item.id,
@@ -295,7 +286,7 @@ export function NewsroomReview() {
         delete next[item.id];
         return next;
       });
-      await load(token, queueStatus);
+      await load(queueStatus);
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "The newsroom editorial action could not be completed.");
     } finally {
@@ -343,14 +334,11 @@ export function NewsroomReview() {
 
       {!connected ? (
         <section className="rounded-2xl border border-white/[0.08] bg-[#101014] p-5">
-          <h2 className="text-sm font-medium text-white">Connect to the review server</h2>
-          <p className="mt-1 text-xs leading-relaxed text-zinc-500">The token is kept in component memory only. It is not written to local storage, cookies or the URL.</p>
-          <form onSubmit={connect} className="mt-4 flex max-w-2xl flex-wrap gap-2">
-            <input type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} placeholder="Server review token" className="h-10 min-w-[240px] flex-1 rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none placeholder:text-zinc-700 focus:border-white/20" />
-            <button type="submit" disabled={loading} className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-semibold text-black disabled:opacity-50">
-              {loading ? <LoaderCircle className="size-3.5 animate-spin" /> : null} Connect
-            </button>
-          </form>
+          <h2 className="text-sm font-medium text-white">Authenticated newsroom workspace</h2>
+          <p className="mt-1 text-xs leading-relaxed text-zinc-500">GitHub sign-in is required. Submitters can create drafts; reviewers decide approval and rejection; publishers can publish or withdraw.</p>
+          <button type="button" onClick={() => void connect()} disabled={loading} className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-semibold text-black disabled:opacity-50">
+            {loading ? <LoaderCircle className="size-3.5 animate-spin" /> : null} Load newsroom
+          </button>
         </section>
       ) : (
         <>
@@ -471,7 +459,7 @@ export function NewsroomReview() {
                 <select value={queueStatus} onChange={(event) => {
                   const next = event.target.value as QueueStatus;
                   setQueueStatus(next);
-                  void load(token, next);
+                  void load(next);
                 }} className="h-8 rounded-lg border border-white/[0.08] bg-[#08080b] px-2.5 text-[10px] text-zinc-300 outline-none focus:border-white/20">
                   {STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
