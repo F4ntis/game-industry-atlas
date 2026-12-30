@@ -50,7 +50,7 @@
 - [ ] Official company and game collectors / source connectors.
 - [x] Evidence-backed directed game-to-game lineage model and rights-gated display on both source and target game profiles (sequel, prequel, spin-off, remake, remaster and related kinds).
 - [x] Protected game-lineage curation UI and token-guarded API with searchable game/evidence selection, pending creation, approve/reject decisions and rights checks.
-- [ ] Bulk import workflow for verified game-lineage relationships and reviewer attribution.
+- [x] Protected JSON bulk import for up to 250 lineage rows with dry-run preview, duplicate/invalid detection, transactional pending-only commit, per-row batch audit, and self-declared submitter/reviewer labels.
 - [ ] Full user accounts, reviewer identities, role-based access and audit history. The current review inbox uses one shared server token.
 - [ ] Production tile hosting with an SLA or self-hosted tile stack.
 - [ ] Scheduling and dead-letter monitoring for additional official/company/game connectors.
