@@ -35,20 +35,31 @@ export default async function EntityProfileRoute({ params }: ProfilePageProps) {
     return <ProfileUnavailable reason="database" />;
   }
 
+  let gameProfile = null;
+  let organizationProfile = null;
+
   try {
     if (section === "games") {
-      const profile = await getGameProfile(recordId);
-      return profile ? <GameProfileView profile={profile} /> : <ProfileUnavailable reason="not_found" />;
+      gameProfile = await getGameProfile(recordId);
+    } else {
+      const requiredRole = section === "developers"
+        ? "developer"
+        : section === "publishers"
+          ? "publisher"
+          : undefined;
+      organizationProfile = await getOrganizationProfile(recordId, requiredRole);
     }
-
-    const requiredRole = section === "developers"
-      ? "developer"
-      : section === "publishers"
-        ? "publisher"
-        : undefined;
-    const profile = await getOrganizationProfile(recordId, requiredRole);
-    return profile ? <OrganizationProfileView profile={profile} /> : <ProfileUnavailable reason="not_found" />;
   } catch {
     return <ProfileUnavailable reason="database" />;
   }
+
+  if (section === "games") {
+    return gameProfile
+      ? <GameProfileView profile={gameProfile} />
+      : <ProfileUnavailable reason="not_found" />;
+  }
+
+  return organizationProfile
+    ? <OrganizationProfileView profile={organizationProfile} />
+    : <ProfileUnavailable reason="not_found" />;
 }
