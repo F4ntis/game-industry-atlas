@@ -121,8 +121,7 @@ export function NewsroomReview() {
     setError(null);
     try {
       const response = await fetch("/api/news-editorial?status=" + encodeURIComponent(nextStatus), {
-        headers: { Authorization: "Bearer " + nextToken },
-        cache: "no-store",
+                cache: "no-store",
       });
       const payload = await response.json() as ApiPayload<NewsItem[]>;
       if (!response.ok) throw new Error(payload.message ?? "The newsroom editorial queue could not be loaded.");
