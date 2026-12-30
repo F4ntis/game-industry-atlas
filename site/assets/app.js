@@ -244,8 +244,228 @@
     { name: "Market data", category: "Listed companies and financial observations", status: "review_required", rights: "Commercial use and redistribution must be confirmed" }
   ];
 
-  let snapshot = { organizations: [], games: [], countries: [], cities: [], mapLocations: [], sources: defaultSources, activity: [] };
+  const LOCAL_WORKSPACE_KEY = "gia-local-workspace-v1";
+  const LOCAL_COLLECTIONS = [
+    "organizations", "games", "countries", "cities", "mapLocations",
+    "sources", "activity", "releases", "updates", "awards", "franchises",
+    "financials", "markets", "stores", "newsroom", "reports", "recognition"
+  ];
+  let baseSnapshot = {
+    organizations: [], games: [], countries: [], cities: [], mapLocations: [],
+    sources: defaultSources, activity: []
+  };
+  let snapshot = { ...baseSnapshot };
   let mapInstance = null;
+
+  function readLocalWorkspace() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(LOCAL_WORKSPACE_KEY) || "null");
+      if (parsed && parsed.schemaVersion === 1 && parsed.records && typeof parsed.records === "object") {
+        return parsed;
+      }
+    } catch (error) {
+      console.warn("Local workspace data could not be read.", error);
+    }
+    return { schemaVersion: 1, updatedAt: null, records: {} };
+  }
+
+  function writeLocalWorkspace(workspace) {
+    try {
+      workspace.schemaVersion = 1;
+      workspace.updatedAt = new Date().toISOString();
+      localStorage.setItem(LOCAL_WORKSPACE_KEY, JSON.stringify(workspace));
+      return { ok: true };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : "Local storage is unavailable or full."
+      };
+    }
+  }
+
+  function collectionForSection(slug) {
+    if (slug === "developers" || slug === "publishers") return "organizations";
+    if (slug === "data-sources") return "sources";
+    if (slug === "data-activity") return "activity";
+    return slug;
+  }
+
+  function validLocalId() {
+    return window.crypto?.randomUUID
+      ? window.crypto.randomUUID()
+      : "gia-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  }
+
+  function refreshSnapshotFromLocal() {
+    const local = readLocalWorkspace();
+    snapshot = { ...baseSnapshot };
+
+    for (const key of LOCAL_COLLECTIONS) {
+      const published = Array.isArray(baseSnapshot[key]) ? baseSnapshot[key] : [];
+      const localRows = Array.isArray(local.records[key]) ? local.records[key] : [];
+      snapshot[key] = [...published, ...localRows];
+    }
+
+    const localOrganizations = Array.isArray(local.records.organizations) ? local.records.organizations : [];
+    const localLocations = localOrganizations
+      .filter((record) => Number.isFinite(Number(record.longitude)) && Number.isFinite(Number(record.latitude)))
+      .filter((record) => Number(record.longitude) >= -180 && Number(record.longitude) <= 180)
+      .filter((record) => Number(record.latitude) >= -90 && Number(record.latitude) <= 90)
+      .map((record) => ({
+        id: record.id + "-location",
+        organizationId: record.id,
+        displayName: record.displayName || record.name || "Local organization",
+        cityName: record.cityName || null,
+        countryName: record.countryName || null,
+        countryCode: record.countryCode || null,
+        longitude: Number(record.longitude),
+        latitude: Number(record.latitude),
+        roles: Array.isArray(record.roles) ? record.roles : [],
+        sourceName: "Local workspace"
+      }));
+
+    snapshot.mapLocations = [
+      ...(Array.isArray(baseSnapshot.mapLocations) ? baseSnapshot.mapLocations : []),
+      ...(Array.isArray(local.records.mapLocations) ? local.records.mapLocations : []),
+      ...localLocations
+    ];
+  }
+
+  function createLocalRecord(slug, record) {
+    const workspace = readLocalWorkspace();
+    const collection = collectionForSection(slug);
+    workspace.records[collection] = Array.isArray(workspace.records[collection]) ? workspace.records[collection] : [];
+    const next = { ...record, id: record.id || validLocalId(), local: true };
+    if (collection === "organizations") {
+      const role = slug === "publishers" ? "publisher" : "developer";
+      next.roles = Array.isArray(next.roles) ? [...new Set(next.roles)] : [role];
+      if (!next.roles.includes(role)) next.roles.push(role);
+    }
+    workspace.records[collection].push(next);
+    const saved = writeLocalWorkspace(workspace);
+    if (!saved.ok) return saved;
+    refreshSnapshotFromLocal();
+    renderPage();
+    return { ok: true, record: next };
+  }
+
+  function updateLocalRecord(slug, id, updates) {
+    const workspace = readLocalWorkspace();
+    const collection = collectionForSection(slug);
+    const records = Array.isArray(workspace.records[collection]) ? workspace.records[collection] : [];
+    const index = records.findIndex((record) => record.id === id);
+    if (index < 0) return { ok: false, error: "This record is not stored locally on this device." };
+    records[index] = { ...records[index], ...updates, id, local: true };
+    const saved = writeLocalWorkspace(workspace);
+    if (!saved.ok) return saved;
+    refreshSnapshotFromLocal();
+    renderPage();
+    return { ok: true, record: records[index] };
+  }
+
+  function deleteLocalRecord(slug, id) {
+    const workspace = readLocalWorkspace();
+    const collection = collectionForSection(slug);
+    const records = Array.isArray(workspace.records[collection]) ? workspace.records[collection] : [];
+    const index = records.findIndex((record) => record.id === id);
+    if (index < 0) return { ok: false, error: "This record is not stored locally on this device." };
+    if (collection === "organizations") {
+      const role = slug === "publishers" ? "publisher" : "developer";
+      const remainingRoles = (records[index].roles || []).filter((value) => value !== role);
+      if (remainingRoles.length) records[index] = { ...records[index], roles: remainingRoles };
+      else records.splice(index, 1);
+    } else {
+      records.splice(index, 1);
+    }
+    const saved = writeLocalWorkspace(workspace);
+    if (!saved.ok) return saved;
+    refreshSnapshotFromLocal();
+    renderPage();
+    return { ok: true };
+  }
+
+  function importLocalData(payload) {
+    const incoming = payload && typeof payload === "object"
+      ? (payload.records && typeof payload.records === "object" ? payload.records : payload)
+      : null;
+    if (!incoming) return { ok: false, error: "The selected file is not a valid JSON data export." };
+
+    const workspace = readLocalWorkspace();
+    const allowed = new Set(LOCAL_COLLECTIONS);
+    const nextRecords = {};
+    let imported = 0;
+
+    for (const key of Object.keys(incoming)) {
+      if (!allowed.has(key) || !Array.isArray(incoming[key])) continue;
+      nextRecords[key] = incoming[key].filter((row) => row && typeof row === "object").map((row) => ({
+        ...row,
+        id: row.id || validLocalId(),
+        local: true
+      }));
+      imported += nextRecords[key].length;
+    }
+
+    if (Array.isArray(incoming.developers) || Array.isArray(incoming.publishers)) {
+      const organizations = [...(nextRecords.organizations || workspace.records.organizations || [])];
+      for (const [key, role] of [["developers", "developer"], ["publishers", "publisher"]]) {
+        for (const row of incoming[key] || []) {
+          if (!row || typeof row !== "object") continue;
+          organizations.push({
+            ...row,
+            id: row.id || validLocalId(),
+            roles: [...new Set([...(Array.isArray(row.roles) ? row.roles : []), role])],
+            local: true
+          });
+          imported += 1;
+        }
+      }
+      nextRecords.organizations = organizations;
+      delete nextRecords.developers;
+      delete nextRecords.publishers;
+    }
+
+    if (!imported) return { ok: false, error: "No supported record collections were found in this JSON file." };
+    workspace.records = { ...workspace.records, ...nextRecords };
+    const saved = writeLocalWorkspace(workspace);
+    if (!saved.ok) return saved;
+    refreshSnapshotFromLocal();
+    renderPage();
+    return { ok: true, imported };
+  }
+
+  function exportLocalData() {
+    const workspace = readLocalWorkspace();
+    return JSON.stringify({
+      application: "GAME INDUSTRY ATLAS",
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      records: workspace.records
+    }, null, 2);
+  }
+
+  window.GIAWorkspace = {
+    getLocalRecords(slug) {
+      const workspace = readLocalWorkspace();
+      const collection = collectionForSection(slug);
+      const rows = Array.isArray(workspace.records[collection]) ? workspace.records[collection] : [];
+      return slug === "developers"
+        ? rows.filter((record) => (record.roles || []).includes("developer"))
+        : slug === "publishers"
+          ? rows.filter((record) => (record.roles || []).includes("publisher"))
+          : rows;
+    },
+    addRecord: createLocalRecord,
+    updateRecord: updateLocalRecord,
+    deleteRecord: deleteLocalRecord,
+    importData: importLocalData,
+    exportData: exportLocalData,
+    clearLocalData() {
+      localStorage.removeItem(LOCAL_WORKSPACE_KEY);
+      refreshSnapshotFromLocal();
+      renderPage();
+      return { ok: true };
+    }
+  };
 
   function parseRoute() {
     const raw = window.location.hash.slice(1) || "/";
@@ -465,15 +685,43 @@
 
   function tableMarkup(config, rows, slug) {
     const filteredRows = rows.map((row) => recordCells(row, slug));
+    const localRows = rows.filter((row) => row.local).length;
+    const toolbar = `
+      <div class="directory-local-tools">
+        <span class="local-storage-note">LOCAL WORKSPACE · saved on this device</span>
+        <button class="small-button" type="button" data-local-add="${escapeHtml(slug)}">+ Add record</button>
+        <button class="small-button" type="button" data-local-import>Import JSON</button>
+        <button class="small-button" type="button" data-local-export>Export JSON</button>
+      </div>`;
     return `
-      <div class="directory-panel">
-        <div class="directory-head"><div><div class="directory-title">Records</div><div class="directory-count">${filteredRows.length.toLocaleString("en-US")} records in this snapshot</div></div></div>
+      <div class="directory-panel" data-directory="${escapeHtml(slug)}">
+        <div class="directory-head">
+          <div>
+            <div class="directory-title">Records</div>
+            <div class="directory-count">${filteredRows.length.toLocaleString("en-US")} records · ${localRows.toLocaleString("en-US")} saved locally</div>
+          </div>
+          ${toolbar}
+        </div>
         <div class="table-wrap">
           ${filteredRows.length ? `
-            <table class="data-table"><thead><tr>${config.columns.map((column) => '<th>' + escapeHtml(column) + '</th>').join("")}</tr></thead>
-            <tbody>${filteredRows.map((cells) => '<tr>' + config.columns.map((_, index) => '<td>' + escapeHtml(cells[index] ?? "Not disclosed") + '</td>').join("") + '</tr>').join("")}</tbody></table>
+            <table class="data-table">
+              <thead><tr>${config.columns.map((column) => '<th>' + escapeHtml(column) + '</th>').join("")}<th scope="col">Local actions</th></tr></thead>
+              <tbody>${rows.map((row, rowIndex) => {
+                const cells = filteredRows[rowIndex];
+                const actions = row.local
+                  ? '<button class="row-action" type="button" data-local-edit="' + escapeHtml(row.id) + '" data-local-section="' + escapeHtml(slug) + '">Edit</button><button class="row-action danger" type="button" data-local-delete="' + escapeHtml(row.id) + '" data-local-section="' + escapeHtml(slug) + '">Delete</button>'
+                  : '<span class="row-origin">Published</span>';
+                return '<tr data-record-id="' + escapeHtml(row.id || "") + '">' + config.columns.map((_, index) => '<td>' + escapeHtml(cells[index] ?? "Not disclosed") + '</td>').join("") + '<td class="table-actions">' + actions + '</td></tr>';
+              }).join("")}</tbody>
+            </table>
           ` : `
-            <div class="empty-state"><div class="empty-icon">${icon(config.icon)}</div><h3>${escapeHtml(config.emptyTitle)}</h3><p>${escapeHtml(config.emptyDescription)}</p><a href="${REPO_URL}/blob/main/docs/engineering/GITHUB_PAGES.md" target="_blank" rel="noreferrer">How the static preview works ↗</a></div>
+            <div class="empty-state">
+              <div class="empty-icon">${icon(config.icon)}</div>
+              <h3>${escapeHtml(config.emptyTitle)}</h3>
+              <p>${escapeHtml(config.emptyDescription)}</p>
+              <p class="local-empty-note">You can add your own records here. They are stored locally and are not published to the public database.</p>
+              <button class="small-button" type="button" data-local-add="${escapeHtml(slug)}">+ Add the first record</button>
+            </div>
           `}
         </div>
       </div>`;
@@ -771,20 +1019,25 @@
       const response = await fetch(DATA_URL, { cache: "no-cache", headers: { Accept: "application/json" } });
       if (!response.ok) throw new Error("snapshot unavailable");
       const data = await response.json();
-      if (data && data.schemaVersion === 1) {
-        snapshot = {
-          organizations: Array.isArray(data.organizations) ? data.organizations : [],
-          games: Array.isArray(data.games) ? data.games : [],
-          countries: Array.isArray(data.countries) ? data.countries : [],
-          cities: Array.isArray(data.cities) ? data.cities : [],
-          mapLocations: Array.isArray(data.mapLocations) ? data.mapLocations : [],
-          sources: Array.isArray(data.sources) ? data.sources : defaultSources,
-          activity: Array.isArray(data.activity) ? data.activity : []
-        };
-      }
-    } catch {
-      snapshot = { organizations: [], games: [], countries: [], cities: [], mapLocations: [], sources: defaultSources, activity: [] };
+      if (!data || data.schemaVersion !== 1) throw new Error("unsupported snapshot schema");
+      baseSnapshot = {
+        ...data,
+        organizations: Array.isArray(data.organizations) ? data.organizations : [],
+        games: Array.isArray(data.games) ? data.games : [],
+        countries: Array.isArray(data.countries) ? data.countries : [],
+        cities: Array.isArray(data.cities) ? data.cities : [],
+        mapLocations: Array.isArray(data.mapLocations) ? data.mapLocations : [],
+        sources: Array.isArray(data.sources) ? data.sources : defaultSources,
+        activity: Array.isArray(data.activity) ? data.activity : []
+      };
+    } catch (error) {
+      console.warn("Public snapshot is not available; starting with an empty local workspace.", error);
+      baseSnapshot = {
+        organizations: [], games: [], countries: [], cities: [], mapLocations: [],
+        sources: defaultSources, activity: []
+      };
     }
+    refreshSnapshotFromLocal();
   }
 
   document.addEventListener("click", (event) => {
