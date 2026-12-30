@@ -34,6 +34,8 @@ REQUIRED = [
     "packages/database/migrations/001_core.sql",
     "packages/database/migrations/002_industry_intelligence.sql",
     "packages/database/migrations/003_source_import_candidates.sql",
+    "packages/database/migrations/004_franchise_graph.sql",
+    "packages/database/migrations/005_candidate_publication.sql",
     "LICENSE",
 ]
 ERRORS: list[str] = []
