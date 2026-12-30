@@ -295,7 +295,7 @@ function settingsItem(title,detail) {
 function diagnosticItem(title,status,detail) {
   const labels={
     connected:"Connected",configured:"Configured",not_configured:"Not configured",
-    unavailable:"Unavailable",degraded:"Degraded",unknown:"Not checked"
+    unavailable:"Unavailable",degraded:"Degraded",checking:"Checking",unknown:"Not checked"
   };
   const color=status==="connected"||status==="configured"?"online":
     status==="unavailable"||status==="degraded"?"offline":
@@ -304,7 +304,8 @@ function diagnosticItem(title,status,detail) {
 }
 function settingsView() {
   const diagnostics=buildBackendDiagnostics(state.health);
-  const apiStatus=!state.backendUrl?"not_configured":
+  const apiStatus=state.healthChecking?"checking":
+    !state.backendUrl?"not_configured":
     state.health?diagnostics.apiStatus:
     state.connectionError?"unavailable":"unknown";
   const apiDetail=(state.backendUrl||"No backend address has been saved.")+
