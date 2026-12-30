@@ -6,6 +6,16 @@ The dashboard's industry modules are database-backed, read-only views. They do n
 
 The pages are part of the Next.js dashboard and use server-side query services from `@gia/database/operations`. The current milestone adds query, filter and pagination paths for data already imported into PostgreSQL. It does not install or activate third-party data feeds.
 
+## Franchises and game lineage
+
+The Franchises page reads `gia.game_franchises` and `gia.franchise_game_relations`, introduced by migration `004_franchise_graph.sql`.
+
+A franchise record has a canonical name, a stable key, a franchise kind, an optional parent franchise, an optional public website and mandatory source evidence. Each franchise-to-game relation has an explicit relation kind (main entry, sequel, prequel, spin-off, remake, remaster, expansion, collection, crossover or other), optional sequence order and mandatory source evidence.
+
+The public directory requires both the franchise identity evidence and each displayed game relation to have `rights_status = 'allowed'` and a source with `redistribution_status = 'allowed'`. First and latest release dates are derived only from releases whose own evidence and source are also allowed. The page never groups games based on title similarity, shared publisher or an inferred universe.
+
+The query service returns the number of source-backed related games and the relation types represented. It is read-only: the dashboard does not create franchise records or relationships. A future curator/import workflow will be needed to maintain the graph.
+
 ## Release calendar
 
 The Release calendar reads `gia.game_releases`, `gia.games`, `gia.platforms`, `gia.countries`, `gia.evidence_records` and `gia.data_sources`.
