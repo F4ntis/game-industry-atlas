@@ -26,13 +26,15 @@ GitHub Pages is a static host. It serves the dashboard interface, CSS, browser-s
 The following features work in the Pages build:
 - navigation across all product modules;
 - browser-side search of module names and any published studio, publisher, game, country or city records;
-- directory filter controls, sortable table columns and CSV export for records included in the static snapshot;
+- device-local record creation, editing and deletion in the directory modules;
+- JSON import and export for moving local records between devices, plus CSV export for the currently filtered table;
+- directory filters, sortable columns and global search across published and local records;
 - interactive map navigation, zoom and rendering of reviewed public locations included in the snapshot;
 - source-status and data-activity views based on the snapshot.
 
 The current snapshot intentionally contains empty organization, game, country, city and map-location arrays. The PostgreSQL database has not yet been populated with reviewed catalogue records. The website displays explicit empty states rather than fabricated records. Search can still find the available modules; record search and CSV export become useful when reviewed records are published into the snapshot.
 
-GitHub Pages cannot run the Next.js Node.js server, dynamic API routes, PostgreSQL/PostGIS queries or background workers. Consequently, the Pages build cannot provide live database writes, real-time API results, automated ingestion or the server-backed directory APIs. Those remain in the canonical application and require separate hosting.
+GitHub Pages cannot run the Next.js Node.js server, dynamic API routes, PostgreSQL/PostGIS queries or background workers. Consequently, the Pages build cannot provide shared database writes, live provider results, authentication, protected moderation, automated ingestion or server-backed publication. Those require separate hosting. Device-local CRUD is deliberately separate from canonical server records.
 
 The full server-backed application still consists of:
 - a Node.js host for the Next.js application and API;
@@ -48,7 +50,7 @@ The static workspace is also an installable Progressive Web App (PWA). The root 
 
 On desktop, open the deployed Pages URL in Microsoft Edge or Google Chrome and use the browser's **Install this site as an app / Install page as app** command. The installed app opens in a standalone window. The README contains browser-specific menu instructions.
 
-The service worker caches only same-origin public application files and the public JSON snapshot. It deliberately bypasses non-GET requests, requests carrying Authorization, credentialed requests and `/api/` paths. It does not cache cross-origin map tiles/styles. Offline mode therefore supports the application shell and last successfully loaded public snapshot; sign-in, live backend operations and map tiles still need a network connection.
+The service worker caches only same-origin public application files and the public JSON snapshot. User-created records are saved by the browser's local storage API and are not part of the service-worker cache. It deliberately bypasses non-GET requests, requests carrying Authorization, credentialed requests and `/api/` paths. It does not cache cross-origin map tiles/styles. Offline mode therefore supports the application shell and last successfully loaded public snapshot; sign-in, live backend operations and map tiles still need a network connection.
 
 The PWA is not a native Windows `.exe` installer. A signed native package would be a separate Tauri-based distribution project. Before Pages is enabled and deployed, the install link in the README is a target URL rather than a working download.
 
@@ -79,7 +81,7 @@ The `.github/workflows/pages.yml` workflow:
 1. checks out the repository;
 2. copies the existing project logo into the artifact;
 3. validates local references, dashboard routes, accessibility basics, CSS, snapshot JSON and sitemap;
-4. runs `node --check` on the browser application and the client-side search/sort/export layer;
+4. runs `node --check` on the browser application, search/sort/export layer and local record manager;
 5. uploads `site/` as a Pages artifact;
 6. checks whether a Pages site is configured, warning and skipping deployment when it is not;
 7. deploys on pushes or manual workflow runs from `main` when Pages is enabled, never on pull requests.
