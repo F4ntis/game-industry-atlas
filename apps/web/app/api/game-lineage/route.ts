@@ -7,6 +7,8 @@ import {
   searchGameLineageGames,
   searchGameLineageEvidence,
   reviewGameLineage,
+  previewGameLineageImport,
+  importGameLineageBatch,
   type GameLineageReviewStatus,
   type GameLineageKind,
 } from "@gia/database/game-lineage";
@@ -47,18 +49,18 @@ function hasSameOrigin(request: Request) {
   return !origin || origin === new URL(request.url).origin;
 }
 
-async function parseBody(request: Request): Promise<Record<string, unknown> | Response> {
+async function parseBody(request: Request, maxBytes = 8_192): Promise<Record<string, unknown> | Response> {
   const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (contentLength > 8_192) {
-    return Response.json({ error: "invalid_request", message: "Request body must be 8 KiB or smaller." }, {
+  if (contentLength > maxBytes) {
+    return Response.json({ error: "invalid_request", message: "Request body exceeds the allowed size." }, {
       status: 400, headers: noStore,
     });
   }
 
   try {
     const raw = await request.text();
-    if (Buffer.byteLength(raw, "utf8") > 8_192) {
-      return Response.json({ error: "invalid_request", message: "Request body must be 8 KiB or smaller." }, {
+    if (Buffer.byteLength(raw, "utf8") > maxBytes) {
+      return Response.json({ error: "invalid_request", message: "Request body exceeds the allowed size." }, {
         status: 400, headers: noStore,
       });
     }
@@ -87,7 +89,7 @@ function errorResponse(error: unknown) {
   if (error instanceof GameLineageCurationError) {
     const status = error.code === "relation_not_found" || error.code === "game_not_found" || error.code === "evidence_not_found"
       ? 404
-      : error.code === "invalid_request" || error.code === "invalid_relation_kind"
+      : error.code === "invalid_request" || error.code === "invalid_relation_kind" || error.code === "invalid_import"
         ? 400
         : 409;
     return Response.json({ error: error.code, message: error.message }, { status, headers: noStore });
@@ -162,10 +164,23 @@ export async function POST(request: Request) {
   const failure = authorizedRequest(request);
   if (failure) return failure;
 
-  const body = await parseBody(request);
+  const body = await parseBody(request, 256 * 1024);
   if (body instanceof Response) return body;
 
   try {
+    if (body.mode === "bulk_preview") {
+      const data = await previewGameLineageImport(body.rows);
+      return Response.json({ data }, { status: 200, headers: noStore });
+    }
+    if (body.mode === "bulk_commit") {
+      const data = await importGameLineageBatch({
+        batchLabel: typeof body.batchLabel === "string" ? body.batchLabel : "",
+        submittedByLabel: typeof body.submittedByLabel === "string" ? body.submittedByLabel : "",
+        rows: body.rows,
+      });
+      return Response.json({ data }, { status: 201, headers: noStore });
+    }
+
     const created = await createPendingGameLineage({
       sourceGameId: typeof body.sourceGameId === "string" ? body.sourceGameId : "",
       targetGameId: typeof body.targetGameId === "string" ? body.targetGameId : "",
@@ -195,6 +210,7 @@ export async function PATCH(request: Request) {
     const data = await reviewGameLineage({
       relationId: typeof body.relationId === "string" ? body.relationId : "",
       reviewStatus: body.reviewStatus,
+      reviewerLabel: typeof body.reviewerLabel === "string" ? body.reviewerLabel : "",
       reviewNote: typeof body.reviewNote === "string" ? body.reviewNote : null,
     });
     return Response.json({ data }, { status: 200, headers: noStore });
