@@ -10,7 +10,7 @@ test("builds the v2 SPARQL query for video game developers and publishers", () =
 
   assert.match(query, /wd:Q210167/);
   assert.match(query, /wd:Q1137109/);
-  assert.match(query, /LANG\\(\\?candidateLabel\\) = "en"/);
+  assert.ok(query.includes('FILTER(LANG(?candidateLabel) = "en")'));
   assert.ok(query.includes("GROUP BY ?item"));
   assert.match(query, /ORDER BY STR\(\?item\)/);
   assert.match(query, /LIMIT 120/);
