@@ -1070,15 +1070,18 @@
     const published = baseSnapshot.mode === "static-published" && Boolean(baseSnapshot.generatedAt);
     const date = baseSnapshot.generatedAt ? new Date(baseSnapshot.generatedAt) : null;
     const validDate = date && Number.isFinite(date.getTime());
+    const truncated = Object.values(baseSnapshot.truncated || {}).some(Boolean);
     label.textContent = published ? "PUBLIC DATA" : "PREVIEW DATA";
     if (validDate) {
-      time.textContent = "Updated " + new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+      time.textContent = "Updated " + new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date)
+        + (truncated ? " · Partial catalogue" : "");
       status.title = "Snapshot generated " + date.toISOString() + ". Scheduled publication interval: 30 minutes.";
     } else {
       time.textContent = "Awaiting first publication";
       status.title = "This is the checked-in static preview. No generated database snapshot has been published yet.";
     }
-    status.dataset.state = snapshotRefreshState === "error" ? "warning" : snapshotRefreshState;
+    status.dataset.state = snapshotRefreshState === "error" || truncated ? "warning" : snapshotRefreshState;
+    if (truncated) status.title += " One or more collections reached their export limit; see snapshot metadata for details.";
     if (snapshotRefreshState === "error") status.title += " Latest refresh attempt failed; the last available snapshot is kept.";
   }
 
