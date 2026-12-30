@@ -779,6 +779,10 @@ try {
   );
   assert.equal(descriptionEvidenceCount.rows[0]?.total, 0,
     "A stale proposal must not attach field evidence to the newer description.");
+  await client.query(
+    "UPDATE gia.organization_units SET description = 'A synthetic test studio used only by the database smoke suite.' WHERE id = $1::uuid",
+    [studioId],
+  );
 
   const changedOfficialSnapshot = {
     ...officialPageSnapshot,
