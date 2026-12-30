@@ -8,7 +8,6 @@ import {
   LoaderCircle,
   Newspaper,
   RefreshCw,
-  Search,
   ShieldCheck,
   XCircle,
 } from "lucide-react";
@@ -387,7 +386,7 @@ export function NewsroomReview() {
                     </div>
                     <div className="mt-1 break-all text-[9px] text-zinc-500">{selectedEvidence.evidenceUrl}</div>
                     {selectedEvidence.factualNote ? <p className="mt-2 text-[9px] leading-relaxed text-zinc-600">{selectedEvidence.factualNote}</p> : null}
-                    <button type="button" onClick={() => { setSelectedEvidence(null); setEvidenceRecordId(""); setEvidenceQuery(""); }} className="mt-2 text-[9px] text-zinc-500 underline">Clear selected evidence</button>
+                    <button type="button" onClick={() => { setSelectedEvidence(null); setEvidenceQuery(""); }} className="mt-2 text-[9px] text-zinc-500 underline">Clear selected evidence</button>
                   </div>
                 ) : evidenceResults.length ? (
                   <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-white/[0.06] bg-[#08080b] p-1">
