@@ -132,6 +132,8 @@ jobs:
         run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
       - name: Validate desktop release metadata
         run: npm run validate:app
+      - name: Test desktop client
+        run: npm run desktop:test
       - name: Build and attach installer to GitHub Release
         uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # action-v1.0.1
         env:
