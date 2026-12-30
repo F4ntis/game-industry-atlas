@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.6] - 2026-12-30
+
+### Added
+- Explicit publication of human-approved Wikidata organization candidates as minimal canonical organizations.
+- Source/evidence rights checks, idempotent publication, existing-organization linking, role evidence and audit records.
+- Review inbox search for existing organizations before approval.
+- Integration coverage for source-policy blocking, linking, creation and publication retries.
+
+### Data quality
+- Publication never promotes unverified country, inception, website, legal-entity or office-location claims.
+- New organizations retain an unknown operating status and receive no inferred map point.
+
 ## [0.9.5] - 2026-12-30
 
 ### Added
