@@ -97,3 +97,8 @@ test("returns an empty CSV for an empty export and rejects malformed rows",()=>{
   assert.equal(buildCsv([]),"");
   assert.throws(()=>buildCsv([null]),/rows must be arrays/);
 });
+
+test("neutralizes formula prefixes after a byte-order mark",()=>{
+  const value=String.fromCharCode(0xFEFF)+"=1+1";
+  assert.equal(buildCsv([[value]]),'"'+ "'"+value +'"');
+});
