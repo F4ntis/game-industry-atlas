@@ -223,6 +223,84 @@ export async function reviewGameLineage(
   }
 }
 
+export type GameLineageGameOption = {
+  id: string;
+  title: string;
+  slug: string | null;
+};
+
+export type GameLineageEvidenceOption = {
+  id: string;
+  evidenceUrl: string;
+  rightsStatus: string;
+  sourceName: string;
+  sourceEnabled: boolean;
+  redistributionStatus: string;
+  sourcePolicyReviewed: boolean;
+};
+
+export async function searchGameLineageGames(
+  query: string,
+  pool: Pool = getDatabasePool(),
+): Promise<GameLineageGameOption[]> {
+  const normalized = query.trim();
+  if (normalized.length < 2 || normalized.length > 100) {
+    throw new GameLineageCurationError("invalid_request", "Game search requires 2–100 characters.");
+  }
+  const result = await pool.query<{ id: string; canonical_title: string; canonical_slug: string | null }>(
+    "SELECT id, canonical_title, canonical_slug FROM gia.games " +
+    "WHERE canonical_title ILIKE $1 OR COALESCE(canonical_slug, '') ILIKE $1 " +
+    "ORDER BY canonical_title, id LIMIT 15",
+    ["%" + normalized.replace(/[\\%_]/g, "\\\\export async function listGameLineageForCuration(
+  status: GameLineageReviewStatus | "all" = "pending",") + "%"],
+  );
+  return result.rows.map((row) => ({
+    id: row.id,
+    title: row.canonical_title,
+    slug: row.canonical_slug,
+  }));
+}
+
+export async function searchGameLineageEvidence(
+  query: string,
+  pool: Pool = getDatabasePool(),
+): Promise<GameLineageEvidenceOption[]> {
+  const normalized = query.trim();
+  if (normalized.length < 2 || normalized.length > 200) {
+    throw new GameLineageCurationError("invalid_request", "Evidence search requires 2–200 characters.");
+  }
+  const result = await pool.query<{
+    id: string;
+    evidence_url: string;
+    rights_status: string;
+    source_name: string;
+    source_enabled: boolean;
+    redistribution_status: string;
+    policy_reviewed_at: Date | null;
+  }>(
+    "SELECT evidence.id, evidence.evidence_url, evidence.rights_status, " +
+    "source.display_name AS source_name, source.enabled AS source_enabled, " +
+    "source.redistribution_status, source.policy_reviewed_at " +
+    "FROM gia.evidence_records evidence " +
+    "JOIN gia.data_sources source ON source.id = evidence.source_id " +
+    "WHERE evidence.evidence_url ILIKE $1 " +
+    "OR COALESCE(evidence.source_external_id, '') ILIKE $1 " +
+    "OR COALESCE(evidence.factual_note, '') ILIKE $1 " +
+    "ORDER BY evidence.observed_at DESC NULLS LAST, evidence.id LIMIT 15",
+    ["%" + normalized.replace(/[\\%_]/g, "\\\\export async function listGameLineageForCuration(
+  status: GameLineageReviewStatus | "all" = "pending",") + "%"],
+  );
+  return result.rows.map((row) => ({
+    id: row.id,
+    evidenceUrl: row.evidence_url,
+    rightsStatus: row.rights_status,
+    sourceName: row.source_name,
+    sourceEnabled: row.source_enabled,
+    redistributionStatus: row.redistribution_status,
+    sourcePolicyReviewed: row.policy_reviewed_at !== null,
+  }));
+}
+
 export async function listGameLineageForCuration(
   status: GameLineageReviewStatus | "all" = "pending",
   pool: Pool = getDatabasePool(),
