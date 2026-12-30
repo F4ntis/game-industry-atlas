@@ -53,14 +53,14 @@ The database smoke test covers:
 
 ## Protected curation workflow
 
-The dashboard route \`/lineage-review\` provides the protected operator workflow. It uses the server-only \`GIA_REVIEW_TOKEN\` shared with the organization candidate review tools. The browser keeps the token in component memory and sends it in the bearer authorization header.
+The dashboard route `/lineage-review` provides the protected operator workflow. It uses the server-only `GIA_REVIEW_TOKEN` shared with the organization candidate review tools. The browser keeps the token in component memory and sends it in the bearer authorization header.
 
-The API is \`/api/game-lineage\`:
-- \`GET ?lookup=games&q=...\` searches canonical game titles and slugs (2–100 characters, maximum 15 results).
-- \`GET ?lookup=evidence&q=...\` searches evidence URLs, source IDs and factual notes (2–200 characters, maximum 15 results).
-- \`GET ?status=pending|approved|rejected|all\` lists up to 200 relationships with game titles and their evidence/source policy state.
-- \`POST\` creates a pending relationship using selected game and evidence UUIDs.
-- \`PATCH\` changes one pending relationship to approved or rejected and accepts an optional review note.
+The API is `/api/game-lineage`:
+- `GET ?lookup=games&q=...` searches canonical game titles and slugs (2–100 characters, maximum 15 results).
+- `GET ?lookup=evidence&q=...` searches evidence URLs, source IDs and factual notes (2–200 characters, maximum 15 results).
+- `GET ?status=pending|approved|rejected|all` lists up to 200 relationships with game titles and their evidence/source policy state.
+- `POST` creates a pending relationship using selected game and evidence UUIDs.
+- `PATCH` changes one pending relationship to approved or rejected and accepts an optional review note.
 
 Creation does not publish or expose a relationship. Approval locks the relation, evidence record and source row in one transaction, then re-checks evidence rights, source enabled state, redistribution permission and policy-review timestamp. Rejected relations can be rejected regardless of rights state. A second review attempt conflicts instead of silently rewriting a previous decision.
 
