@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.11] - 2026-12-30
+
+### Added
+- Review history filters for pending, approved, rejected and all game-lineage relations.
+- Read-only display of previous decisions, review timestamps and reviewer notes.
+- Integration coverage for listing the complete lineage moderation history.
+
 ## [0.9.10] - 2026-12-30
 
 ### Added
