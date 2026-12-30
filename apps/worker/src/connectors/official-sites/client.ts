@@ -333,18 +333,19 @@ export function extractOfficialPageMetadata(html: string, pageUrl: string): Offi
   };
 }
 
-export async function fetchOfficialPageMetadata(
-  pageUrl: string,
-  sourceBaseUrl: string,
-): Promise<OfficialPageMetadata & { pageUrl: string; contentSha256: string }> {
-  const page = validateOfficialPageUrl(pageUrl, sourceBaseUrl);
-  const origin = new URL(sourceBaseUrl).origin;
-  const robotsUrl = origin + "/robots.txt";
-  const robotsResponse = await requestText(robotsUrl, MAX_ROBOTS_BYTES);
-  if (robotsResponse.statusCode !== 200 || !["text/plain", "application/octet-stream"].includes(robotsResponse.contentType)) {
-    throw new OfficialSiteError("robots.txt could not be verified; the page request was not attempted", "robots_unavailable");
+async function fetchRobotsPolicy(sourceBaseUrl: string): Promise<RobotsPolicy> {
+  const robotsUrl = new URL("/robots.txt", sourceBaseUrl).toString();
+  const response = await requestText(robotsUrl, MAX_ROBOTS_BYTES);
+  if (response.statusCode !== 200 || !["text/plain", "application/octet-stream"].includes(response.contentType)) {
+    throw new OfficialSiteError("robots.txt could not be verified; page requests were not attempted", "robots_unavailable");
   }
-  const policy = parseRobotsTxt(robotsResponse.body);
+  return parseRobotsTxt(response.body);
+}
+
+async function fetchPageWithPolicy(
+  page: string,
+  policy: RobotsPolicy,
+): Promise<OfficialPageMetadata & { pageUrl: string; contentSha256: string }> {
   const pathname = new URL(page).pathname;
   if (!isRobotsPathAllowed(policy, pathname)) {
     throw new OfficialSiteError("robots.txt does not allow this page", "robots_disallowed");
@@ -367,4 +368,34 @@ export async function fetchOfficialPageMetadata(
     ...metadata,
     contentSha256: createHash("sha256").update(response.body, "utf8").digest("hex"),
   };
+}
+
+export async function fetchOfficialPagesMetadata(
+  pageUrls: string[],
+  sourceBaseUrl: string,
+): Promise<Array<OfficialPageMetadata & { pageUrl: string; contentSha256: string }>> {
+  if (!Array.isArray(pageUrls) || pageUrls.length < 1 || pageUrls.length > 10) {
+    throw new OfficialSiteError("A discovery run must contain between 1 and 10 explicit page URLs", "invalid_request");
+  }
+  const pages = pageUrls.map((value) => validateOfficialPageUrl(value, sourceBaseUrl));
+  if (new Set(pages).size !== pages.length) {
+    throw new OfficialSiteError("A discovery run cannot contain duplicate page URLs", "invalid_request");
+  }
+
+  // Fetch robots.txt once, then observe each permitted page in sequence. The
+  // crawl delay is applied before every page request, not just the first one.
+  const policy = await fetchRobotsPolicy(sourceBaseUrl);
+  const observations = [];
+  for (const page of pages) {
+    observations.push(await fetchPageWithPolicy(page, policy));
+  }
+  return observations;
+}
+
+export async function fetchOfficialPageMetadata(
+  pageUrl: string,
+  sourceBaseUrl: string,
+): Promise<OfficialPageMetadata & { pageUrl: string; contentSha256: string }> {
+  const results = await fetchOfficialPagesMetadata([pageUrl], sourceBaseUrl);
+  return results[0];
 }
