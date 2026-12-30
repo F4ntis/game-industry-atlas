@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.9.7] - 2026-12-30
+
+### Added
+- Daily and manually triggered GitHub Actions workflow for Wikidata developer/publisher candidate discovery.
+- Database migration and source-rights preflight before scheduled staging; missing secrets, schema or source approval safely skip writes.
+- Repository documentation and validation for the discovery workflow.
+
+### Operations
+- Candidate discovery remains a staging-only operation. It does not publish organizations or run production migrations.
+
 ## [0.9.6] - 2026-12-30
 
 ### Added

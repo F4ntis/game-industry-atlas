@@ -463,7 +463,7 @@ export async function publishApprovedImportCandidateOnClient(
     "FROM gia.source_import_candidates candidate " +
     "JOIN gia.data_sources source ON source.id = candidate.source_id " +
     "JOIN gia.evidence_records evidence ON evidence.id = candidate.evidence_record_id " +
-    "WHERE candidate.id = $1::uuid FOR UPDATE OF candidate",
+    "WHERE candidate.id = $1::uuid FOR UPDATE OF candidate, source, evidence",
     [candidateId],
   );
   const candidate = selected.rows[0];
