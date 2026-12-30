@@ -123,6 +123,7 @@ const requiredDatabaseFiles = [
   "migrations/016_official_field_proposals.sql",
   "migrations/017_user_accounts_and_roles.sql",
   "migrations/018_news_editorial_actor_identity.sql",
+  "migrations/019_wikidata_candidate_review_identity.sql",
   "src/external-candidates.ts",
   "src/external-publication.ts",
   "src/source-governance.ts",
@@ -330,7 +331,7 @@ const migrationDirectory = path.join(database, "migrations");
 if (fs.existsSync(migrationDirectory)) {
   const migrations = fs.readdirSync(migrationDirectory).filter((name) => name.endsWith(".sql")).sort();
   if (
-    migrations.length !== 18 ||
+    migrations.length !== 19 ||
     migrations[0] !== "001_core.sql" ||
     migrations[1] !== "002_industry_intelligence.sql" ||
     migrations[2] !== "003_source_import_candidates.sql" ||
@@ -346,14 +347,17 @@ if (fs.existsSync(migrationDirectory)) {
     migrations[12] !== "013_external_entity_candidate_canonical_publication.sql" ||
     migrations[13] !== "014_data_source_policy_governance.sql" ||
     migrations[14] !== "015_official_page_discovery.sql" ||
-    migrations[15] !== "016_official_field_proposals.sql" ||\n    migrations[16] !== "017_user_accounts_and_roles.sql" ||\n    migrations[17] !== "018_news_editorial_actor_identity.sql"
+    migrations[15] !== "016_official_field_proposals.sql" ||
+    migrations[16] !== "017_user_accounts_and_roles.sql" ||
+    migrations[17] !== "018_news_editorial_actor_identity.sql" ||
+    migrations[18] !== "019_wikidata_candidate_review_identity.sql"
   ) {
-    errors.push("Expected exactly eighteen ordered foundation SQL migrations");
+    errors.push("Expected exactly nineteen ordered foundation SQL migrations");
   }
   for (const name of migrations) {
     if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(name)) errors.push("Invalid migration filename: " + name);
     const sql = fs.readFileSync(path.join(migrationDirectory, name), "utf8");
-    if (!/\\b(?:CREATE TABLE|ALTER TABLE) gia\\./i.test(sql)) errors.push("Migration contains no gia schema changes: " + name);
+    if (!/\b(?:CREATE TABLE|ALTER TABLE) gia\./i.test(sql)) errors.push("Migration contains no gia schema changes: " + name);
   }
 }
 
