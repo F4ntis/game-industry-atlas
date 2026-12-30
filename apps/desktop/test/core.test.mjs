@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildCatalogueParams,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,safeExternalUrl,safeGgDealsUrl} from "../ui/core.js";
+import {buildCatalogueParams,buildCsv,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,safeExternalUrl,safeGgDealsUrl} from "../ui/core.js";
 
 test("normalizes secure backend URLs and removes trailing slashes",()=>{
   assert.equal(normalizeBackendUrl(" https://api.example.com/ "),"https://api.example.com");
@@ -83,4 +83,17 @@ test("rejects empty, invalid or over-limit batch price lookups",()=>{
 });
 test("rejects unsupported price regions",()=>{
   assert.throws(()=>buildPriceLookupParams(["123e4567-e89b-42d3-a456-426614174000"],"xx"),/region is not supported/);
+});
+
+test("exports CSV with quoted cells, escaped quotes and CRLF rows",()=>{
+  const csv=buildCsv([["Game","Source"],['A "quoted" title',"https://example.com/a,b"]]);
+  assert.equal(csv,'"Game","Source"\\r\\n"A ""quoted"" title","https://example.com/a,b"');
+});
+test("neutralizes spreadsheet formula prefixes in CSV text cells",()=>{
+  const csv=buildCsv([["=1+1","+SUM(A1:A2)","-10","@command"]]);
+  assert.equal(csv,'"\'=1+1","\'+SUM(A1:A2)","\'-10","\'@command"');
+});
+test("returns an empty CSV for an empty export and rejects malformed rows",()=>{
+  assert.equal(buildCsv([]),"");
+  assert.throws(()=>buildCsv([null]),/rows must be arrays/);
 });
