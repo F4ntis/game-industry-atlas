@@ -19,6 +19,18 @@
 
 All notable project changes are recorded here. This project follows Keep a Changelog conventions where practical.
 
+## [0.9.1] - 2026-12-30
+
+### Added
+- PostgreSQL-backed data-source registry and ingestion activity read models.
+- Read-only API routes and dashboard views for connector policy metadata, latest run state, counters and timestamps.
+- Safe public metadata projection that removes URL credentials/query parameters and omits detailed ingestion error messages.
+- Transactional integration coverage for both operations read models.
+
+### Changed
+- The homepage source-health panel now reads configured sources from PostgreSQL when available.
+- Repository validators require the operational APIs and database query module.
+
 ## [0.8.0] - 2026-12-30
 
 ### Added
