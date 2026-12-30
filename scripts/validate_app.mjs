@@ -36,6 +36,8 @@ const requiredWebFiles = [
   "app/api/health/route.ts",
   "app/api/organizations/route.ts",
   "app/api/review-candidates/route.ts",
+  "app/api/data-sources/route.ts",
+  "app/api/data-activity/route.ts",
   "app/api/games/route.ts",
   "app/api/map/locations/route.ts",
   "app/(dashboard)/layout.tsx",
@@ -59,6 +61,7 @@ const requiredDatabaseFiles = [
   "src/index.ts",
   "src/directory.ts",
   "src/import-candidates.ts",
+  "src/operations.ts",
   "scripts/migrate.mjs",
   "scripts/smoke-test.mjs",
   "migrations/001_core.sql",
@@ -105,6 +108,9 @@ if (!databasePackage.exports?.["./directory"]?.types || !databasePackage.exports
 }
 if (!databasePackage.exports?.["./imports"]?.types || !databasePackage.exports?.["./imports"]?.default) {
   errors.push("Database import-candidate subpath exports are missing");
+}
+if (!databasePackage.exports?.["./operations"]?.types || !databasePackage.exports?.["./operations"]?.default) {
+  errors.push("Database operations subpath exports are missing");
 }
 if (workerPackage.name !== "@gia/worker" || workerPackage.dependencies?.["@gia/database"] !== "0.1.0") {
   errors.push("Worker workspace package name or database dependency is incorrect");
@@ -221,6 +227,7 @@ console.log("Worker required files: " + requiredWorkerFiles.length);
 console.log("Wikidata discovery connector and candidate inbox: validated");
 console.log("Read-only directory API routes: 2");
 console.log("Token-protected source review API and dashboard inbox: validated");
+console.log("Read-only data source registry and ingestion activity APIs: validated");
 console.log("Map location API and MapLibre component: validated");
 console.log("TypeScript / TSX files parsed: " + parsedSourceFiles);
 console.log("Logo SHA-256: " + crypto.createHash("sha256").update(fs.readFileSync(logoPath)).digest("hex"));
