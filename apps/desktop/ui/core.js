@@ -99,7 +99,7 @@ export function buildCsv(rows) {
     if (!Array.isArray(row)) throw new Error("CSV rows must be arrays.");
     return row.map(value=>{
       let cell=String(value??"");
-      if (/^[\u0000-\u0020]*[=+\-@]/.test(cell)) cell="'"+cell;
+      if (/^[\s\uFEFF]*[=+\-@]/.test(cell)) cell="'"+cell;
       return '"'+cell.replace(/"/g,'""')+'"';
     }).join(",");
   }).join("\r\n");
