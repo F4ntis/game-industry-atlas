@@ -55,6 +55,10 @@
     "./official-field-proposals": {
       "types": "./src/official-field-proposals.ts",
       "default": "./src/official-field-proposals.ts"
+    },
+    "./user-access": {
+      "types": "./src/user-access.ts",
+      "default": "./src/user-access.ts"
     }
   },
   "scripts": {
