@@ -658,8 +658,8 @@ try {
   );
   assert.equal(stagedWebsiteProposal.total, 1);
   assert.equal(stagedWebsiteProposal.items[0]?.proposedValue, "https://studio.example.com/about");
-  assert.equal(stagedWebsiteProposal.items[0]?.currentValue, null,
-    "The proposal must preserve an explicitly empty current value.");
+  assert.equal(stagedWebsiteProposal.items[0]?.currentValue, "https://studio.example.invalid",
+    "The proposal must preserve the canonical field value captured at submission.");
 
   await assert.rejects(
     () => reviewOfficialFieldProposal(
@@ -706,7 +706,7 @@ try {
   );
   assert.equal(websiteChangeEvent.rows.length, 1);
   assert.equal(websiteChangeEvent.rows[0]?.change_kind, "field_updated");
-  assert.equal(websiteChangeEvent.rows[0]?.old_value, null);
+  assert.equal(websiteChangeEvent.rows[0]?.old_value, "https://studio.example.invalid");
   assert.equal(websiteChangeEvent.rows[0]?.new_value, "https://studio.example.com/about");
   assert.equal(websiteChangeEvent.rows[0]?.source_evidence_id, officialEvidenceId);
   assert.equal(websiteChangeEvent.rows[0]?.actor_kind, "human");
