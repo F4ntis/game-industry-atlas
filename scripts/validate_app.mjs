@@ -265,14 +265,15 @@ if (!workerPackage.scripts?.typecheck || !workerPackage.scripts?.test || !worker
 if (databasePackage.name !== "@gia/database" || databasePackage.dependencies?.pg !== "8.23.1") {
   errors.push("Database workspace package name or pg driver version is incorrect");
 }
-if (desktopPackage.name !== "@gia/desktop" || desktopPackage.version !== "0.1.0") {
-  errors.push("Desktop workspace package name or version is incorrect");
+const desktopCargoVersion = desktopCargo.match(/^version\\s*=\\s*"([^"]+)"/m)?.[1];
+if (desktopPackage.name !== "@gia/desktop" || !/^\\d+\\.\\d+\\.\\d+$/.test(desktopPackage.version || "")) {
+  errors.push("Desktop workspace package name or semantic version is incorrect");
 }
 if (desktopPackage.devDependencies?.["@tauri-apps/cli"] !== "2.13.1") {
   errors.push("Desktop workspace must pin @tauri-apps/cli 2.13.1");
 }
-if (desktopConfig.version !== desktopPackage.version || desktopConfig.productName !== "GAME INDUSTRY ATLAS") {
-  errors.push("Tauri product metadata and desktop package version must match");
+if (desktopConfig.version !== desktopPackage.version || desktopCargoVersion !== desktopPackage.version || desktopConfig.productName !== "GAME INDUSTRY ATLAS") {
+  errors.push("Tauri config, Cargo crate and desktop package versions must match");
 }
 if (desktopConfig.identifier !== "com.f4ntis.gameindustryatlas" || desktopConfig.build?.frontendDist !== "../../../site") {
   errors.push("Tauri identifier or bundled static frontend path is incorrect");
