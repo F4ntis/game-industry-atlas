@@ -440,6 +440,7 @@ try {
     "VALUES ($1, $2, 'spin_off', $3, 'approved', now())",
     [gameId, sequelGameId, restrictedLineageEvidenceId],
   );
+  await client.query("SAVEPOINT before_self_relation_check");
   await assert.rejects(
     () => client.query(
       "INSERT INTO gia.game_lineage_relations " +
@@ -450,6 +451,9 @@ try {
     (error) => error?.code === "23514",
     "A game cannot be related to itself",
   );
+  // PostgreSQL marks the current transaction as failed after the expected constraint error.
+  await client.query("ROLLBACK TO SAVEPOINT before_self_relation_check");
+  await client.query("RELEASE SAVEPOINT before_self_relation_check");
 
   const platformId = await insertId(
     "INSERT INTO gia.platforms (platform_key, display_name, platform_family) " +
