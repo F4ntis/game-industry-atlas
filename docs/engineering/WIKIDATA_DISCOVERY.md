@@ -56,7 +56,7 @@ The 003_source_import_candidates.sql migration creates:
 
 Every staged candidate has a gia.evidence_records row and is initially pending. Refreshing a pending candidate updates its normalized source data. Refreshing an approved, rejected or duplicate candidate updates its last-seen timestamp and evidence link but preserves the review status, reviewer note, resolved organization unit and reviewed field values.
 
-The worker never approves a candidate. The existing public organization and map APIs do not query the candidate table. A separate review process must check the canonical entity, official website, operating status, organization role, possible duplicates and any proposed locations before creating public records.
+The worker never approves a candidate. The existing public organization and map APIs do not query the candidate table. A separate review process must check the canonical entity, official website, operating status, organization role, possible duplicates and any proposed locations before creating public records. The Next.js dashboard now provides a token-protected review inbox at `/review-inbox`. A review decision records the moderation outcome and note; even an approved candidate is not automatically converted into a public organization.
 
 ## Run locally
 
@@ -106,8 +106,8 @@ The source checkpoint stores the last successful/partial cursor, last attempt/su
 - The first query uses English labels only and direct class membership only.
 - It does not import games, releases, country reference tables or office locations.
 - It does not deduplicate across different source QIDs or legal entities.
-- There is no authenticated review UI yet; staged candidates are a database inbox.
-- A separate publishing transaction and review interface are needed to turn approved candidates into canonical organizations.
+- The dashboard review inbox is protected by a single shared server-side bearer token (`GIA_REVIEW_TOKEN`); full account, reviewer identity and role management are not implemented.
+- A separate publishing transaction is still needed to turn approved candidates into canonical organizations. Review approval is not publication.
 - Any additional source must have its terms, rights, retention and rate policy reviewed independently.
 
 
