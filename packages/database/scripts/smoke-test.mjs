@@ -37,7 +37,7 @@ try {
   );
   assert.deepEqual(
     migrations.rows.map((row) => row.migration_id),
-    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql", "010_igdb_discovery_candidates.sql", "011_external_entity_candidate_review_audit.sql", "012_external_entity_candidate_canonical_links.sql", "013_external_entity_candidate_canonical_publication.sql", "014_data_source_policy_governance.sql"],
+    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql", "010_igdb_discovery_candidates.sql", "011_external_entity_candidate_review_audit.sql", "012_external_entity_candidate_canonical_links.sql", "013_external_entity_candidate_canonical_publication.sql", "014_data_source_policy_governance.sql", "015_official_page_discovery.sql"],
     "Core, intelligence and source-import migrations must be applied",
   );
 
@@ -536,6 +536,152 @@ try {
     "INSERT INTO gia.games (canonical_title, canonical_slug, game_type, development_status) " +
     "VALUES ('Synthetic CI Sequel', 'synthetic-ci-sequel', 'video_game', 'released') RETURNING id",
   );
+  const officialSourceId = await insertId(
+    "INSERT INTO gia.data_sources (source_key, display_name, source_category, base_url, terms_url, " +
+    "access_model, redistribution_status, raw_retention_mode, policy_reviewed_at, enabled) " +
+    "VALUES ('ci-official-site', 'CI Official Website', 'official_website', 'https://studio.example.com', " +
+    "'https://studio.example.com/terms', 'public_page', 'allowed', 'metadata_only', now(), true) RETURNING id",
+  );
+  const officialRunId = await insertId(
+    "INSERT INTO gia.data_ingestion_runs (source_id, connector_key, run_kind, status, started_at) " +
+    "VALUES ($1, 'official.website-pages', 'manual', 'running', now()) RETURNING id",
+    [officialSourceId],
+  );
+  const {
+    OfficialPageDiscoveryError,
+    stageOfficialPageObservationsOnClient,
+    reviewOfficialPageCandidateOnClient,
+    listOfficialPageCandidates,
+    listOfficialPageCandidateEvents,
+  } = await import("../src/official-pages.ts");
+  const officialPageSnapshot = {
+    pageUrl: "https://studio.example.com/about",
+    canonicalUrl: "https://studio.example.com/about",
+    title: "Synthetic Official Studio Page",
+    description: "A test-only official studio description.",
+    publishedAt: "2026-03-02T10:00:00Z",
+    modifiedAt: "2026-03-04T11:30:00Z",
+    contentSha256: "f".repeat(64),
+  };
+  await assert.rejects(
+    () => stageOfficialPageObservationsOnClient(client, sourceId, ingestionRunId, "organization_unit", studioId, [officialPageSnapshot]),
+    (error) => error instanceof OfficialPageDiscoveryError && error.code === "source_policy_blocked",
+    "Unreviewed manual discovery sources must not stage official website snapshots.",
+  );
+  await assert.rejects(
+    () => stageOfficialPageObservationsOnClient(client, officialSourceId, officialRunId, "organization_unit", studioId, [{
+      ...officialPageSnapshot,
+      pageUrl: "https://other.example.com/about",
+    }]),
+    (error) => error instanceof OfficialPageDiscoveryError && error.code === "invalid_observation",
+    "Official page observations must remain on the registered source origin.",
+  );
+
+  const firstOfficialStage = await stageOfficialPageObservationsOnClient(
+    client, officialSourceId, officialRunId, "organization_unit", studioId, [officialPageSnapshot],
+  );
+  assert.deepEqual(firstOfficialStage, { inserted: 1, refreshed: 0, preservedReviewed: 0 });
+  const officialPending = await listOfficialPageCandidates(
+    { status: "pending", entityKind: "organization_unit", query: "Synthetic Official Studio Page", page: 1, pageSize: 10 },
+    client,
+  );
+  assert.equal(officialPending.total, 1, "The official page review queue should find its pending metadata snapshot.");
+  const officialCandidateId = officialPending.items[0]?.id;
+  const officialEvidenceId = officialPending.items[0]?.evidenceRecordId;
+  assert.ok(officialCandidateId);
+  assert.ok(officialEvidenceId);
+  assert.equal(officialPending.items[0]?.evidenceRightsStatus, "unknown");
+  const acceptedOfficialCandidate = await reviewOfficialPageCandidateOnClient(
+    client, officialCandidateId, "accepted", "CI official-page reviewer",
+    "The synthetic official website fixture was checked and its metadata is approved as evidence only.",
+  );
+  assert.deepEqual(acceptedOfficialCandidate, { id: officialCandidateId, reviewStatus: "accepted" });
+  const officialEvidenceRights = await client.query(
+    "SELECT rights_status, evidence_kind FROM gia.evidence_records WHERE id = $1::uuid",
+    [officialEvidenceId],
+  );
+  assert.equal(officialEvidenceRights.rows[0]?.rights_status, "allowed");
+  assert.equal(officialEvidenceRights.rows[0]?.evidence_kind, "official_page");
+
+  const acceptedOfficialList = await listOfficialPageCandidates(
+    { status: "accepted", query: "Synthetic Official Studio Page" },
+    client,
+  );
+  assert.equal(acceptedOfficialList.total, 1);
+  assert.equal(acceptedOfficialList.items[0]?.reviewedByLabel, "CI official-page reviewer");
+  const repeatedOfficialStage = await stageOfficialPageObservationsOnClient(
+    client, officialSourceId, officialRunId, "organization_unit", studioId, [officialPageSnapshot],
+  );
+  assert.deepEqual(repeatedOfficialStage, { inserted: 0, refreshed: 0, preservedReviewed: 1 });
+  const preservedOfficialEvidence = await client.query(
+    "SELECT rights_status FROM gia.evidence_records WHERE id = $1::uuid",
+    [officialEvidenceId],
+  );
+  assert.equal(preservedOfficialEvidence.rows[0]?.rights_status, "allowed");
+  const unchangedCanonicalStudio = await client.query(
+    "SELECT display_name, description FROM gia.organization_units WHERE id = $1::uuid",
+    [studioId],
+  );
+  assert.equal(unchangedCanonicalStudio.rows[0]?.display_name, "Synthetic Test Studio");
+  assert.equal(
+    unchangedCanonicalStudio.rows[0]?.description,
+    "A synthetic test studio used only by the database smoke suite.",
+    "Accepting official metadata must not change canonical fields.",
+  );
+
+  const changedOfficialSnapshot = {
+    ...officialPageSnapshot,
+    title: "Updated Synthetic Official Studio Page",
+    contentSha256: "e".repeat(64),
+  };
+  const changedOfficialStage = await stageOfficialPageObservationsOnClient(
+    client, officialSourceId, officialRunId, "organization_unit", studioId, [changedOfficialSnapshot],
+  );
+  assert.deepEqual(changedOfficialStage, { inserted: 1, refreshed: 0, preservedReviewed: 0 });
+  const newOfficialPending = await listOfficialPageCandidates(
+    { status: "pending", query: "Updated Synthetic Official Studio Page" },
+    client,
+  );
+  assert.equal(newOfficialPending.total, 1, "A new page hash should create a new pending version.");
+  assert.equal(newOfficialPending.items[0]?.evidenceRightsStatus, "unknown");
+  await reviewOfficialPageCandidateOnClient(
+    client,
+    newOfficialPending.items[0].id,
+    "rejected",
+    "CI official-page reviewer",
+    "Reject the changed synthetic page snapshot for audit coverage only.",
+  );
+  const rejectedOfficial = await listOfficialPageCandidates(
+    { status: "rejected", query: "Updated Synthetic Official Studio Page" },
+    client,
+  );
+  assert.equal(rejectedOfficial.total, 1);
+  assert.equal(rejectedOfficial.items[0]?.evidenceRightsStatus, "unknown");
+  const officialEvents = await listOfficialPageCandidateEvents(officialCandidateId, client);
+  assert.deepEqual(
+    officialEvents.map((event) => event.action).sort(),
+    ["accepted", "refreshed", "staged"].sort(),
+  );
+  assert.equal(officialEvents.find((event) => event.action === "accepted")?.actorLabel, "CI official-page reviewer");
+  assert.equal(
+    await reviewOfficialPageCandidateOnClient(
+      client, officialCandidateId, "rejected", "CI official-page reviewer",
+      "A second decision must not replace the first review.",
+    ).then(() => false).catch((error) => error?.code === "already_reviewed"),
+    true,
+    "Official page review decisions must be one-time.",
+  );
+  await client.query("SAVEPOINT official_page_audit_immutable");
+  await assert.rejects(
+    () => client.query(
+      "UPDATE gia.official_page_candidate_events SET rationale = 'Tampered official page audit' WHERE candidate_id = $1::uuid",
+      [officialCandidateId],
+    ),
+    /append-only/i,
+    "Official page event history must reject updates.",
+  );
+  await client.query("ROLLBACK TO SAVEPOINT official_page_audit_immutable");
+
   const igdbSourceId = igdbSourceLookup.rows[0].id;
   const { stageExternalEntityCandidatesOnClient } = await import("../src/external-candidates.ts");
   const igdbRunId = await insertId(
