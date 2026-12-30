@@ -210,6 +210,7 @@ scripts/                  Validation scripts
 
 ## Documentation
 
+- [Version 1.0 release criteria](docs/product/V1.0_RELEASE_CRITERIA.md)
 - [Product specification](docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md)
 - [Product and GitHub Pages delivery plan](docs/product/GITHUB_PAGES_PRODUCT_PLAN.md)
 - [Architecture decisions](docs/architecture/README.md)
