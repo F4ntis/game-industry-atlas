@@ -98,9 +98,18 @@ try {
   );
 
   const studioId = await insertId(
-    "INSERT INTO gia.organization_units (legal_entity_id, display_name, unit_type, operating_status) " +
-    "VALUES ($1, 'Synthetic Test Studio', 'studio', 'active') RETURNING id",
+    "INSERT INTO gia.organization_units (legal_entity_id, display_name, canonical_slug, unit_type, operating_status, founded_on, website_url, description) " +
+    "VALUES ($1, 'Synthetic Test Studio', 'synthetic-test-studio', 'studio', 'active', DATE '2012-04-03', " +
+    "'https://studio.example.invalid', 'A synthetic test studio used only by the database smoke suite.') RETURNING id",
     [legalEntityId],
+  );
+
+  await client.query(
+    "INSERT INTO gia.field_evidence (entity_kind, entity_id, field_path, evidence_record_id, confidence, review_status, reviewed_at) " +
+    "VALUES ('organization_unit', $1, 'description', $2, 1.0, 'approved', now()), " +
+    "('organization_unit', $1, 'website_url', $2, 1.0, 'approved', now()), " +
+    "('organization_unit', $1, 'founded_on', $2, 1.0, 'approved', now())",
+    [studioId, evidenceId],
   );
 
   const { stageImportCandidatesOnClient, listImportCandidates, reviewImportCandidate } = await import("../src/import-candidates.ts");
@@ -227,8 +236,9 @@ try {
   );
 
   const gameId = await insertId(
-    "INSERT INTO gia.games (canonical_title, development_status, first_announced_on, announcement_date_precision) " +
-    "VALUES ('Synthetic CI Game', 'announced', DATE '2026-01-15', 'day') RETURNING id",
+    "INSERT INTO gia.games (canonical_title, canonical_slug, game_type, development_status, first_announced_on, announcement_date_precision, description, official_website_url) " +
+    "VALUES ('Synthetic CI Game', 'synthetic-ci-game', 'video_game', 'announced', DATE '2026-01-15', 'day', " +
+    "'Synthetic game description for profile integration tests.', 'https://game.example.invalid') RETURNING id",
   );
 
   const platformId = await insertId(
@@ -252,6 +262,28 @@ try {
     "INSERT INTO gia.field_evidence (entity_kind, entity_id, field_path, evidence_record_id, confidence, review_status) " +
     "VALUES ('game', $1, 'canonical_title', $2, 1.0, 'approved')",
     [gameId, evidenceId],
+  );
+
+  await client.query(
+    "INSERT INTO gia.field_evidence (entity_kind, entity_id, field_path, evidence_record_id, confidence, review_status, reviewed_at) " +
+    "VALUES ('game', $1, 'description', $2, 1.0, 'approved', now()), " +
+    "('game', $1, 'official_website_url', $2, 1.0, 'approved', now()), " +
+    "('game', $1, 'first_announced_on', $2, 1.0, 'approved', now())",
+    [gameId, evidenceId],
+  );
+
+  await client.query(
+    "INSERT INTO gia.game_aliases (game_id, alias, language_tag, alias_kind, source_evidence_id) " +
+    "VALUES ($1, 'Synthetic Test Alias', 'en', 'alternate_title', $2)",
+    [gameId, evidenceId],
+  );
+
+  const genreId = await insertId(
+    "INSERT INTO gia.genres (genre_key, display_name) VALUES ('ci-test-genre', 'CI Test Genre') RETURNING id",
+  );
+  await client.query(
+    "INSERT INTO gia.game_genres (game_id, genre_id, source_evidence_id) VALUES ($1, $2, $3)",
+    [gameId, genreId, evidenceId],
   );
 
   await client.query(
@@ -440,6 +472,31 @@ try {
   const reports = await listPublishedReports({ query: "Synthetic CI Report" }, client);
   assert.equal(reports.total, 1, "Reports page should show only published reports");
   assert.equal(reports.items[0]?.reportKey, "2026-01");
+
+  const { getOrganizationProfile, getGameProfile } = await import("../src/profiles.ts");
+  const organizationProfile = await getOrganizationProfile("synthetic-test-studio", "developer", client);
+  assert.ok(organizationProfile, "Organization profile should resolve by canonical slug and required role");
+  assert.equal(organizationProfile.displayName, "Synthetic Test Studio");
+  assert.equal(organizationProfile.description, "A synthetic test studio used only by the database smoke suite.");
+  assert.equal(organizationProfile.websiteUrl, "https://studio.example.invalid/");
+  assert.equal(organizationProfile.foundedOn, "2012-04-03");
+  assert.ok(organizationProfile.roles.includes("developer"));
+  assert.equal(organizationProfile.locations.length, 1, "Only public, rights-cleared, reviewed office locations should appear");
+  assert.equal(organizationProfile.locations[0]?.cityName, "Synthetic Test City");
+  assert.equal(organizationProfile.gameCredits.length, 1);
+  assert.equal(organizationProfile.gameCredits[0]?.gameTitle, "Synthetic CI Game");
+
+  const gameProfile = await getGameProfile("synthetic-ci-game", client);
+  assert.ok(gameProfile, "Game profile should resolve by canonical slug");
+  assert.equal(gameProfile.title, "Synthetic CI Game");
+  assert.equal(gameProfile.description, "Synthetic game description for profile integration tests.");
+  assert.equal(gameProfile.officialWebsiteUrl, "https://game.example.invalid/");
+  assert.ok(gameProfile.identityVerifiedAt, "Canonical title verification should be tied to approved evidence");
+  assert.equal(gameProfile.aliases[0]?.alias, "Synthetic Test Alias");
+  assert.equal(gameProfile.genres[0]?.name, "CI Test Genre");
+  assert.equal(gameProfile.developersAndPublishers.length, 1);
+  assert.equal(gameProfile.releases.length, 1);
+  assert.equal(gameProfile.franchises.length, 1);
 
   const overviewMetrics = await (await import("../src/operations.ts")).getIndustryOverviewMetrics(client);
   assert.equal(overviewMetrics.organizationsIndexed, 1);
