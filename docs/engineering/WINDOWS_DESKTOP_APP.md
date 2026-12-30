@@ -95,8 +95,9 @@ Releases are built by the repository's Windows GitHub Actions runner. The execut
 The desktop application version is defined in:
 - `apps/desktop/package.json`;
 - `apps/desktop/src-tauri/Cargo.toml`;
-- `apps/desktop/src-tauri/tauri.conf.json`.
+- `apps/desktop/src-tauri/tauri.conf.json`;
+- `apps/desktop/ui/index.html` (displayed version).
 
-Keep these versions aligned. A tag named `desktop-v<version>` starts the Windows release workflow, creates/updates the matching GitHub Release and uploads the installer with the stable asset name `GAME-INDUSTRY-ATLAS-Setup.exe`.
+Keep the package, Cargo, Tauri and displayed UI versions aligned. The repository validator checks this consistency. A tag named `desktop-v<version>` starts the Windows release workflow, creates/updates the matching GitHub Release and uploads the installer with the stable asset name `GAME-INDUSTRY-ATLAS-Setup.exe`.
 
 Pull requests build the installer on Windows and retain the generated setup executable as a workflow artifact. The release workflow is separate from GitHub Pages deployment.
