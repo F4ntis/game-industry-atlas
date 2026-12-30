@@ -28,7 +28,8 @@ Implemented:
 - PostgreSQL 18 / PostGIS 3.7 migration foundation and checksum-based migration runner;
 - source registry, evidence model, companies/studios, locations, games and releases schema;
 - schema foundations for awards, storefronts, commercial terms, offers, listed securities, market observations, financial observations, newsroom and monthly reports;
-- read-only organization and game directory services and API routes, with search, filters and server-side pagination;
+- read-only organization, game, country and city directories with search, ISO filtering and server-side pagination;
+- country/city reference statistics use the map's same evidence and redistribution gates for public locations;
 - PostgreSQL-backed source registry and ingestion activity dashboard, with read-only APIs and sensitive diagnostic fields excluded;
 - Developers, Publishers and Games Library pages connected to PostgreSQL when configured;
 - interactive MapLibre world map with viewport loading, cluster expansion and developer/publisher filters;
