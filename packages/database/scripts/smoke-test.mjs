@@ -37,7 +37,7 @@ try {
   );
   assert.deepEqual(
     migrations.rows.map((row) => row.migration_id),
-    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql"],
+    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql"],
     "Core, intelligence and source-import migrations must be applied",
   );
 
@@ -260,6 +260,17 @@ try {
     [gameId, sourceId],
   );
 
+  const franchiseId = await insertId(
+    "INSERT INTO gia.game_franchises (franchise_key, canonical_name, franchise_kind, source_evidence_id) " +
+    "VALUES ('synthetic-ci-franchise', 'Synthetic CI Franchise', 'series', $1) RETURNING id",
+    [evidenceId],
+  );
+  await client.query(
+    "INSERT INTO gia.franchise_game_relations (franchise_id, game_id, relation_kind, sequence_order, source_evidence_id) " +
+    "VALUES ($1, $2, 'main_entry', 1, $3)",
+    [franchiseId, gameId, evidenceId],
+  );
+
   const awardProgramId = await insertId(
     "INSERT INTO gia.award_programs (program_key, display_name) " +
     "VALUES ('ci-test-award', 'Synthetic CI Awards') RETURNING id",
@@ -378,6 +389,7 @@ try {
     listAwardPrograms,
     listAwardResults,
     listFinancialObservations,
+    listFranchises,
     listGameReleaseCalendar,
     listMarketSecurities,
     listPublishedNews,
@@ -408,6 +420,11 @@ try {
   assert.equal(marketSecurities.total, 1, "Market securities should be source-backed and rights-cleared");
   assert.equal(marketSecurities.items[0]?.observedValue, "42.50000000");
   assert.equal(marketSecurities.items[0]?.feedTiming, "historical");
+
+  const franchises = await listFranchises({ query: "Synthetic CI Franchise" }, client);
+  assert.equal(franchises.total, 1, "Franchise directory should require source-backed franchise and relation evidence");
+  assert.equal(franchises.items[0]?.gameCount, 1);
+  assert.deepEqual(franchises.items[0]?.relationKinds, ["main_entry"]);
 
   const releases = await listGameReleaseCalendar({ query: "Synthetic CI Game" }, client);
   assert.equal(releases.total, 1, "Release calendar should include source-backed releases");
