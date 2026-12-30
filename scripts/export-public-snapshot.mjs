@@ -99,7 +99,7 @@ async function buildSnapshot() {
   const gamesResult = await collectPages(listGames, {}, maxRecords);
   const countriesResult = await collectPages(listCountries, {}, 1000);
   const citiesResult = await collectPages(listCities, {}, maxRecords);
-  const mapResult = await listMapLocations({ limit: 500 });
+  const mapResult = await listMapLocations({ limit: 5000 });
 
   const releaseResult = await collectPages(listGameReleaseCalendar, {}, maxRecords);
   const awardResult = await collectPages(listAwardResults, {}, maxRecords);
@@ -112,6 +112,25 @@ async function buildSnapshot() {
   const reportResult = await collectPages(listPublishedReports, {}, maxRecords);
   const sourceRows = await listDataSources();
   const activityResult = await collectPages(listIngestionActivity, {}, 500);
+  const publicSourceKeys = new Set(sourceRows
+    .filter((source) => source.enabled
+      && source.redistributionStatus === "allowed"
+      && Boolean(source.policyReviewedAt))
+    .map((source) => source.sourceKey));
+  const publicActivity = activityResult.items
+    .filter((row) => publicSourceKeys.has(row.sourceKey))
+    .map((row) => ({
+      id: row.id,
+      source: row.sourceName,
+      connector: row.connectorKey,
+      startedAt: row.startedAt,
+      finishedAt: row.finishedAt,
+      recordsSeen: row.recordsSeen,
+      recordsCreated: row.recordsCreated,
+      recordsUpdated: row.recordsUpdated,
+      status: row.status,
+      pagesRead: row.pagesRead,
+    }));
 
   const generatedAt = new Date().toISOString();
   const snapshot = {
@@ -197,18 +216,7 @@ async function buildSnapshot() {
       attributionText: row.attributionText,
       policyReviewedAt: row.policyReviewedAt,
     })),
-    activity: activityResult.items.map((row) => ({
-      id: row.id,
-      source: row.sourceName,
-      connector: row.connectorKey,
-      startedAt: row.startedAt,
-      finishedAt: row.finishedAt,
-      recordsSeen: row.recordsSeen,
-      recordsCreated: row.recordsCreated,
-      recordsUpdated: row.recordsUpdated,
-      status: row.status,
-      pagesRead: row.pagesRead,
-    })),
+    activity: publicActivity,
     truncated: {
       ...truncated,
       games: gamesResult.truncated,
@@ -245,7 +253,7 @@ async function buildSnapshot() {
       reports: reportResult.items.length,
       recognition: awardProgramsResult.items.length,
       sources: sourceRows.length,
-      activity: activityResult.items.length,
+      activity: publicActivity.length,
     },
   };
 
