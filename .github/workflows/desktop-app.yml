@@ -82,7 +82,7 @@ jobs:
           retention-days: 14
 
   desktop-lockfile:
-    name: Commit verified Rust lockfile
+    name: Commit original-logo desktop icon and Rust lockfile
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     needs:
       - build-test
@@ -106,7 +106,7 @@ jobs:
           toolchain: stable
       - name: Generate the desktop Cargo lockfile
         run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
-      - name: Commit lockfile only when it changed
+      - name: Commit generated desktop assets when changed
         run: |
           git add apps/desktop/src-tauri/Cargo.lock apps/desktop/src-tauri/icons/icon.ico
           if git diff --cached --quiet -- apps/desktop/src-tauri/Cargo.lock apps/desktop/src-tauri/icons/icon.ico; then
