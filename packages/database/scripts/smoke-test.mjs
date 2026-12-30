@@ -37,9 +37,27 @@ try {
   );
   assert.deepEqual(
     migrations.rows.map((row) => row.migration_id),
-    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql", "010_igdb_discovery_candidates.sql", "011_external_entity_candidate_review_audit.sql", "012_external_entity_candidate_canonical_links.sql", "013_external_entity_candidate_canonical_publication.sql", "014_data_source_policy_governance.sql", "015_official_page_discovery.sql", "016_official_field_proposals.sql", "017_user_accounts_and_roles.sql", "018_news_editorial_actor_identity.sql", "019_wikidata_candidate_review_identity.sql"],
+    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql", "010_igdb_discovery_candidates.sql", "011_external_entity_candidate_review_audit.sql", "012_external_entity_candidate_canonical_links.sql", "013_external_entity_candidate_canonical_publication.sql", "014_data_source_policy_governance.sql", "015_official_page_discovery.sql", "016_official_field_proposals.sql", "017_user_accounts_and_roles.sql", "018_news_editorial_actor_identity.sql", "019_wikidata_candidate_review_identity.sql", "020_api_usage_buckets.sql"],
     "Core, source-import, official field proposal, user access, newsroom identity and Wikidata review identity migrations must be applied",
   );
+
+  const usageSubjectHash = "ab".repeat(32);
+  const firstUsageReservation = await client.query(
+    "INSERT INTO gia.api_usage_buckets (scope_key, subject_hash, window_started_at, units) " +
+    "VALUES ('client-minute', $1, date_trunc('minute', now()), 3) " +
+    "ON CONFLICT (scope_key, subject_hash, window_started_at) DO UPDATE " +
+    "SET units = gia.api_usage_buckets.units + EXCLUDED.units RETURNING units",
+    [usageSubjectHash],
+  );
+  const secondUsageReservation = await client.query(
+    "INSERT INTO gia.api_usage_buckets (scope_key, subject_hash, window_started_at, units) " +
+    "VALUES ('client-minute', $1, date_trunc('minute', now()), 2) " +
+    "ON CONFLICT (scope_key, subject_hash, window_started_at) DO UPDATE " +
+    "SET units = gia.api_usage_buckets.units + EXCLUDED.units RETURNING units",
+    [usageSubjectHash],
+  );
+  assert.equal(Number(firstUsageReservation.rows[0]?.units), 3, "The API usage bucket must accept its first reservation.");
+  assert.equal(Number(secondUsageReservation.rows[0]?.units), 5, "The API usage bucket must atomically accumulate reservations.");
 
   const igdbSourceLookup = await client.query(
     "SELECT id::text, enabled, redistribution_status, policy_reviewed_at " +
