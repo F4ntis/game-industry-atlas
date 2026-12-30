@@ -118,7 +118,7 @@ The source checkpoint stores the last successful/partial cursor, last attempt/su
 - The first query uses English labels only and direct class membership only.
 - It does not import games, releases, country reference tables or office locations.
 - It does not deduplicate across different source QIDs or legal entities.
-- The dashboard review inbox is protected by a single shared server-side bearer token (`GIA_REVIEW_TOKEN`); full account, reviewer identity and role management are not implemented.
+- The dashboard review inbox requires an active GitHub OAuth account with the `reviewer` role. Reviewer identity is supplied from the server session and stored in candidate metadata plus append-only review history. Canonical publication remains a separate `publisher` action.
 - Review approval is not publication. Approved candidates can be published only through the separate protected action after source/evidence rights checks.
 - Any additional source must have its terms, rights, retention and rate policy reviewed independently.
 
