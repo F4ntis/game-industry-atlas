@@ -1,0 +1,331 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { CheckCircle2, CircleAlert, LoaderCircle, Network, Plus, RefreshCw, XCircle } from "lucide-react";
+
+type RelationKind =
+  | "sequel" | "prequel" | "spin_off" | "remake" | "remaster"
+  | "expansion" | "crossover" | "spiritual_successor" | "same_universe" | "other";
+
+type ReviewItem = {
+  id: string;
+  sourceGameId: string;
+  sourceGameTitle: string;
+  targetGameId: string;
+  targetGameTitle: string;
+  relationKind: RelationKind;
+  reviewStatus: "pending" | "approved" | "rejected";
+  reviewNote: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+  evidenceRecordId: string;
+  evidenceUrl: string;
+  evidenceRightsStatus: string;
+  sourceName: string;
+  sourceEnabled: boolean;
+  sourceRedistributionStatus: string;
+  sourcePolicyReviewed: boolean;
+};
+
+type ApiPayload<T> = { data?: T; message?: string };
+
+const RELATION_OPTIONS: { value: RelationKind; label: string }[] = [
+  { value: "sequel", label: "Sequel" },
+  { value: "prequel", label: "Prequel" },
+  { value: "spin_off", label: "Spin-off" },
+  { value: "remake", label: "Remake" },
+  { value: "remaster", label: "Remaster" },
+  { value: "expansion", label: "Expansion" },
+  { value: "crossover", label: "Crossover" },
+  { value: "spiritual_successor", label: "Spiritual successor" },
+  { value: "same_universe", label: "Same universe" },
+  { value: "other", label: "Other" },
+];
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+}
+
+export function GameLineageReview() {
+  const [token, setToken] = useState("");
+  const [connected, setConnected] = useState(false);
+  const [items, setItems] = useState<ReviewItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [sourceGameId, setSourceGameId] = useState("");
+  const [targetGameId, setTargetGameId] = useState("");
+  const [evidenceRecordId, setEvidenceRecordId] = useState("");
+  const [relationKind, setRelationKind] = useState<RelationKind>("sequel");
+  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+
+  async function load(nextToken = token) {
+    if (!nextToken) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/game-lineage?status=pending", {
+        headers: { Authorization: "Bearer " + nextToken },
+        cache: "no-store",
+      });
+      const payload = await response.json() as ApiPayload<ReviewItem[]>;
+      if (!response.ok) throw new Error(payload.message ?? "The lineage review queue could not be loaded.");
+      setItems(payload.data ?? []);
+      setConnected(true);
+    } catch (loadError) {
+      setConnected(false);
+      setError(loadError instanceof Error ? loadError.message : "The lineage review queue could not be loaded.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function connect(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (token.trim().length < 32) {
+      setError("Enter the server review token (at least 32 characters).");
+      return;
+    }
+    await load(token.trim());
+  }
+
+  function disconnect() {
+    setConnected(false);
+    setToken("");
+    setItems([]);
+    setReviewNotes({});
+    setError(null);
+    setNotice(null);
+  }
+
+  async function createRelation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (![sourceGameId, targetGameId, evidenceRecordId].every((value) => UUID_PATTERN.test(value.trim()))) {
+      setError("Source game, target game and evidence record must be valid UUIDs.");
+      return;
+    }
+    if (sourceGameId.trim() === targetGameId.trim()) {
+      setError("A game cannot be related to itself.");
+      return;
+    }
+    setBusyId("create");
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/game-lineage", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+        },
+        body: JSON.stringify({
+          sourceGameId: sourceGameId.trim(),
+          targetGameId: targetGameId.trim(),
+          evidenceRecordId: evidenceRecordId.trim(),
+          relationKind,
+        }),
+      });
+      const payload = await response.json() as ApiPayload<{ id: string }>;
+      if (!response.ok) throw new Error(payload.message ?? "The game relationship could not be created.");
+      setNotice("Relationship added to the pending review queue. It is not visible on public profiles.");
+      setSourceGameId("");
+      setTargetGameId("");
+      setEvidenceRecordId("");
+      await load();
+    } catch (createError) {
+      setError(createError instanceof Error ? createError.message : "The game relationship could not be created.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function decide(item: ReviewItem, reviewStatus: "approved" | "rejected") {
+    setBusyId(item.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/game-lineage", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+        },
+        body: JSON.stringify({
+          relationId: item.id,
+          reviewStatus,
+          reviewNote: reviewNotes[item.id]?.trim() || null,
+        }),
+      });
+      const payload = await response.json() as ApiPayload<{ id: string }>;
+      if (!response.ok) throw new Error(payload.message ?? "The game relationship could not be reviewed.");
+      setNotice(reviewStatus === "approved" ? "Game relationship approved and now eligible for public profiles." : "Game relationship rejected.");
+      setReviewNotes((current) => {
+        const next = { ...current };
+        delete next[item.id];
+        return next;
+      });
+      await load();
+    } catch (decisionError) {
+      setError(decisionError instanceof Error ? decisionError.message : "The game relationship could not be reviewed.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const canApprove = (item: ReviewItem) =>
+    item.evidenceRightsStatus === "allowed" &&
+    item.sourceEnabled &&
+    item.sourceRedistributionStatus === "allowed" &&
+    item.sourcePolicyReviewed;
+
+  return (
+    <main className="mx-auto w-full max-w-[1180px] space-y-6 p-4 pb-12 md:p-8">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.18em] text-zinc-500">
+            <Network className="size-3.5" /> EDITORIAL TOOLS
+          </div>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white">Game lineage review</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-500">
+            Curate evidence-backed sequel, prequel, remake and related-game connections. New relationships stay private until a reviewer approves them.
+          </p>
+        </div>
+        {connected ? (
+          <button type="button" onClick={disconnect} className="h-9 rounded-lg border border-white/10 px-3 text-xs text-zinc-400 hover:bg-white/[0.04] hover:text-white">
+            Disconnect
+          </button>
+        ) : null}
+      </header>
+
+      {error ? (
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/[0.06] px-4 py-3 text-xs text-red-200/90">
+          <CircleAlert className="mt-0.5 size-4 shrink-0" /> {error}
+        </div>
+      ) : null}
+      {notice ? (
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.05] px-4 py-3 text-xs text-emerald-200/90">
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0" /> {notice}
+        </div>
+      ) : null}
+
+      {!connected ? (
+        <section className="rounded-2xl border border-white/[0.08] bg-[#101014] p-5">
+          <h2 className="text-sm font-medium text-white">Connect to the review server</h2>
+          <p className="mt-1 text-xs leading-relaxed text-zinc-500">The token is kept in component memory only. It is not written to local storage, cookies or the URL.</p>
+          <form onSubmit={connect} className="mt-4 flex max-w-2xl flex-wrap gap-2">
+            <input
+              type="password"
+              autoComplete="off"
+              value={token}
+              onChange={(event) => setToken(event.target.value)}
+              placeholder="Server review token"
+              className="h-10 min-w-[240px] flex-1 rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none placeholder:text-zinc-700 focus:border-white/20"
+            />
+            <button type="submit" disabled={loading} className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-semibold text-black disabled:opacity-50">
+              {loading ? <LoaderCircle className="size-3.5 animate-spin" /> : null} Connect
+            </button>
+          </form>
+        </section>
+      ) : (
+        <>
+          <section className="rounded-2xl border border-white/[0.08] bg-[#101014] p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-medium text-white">Add a game relationship</h2>
+                <p className="mt-1 text-xs text-zinc-500">Use canonical game UUIDs and an existing evidence record UUID. This action only creates a pending item.</p>
+              </div>
+              <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] px-2.5 text-[10px] text-zinc-400 hover:text-white disabled:opacity-40">
+                <RefreshCw className={"size-3 " + (loading ? "animate-spin" : "")} /> Refresh
+              </button>
+            </div>
+            <form onSubmit={createRelation} className="mt-4 grid gap-3 md:grid-cols-2">
+              <label className="space-y-1.5 text-[10px] text-zinc-500">
+                Source game UUID
+                <input value={sourceGameId} onChange={(event) => setSourceGameId(event.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#08080b] px-3 font-mono text-[10px] text-zinc-200 outline-none focus:border-white/20" />
+              </label>
+              <label className="space-y-1.5 text-[10px] text-zinc-500">
+                Target game UUID
+                <input value={targetGameId} onChange={(event) => setTargetGameId(event.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#08080b] px-3 font-mono text-[10px] text-zinc-200 outline-none focus:border-white/20" />
+              </label>
+              <label className="space-y-1.5 text-[10px] text-zinc-500">
+                Relationship kind (describes target relative to source)
+                <select value={relationKind} onChange={(event) => setRelationKind(event.target.value as RelationKind)} className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none">
+                  {RELATION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1.5 text-[10px] text-zinc-500">
+                Evidence record UUID
+                <input value={evidenceRecordId} onChange={(event) => setEvidenceRecordId(event.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#08080b] px-3 font-mono text-[10px] text-zinc-200 outline-none focus:border-white/20" />
+              </label>
+              <div className="flex items-center justify-between gap-3 md:col-span-2">
+                <p className="text-[10px] text-zinc-600">Approval is a separate step and re-checks source/evidence redistribution rights.</p>
+                <button type="submit" disabled={busyId === "create"} className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/[0.12] bg-white/[0.04] px-3 text-xs text-white hover:bg-white/[0.08] disabled:opacity-40">
+                  {busyId === "create" ? <LoaderCircle className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />} Add pending
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section className="space-y-3">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <div className="text-[9px] font-semibold tracking-[0.16em] text-zinc-600">MODERATION QUEUE</div>
+                <h2 className="mt-1 text-base font-semibold text-white">Pending relationships <span className="ml-1 text-xs font-normal text-zinc-600">{items.length}</span></h2>
+              </div>
+            </div>
+            {items.length ? items.map((item) => {
+              const eligible = canApprove(item);
+              return (
+                <article key={item.id} className="rounded-2xl border border-white/[0.08] bg-[#101014] p-4 md:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2 text-sm text-white">
+                      <span className="truncate font-medium">{item.sourceGameTitle}</span>
+                      <span className="shrink-0 text-[10px] uppercase tracking-wide text-zinc-600">{item.relationKind.replaceAll("_", " ")}</span>
+                      <span className="shrink-0 text-zinc-600">→</span>
+                      <span className="truncate font-medium">{item.targetGameTitle}</span>
+                    </div>
+                    <span className="text-[9px] uppercase tracking-[0.14em] text-amber-300/70">Pending review</span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-zinc-600">
+                    <span>Source: {item.sourceName}</span>
+                    <span>Evidence rights: {item.evidenceRightsStatus}</span>
+                    <span>Source policy: {item.sourceEnabled && item.sourcePolicyReviewed && item.sourceRedistributionStatus === "allowed" ? "approved" : "blocked / unreviewed"}</span>
+                    <span>Added {formatDate(item.createdAt)}</span>
+                  </div>
+                  <a href={item.evidenceUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block break-all text-[10px] text-zinc-400 underline decoration-white/15 underline-offset-2 hover:text-white">
+                    Open evidence
+                  </a>
+                  <label className="mt-4 block space-y-1.5 text-[10px] text-zinc-500">
+                    Review note (optional)
+                    <textarea value={reviewNotes[item.id] ?? ""} onChange={(event) => setReviewNotes((current) => ({ ...current, [item.id]: event.target.value }))} maxLength={1000} rows={2} placeholder="What supports or contradicts this relationship?" className="w-full resize-y rounded-lg border border-white/[0.08] bg-[#08080b] px-3 py-2 text-xs text-zinc-200 outline-none focus:border-white/20" />
+                  </label>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    {!eligible ? (
+                      <span className="text-[10px] text-amber-300/70">Approval disabled until source policy and evidence rights are approved.</span>
+                    ) : <span className="text-[10px] text-emerald-300/70">Source and evidence are eligible for publication.</span>}
+                    <div className="flex gap-2">
+                      <button type="button" disabled={busyId === item.id} onClick={() => void decide(item, "rejected")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-500/20 px-3 text-[10px] text-red-300/80 hover:bg-red-500/[0.06] disabled:opacity-40">
+                        {busyId === item.id ? <LoaderCircle className="size-3 animate-spin" /> : <XCircle className="size-3" />} Reject
+                      </button>
+                      <button type="button" disabled={busyId === item.id || !eligible} onClick={() => void decide(item, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.05] px-3 text-[10px] text-emerald-200/90 hover:bg-emerald-500/[0.1] disabled:opacity-40">
+                        {busyId === item.id ? <LoaderCircle className="size-3 animate-spin" /> : <CheckCircle2 className="size-3" />} Approve
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            }) : (
+              <div className="rounded-2xl border border-dashed border-white/[0.1] bg-[#0d0d11] p-8 text-center">
+                <Network className="mx-auto size-5 text-zinc-700" />
+                <p className="mt-3 text-xs text-zinc-400">No pending game relationships.</p>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </main>
+  );
+}
