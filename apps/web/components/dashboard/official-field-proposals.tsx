@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -106,11 +106,11 @@ function statusClass(status: Status) {
   return "border-amber-500/20 bg-amber-500/[0.06] text-amber-300";
 }
 
-export function OfficialFieldProposals() {
+export function OfficialFieldProposals({ initialCandidateId = "" }: { initialCandidateId?: string }) {
   const [token, setToken] = useState("");
   const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [candidateId, setCandidateId] = useState("");
+  const [candidateId, setCandidateId] = useState(initialCandidateId);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [fieldPath, setFieldPath] = useState("");
   const [submitterLabel, setSubmitterLabel] = useState("");
@@ -130,11 +130,6 @@ export function OfficialFieldProposals() {
 
   const selected = records.find((item) => item.id === selectedId) ?? null;
   const selectedField = snapshot?.fields.find((item) => item.fieldPath === fieldPath) ?? null;
-
-  useEffect(() => {
-    const queryCandidate = new URL(window.location.href).searchParams.get("candidateId");
-    if (queryCandidate) setCandidateId(queryCandidate);
-  }, []);
 
   async function request<T>(path: string, method = "GET", body?: Record<string, unknown>): Promise<ApiResult<T>> {
     const response = await fetch(path, {
