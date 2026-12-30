@@ -1751,7 +1751,13 @@ try {
     searchNewsEditorialGames,
   } = await import("../src/newsroom-editorial.ts");
 
+  const newsroomActorId = await insertId(
+    "INSERT INTO gia.app_users (github_user_id, github_login, account_status) " +
+    "VALUES (9000000017, 'ci-newsroom-actor', 'active') RETURNING id::text AS id",
+  );
+
   const pendingNewsDraft = await createPendingNewsItemOnClient(client, {
+    actorUserId: newsroomActorId,
     evidenceRecordId: newsroomEvidenceId,
     headline: "Synthetic CI headline",
     summary: "A short synthetic editorial summary for the database smoke suite.",
@@ -1764,11 +1770,13 @@ try {
   assert.equal(pendingNewsDraft.canonicalUrl, "https://example.invalid/synthetic-news-evidence");
 
   const blockedNewsDraft = await createPendingNewsItemOnClient(client, {
+    actorUserId: newsroomActorId,
     evidenceRecordId: blockedNewsEvidenceId,
     headline: "Synthetic blocked newsroom draft",
   });
   await assert.rejects(
     () => reviewNewsItemOnClient(client, {
+      actorUserId: newsroomActorId,
       newsItemId: blockedNewsDraft.id,
       action: "approve",
       reviewNote: "This source is intentionally disabled/unreviewed in the fixture.",
@@ -1777,6 +1785,7 @@ try {
     "News approval must be blocked for an unreviewed source policy",
   );
   const rejectedNewsDraft = await reviewNewsItemOnClient(client, {
+    actorUserId: newsroomActorId,
     newsItemId: blockedNewsDraft.id,
     action: "reject",
     reviewNote: "The source policy has not been approved for redistribution.",
@@ -1794,12 +1803,14 @@ try {
   assert.equal(pendingNewsItems[0]?.relatedGameTitle, "Synthetic CI Game");
 
   const approvedNews = await reviewNewsItemOnClient(client, {
+    actorUserId: newsroomActorId,
     newsItemId: newsId,
     action: "approve",
     reviewNote: "Source and evidence rights reviewed for the synthetic CI record.",
   });
   assert.equal(approvedNews.editorialStatus, "approved");
   const publishedNews = await reviewNewsItemOnClient(client, {
+    actorUserId: newsroomActorId,
     newsItemId: newsId,
     action: "publish",
     reviewNote: "Publish after final editorial review.",
@@ -1809,10 +1820,12 @@ try {
   const newsroomHistory = await listNewsForEditorial("all", client);
   assert.equal(newsroomHistory.length, 2, "Editorial history should include the published and rejected items");
   const newsroomEditorialEvents = await client.query(
-    "SELECT action_kind, from_status, to_status FROM gia.news_editorial_events " +
+    "SELECT action_kind, from_status, to_status, actor_user_id::text, actor_login FROM gia.news_editorial_events " +
     "WHERE news_item_id = $1 ORDER BY action_kind",
     [newsId],
   );
+  assert.ok(newsroomEditorialEvents.rows.every((row) => row.actor_user_id === newsroomActorId));
+  assert.ok(newsroomEditorialEvents.rows.every((row) => row.actor_login === "ci-newsroom-actor"));
   assert.deepEqual(
     newsroomEditorialEvents.rows.map((row) => [row.action_kind, row.from_status, row.to_status]),
     [
