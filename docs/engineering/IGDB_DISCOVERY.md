@@ -69,6 +69,7 @@ IGDB documentation currently states that API use is free for non-commercial proj
 - Approved candidates can be linked to an already existing canonical game/company through a separate one-time operation. The operator must select the target and a separate official/manual verification evidence record.
 - Link verification evidence must have an allowed evidence kind, allowed rights, an enabled and policy-reviewed source in the `official_api`, `official_website`, `public_register` or `manual` category, and allowed redistribution rights. IGDB's own secondary evidence is rejected.
 - A successful link registers `igdb.game` / `igdb.company` in `gia.external_identifiers`, creates approved field provenance and records a link audit. It changes no canonical descriptive fields and copies no candidate metadata.
+- The current IGDB source policy is re-checked at link time. A disabled, conditional, unknown or unreviewed IGDB source blocks the link even when separate first-party evidence is eligible.
 - Links are one-time. Legacy resolution pointers without the new link-verification audit require manual administrator review.
 - The shared `GIA_REVIEW_TOKEN` protects the UI/API. Reviewer labels are self-declared, not authenticated user identities.
 
