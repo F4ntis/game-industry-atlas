@@ -177,7 +177,7 @@ def main() -> int:
 
     if service_worker.exists():
         worker_text = service_worker.read_text(encoding="utf-8")
-        for token in ('request.method !== "GET"', 'url.pathname.includes("/api/")', 'request.credentials === "include"', 'data/snapshot.json'):
+        for token in ('request.method !== "GET"', 'url.pathname.includes("/api/")', 'request.credentials === "include"', 'data/snapshot.json', 'assets/workspace-refinement.css', 'assets/workspace-enhancements.js'):
             if token not in worker_text:
                 fail(f"site/service-worker.js: safe offline caching rule is missing: {token}")
         if "https://tiles.openfreemap.org" in worker_text or "maplibre" in worker_text.lower():
