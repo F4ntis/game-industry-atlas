@@ -1,6 +1,6 @@
 # Implementation status
 
-## Current milestone: source-backed discovery and protected human review
+## Current milestone: source-backed industry intelligence dashboard
 
 ### Completed
 - [x] Public repository, audited product specification and architecture decisions.
@@ -26,6 +26,13 @@
 - [x] Read-only data-source and ingestion-activity API routes with bounded query validation.
 - [x] Dashboard source health summary, source registry table and ingestion run history.
 - [x] Database integration coverage for operational source and ingestion read models.
+- [x] Source-gated release-calendar query and dashboard view.
+- [x] Award programme and nomination read models, requiring rights-cleared nomination evidence.
+- [x] Storefront directory and public revenue-share terms, gated by public terms / approved evidence.
+- [x] Financial observation and public-security query services, preserving measurement kind, currency and market-feed timing.
+- [x] Published-news and game-update views with editorial and redistribution gates.
+- [x] Published monthly report archive; drafts remain private.
+- [x] Transactional PostgreSQL smoke coverage for awards, stores, financials, markets, releases, newsroom and reports.
 - [x] Map setup, data-publication rules, source rights and provider limitations documented.
 
 ### Not implemented yet
@@ -37,8 +44,8 @@
 - [ ] Background worker scheduling, automated daily sync and dead-letter monitoring.
 - [ ] Detailed connector diagnostics and operator actions (retry, pause, re-run) behind role-based access.
 - [ ] Detail pages for organization and game profiles.
-- [ ] Storefront, award, financial and market data ingestion.
-- [ ] Newsroom editorial pipeline and monthly report generation.
+- [ ] Official storefront, award, financial and market data ingestion connectors; current dashboard modules read existing source-backed records only.
+- [ ] Newsroom editorial pipeline, scheduled article collectors and monthly report generation / exports.
 - [ ] Authentication, user accounts, backups and production deployment.
 
 The database remains empty unless records are imported deliberately. Synthetic CI records are always rolled back. The public map returns no point unless both location-publication and source-rights requirements are satisfied.
