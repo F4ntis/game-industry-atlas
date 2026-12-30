@@ -732,7 +732,7 @@ try {
 
   const overviewMetrics = await (await import("../src/operations.ts")).getIndustryOverviewMetrics(client);
   assert.equal(overviewMetrics.organizationsIndexed, 2, "The original studio and newly published minimal studio should be indexed");
-  assert.equal(overviewMetrics.gamesInLibrary, 1);
+  assert.equal(overviewMetrics.gamesInLibrary, 2, "The lineage fixture adds a second canonical game");
   assert.equal(overviewMetrics.countriesCovered, 1, "Countries covered counts approved public organization locations, not reference rows");
   assert.equal(overviewMetrics.sourceBackedUpdates30d, 3, "The profile fixture and both candidate publication audit events should be counted");
 
