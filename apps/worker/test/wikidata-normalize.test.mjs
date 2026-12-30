@@ -56,7 +56,9 @@ test("rejects malformed QIDs, unsupported classes, empty labels and invalid date
     binding("Q32", "Q210167", { inception: { value: "+2020-00-00T00:00:00Z" } }),
   ];
 
-  assert.deepEqual(normalizeWikidataOrganizations(rows), []);
+  const candidates = normalizeWikidataOrganizations(rows);
+  assert.deepEqual(candidates.map((candidate) => candidate.sourceExternalId), ["Q32"]);
+  assert.equal(candidates[0].candidateData.inceptionDate, null);
 });
 
 test("hash is deterministic for the same normalized source data", () => {
