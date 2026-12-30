@@ -180,6 +180,11 @@ const requiredDesktopFiles = [
   "src-tauri/build.rs",
   "src-tauri/src/main.rs",
   "src-tauri/icons/icon.ico",
+  "ui/index.html",
+  "ui/app.css",
+  "ui/core.js",
+  "ui/app.js",
+  "test/core.test.mjs",
 ];
 const requiredWorkerFiles = [
   "package.json",
@@ -265,16 +270,17 @@ if (!workerPackage.scripts?.typecheck || !workerPackage.scripts?.test || !worker
 if (databasePackage.name !== "@gia/database" || databasePackage.dependencies?.pg !== "8.23.1") {
   errors.push("Database workspace package name or pg driver version is incorrect");
 }
-if (desktopPackage.name !== "@gia/desktop" || desktopPackage.version !== "0.1.0") {
+if (desktopPackage.name !== "@gia/desktop" || desktopPackage.version !== "0.2.0") {
   errors.push("Desktop workspace package name or version is incorrect");
 }
+if (!desktopPackage.scripts?.test) errors.push("Desktop workspace must define a test script");
 if (desktopPackage.devDependencies?.["@tauri-apps/cli"] !== "2.13.1") {
   errors.push("Desktop workspace must pin @tauri-apps/cli 2.13.1");
 }
 if (desktopConfig.version !== desktopPackage.version || desktopConfig.productName !== "GAME INDUSTRY ATLAS") {
   errors.push("Tauri product metadata and desktop package version must match");
 }
-if (desktopConfig.identifier !== "com.f4ntis.gameindustryatlas" || desktopConfig.build?.frontendDist !== "../../../site") {
+if (desktopConfig.identifier !== "com.f4ntis.gameindustryatlas" || desktopConfig.build?.frontendDist !== "../ui") {
   errors.push("Tauri identifier or bundled static frontend path is incorrect");
 }
 if (!desktopConfig.bundle?.targets?.includes("nsis")) {
@@ -428,7 +434,7 @@ console.log("Web required files: " + requiredWebFiles.length);
 console.log("Database required files: " + requiredDatabaseFiles.length);
 console.log("Worker required files: " + requiredWorkerFiles.length);
 console.log("Desktop required files: " + requiredDesktopFiles.length);
-console.log("Windows Tauri installer metadata and ICO: validated");
+console.log("Dedicated API-backed desktop frontend, tests, Windows Tauri installer metadata and ICO: validated");
 console.log("Wikidata discovery connector and candidate inbox: validated");
 console.log("IGDB game/company discovery and rights-gated research staging: validated");
 console.log("Read-only directory API routes: 2");

@@ -1,0 +1,55 @@
+# GG.deals price data integration
+
+## Scope and provider contract
+
+The desktop client requests prices through the GIA backend. It never contacts GG.deals directly and never contains the GG.deals API key.
+
+The standard GG.deals Prices API returns two aggregated categories:
+
+- `currentRetail` / `historicalRetail`: lowest current and historical retail prices from official stores;
+- `currentKeyshops` / `historicalKeyshops`: keyshop prices.
+
+GIA intentionally uses only the retail fields. Keyshop values are not requested for display, stored, forwarded or exposed by the desktop API. The standard endpoint does **not** return separate price rows for Steam, GOG, Epic Games Store or other individual retailers. A store-by-store breakdown requires access to the provider's Premium API and agreement with GG.deals.
+
+The provider documents a limit of 100 game records per minute and 1,000 per hour. GIA limits each desktop price request to 10 game records and caches provider responses for one hour. GG.deals states that its underlying price catalogue is updated hourly; the desktop app does not claim that provider data is refreshed more frequently.
+
+## API key setup
+
+1. Revoke the key that was pasted into a chat or otherwise exposed, then generate a new key in your GG.deals account.
+2. Open the environment-variable settings of the server hosting the GIA Next.js backend.
+3. Add `GG_DEALS_API_KEY` with the newly generated value.
+4. Redeploy/restart the backend and test `GET /api/desktop/health`. It reports only whether the provider is configured, never the secret itself.
+
+For local development, add the key to the untracked local `.env.local` file. Do not commit that file. Do not use a `NEXT_PUBLIC_` variable. Do not place the key in GitHub Pages files, the Tauri UI, desktop preferences, a checked-in workflow, logs or issue reports.
+
+The free GG.deals API plan is described for personal, hobby and open-source projects and requires attribution. Commercial use requires a separate agreement. Any future commercial distribution should be cleared with GG.deals before enabling this integration.
+
+## Verified game mapping
+
+Price lookup starts from a canonical GIA game UUID, not from an arbitrary ID supplied by the desktop client. The backend resolves a Steam app ID only when all of the following are true:
+
+- `gia.external_identifiers` contains an identifier with `entity_kind = 'game'`, `namespace = 'steam.app'` and a numeric external ID;
+- `gia.field_evidence` contains an approved, currently valid `external_identifiers.steam.app` field record for that game;
+- the evidence record has allowed rights and its data source permits redistribution.
+
+A missing or unreviewed Steam mapping produces no price result. Do not insert guessed Steam IDs or bypass the evidence review process to populate the price panel.
+
+## API behaviour
+
+- `GET /api/desktop/prices?gameIds=<uuid,...>&region=pl`
+- A request can contain 1–10 GIA game UUIDs.
+- Supported regions follow the GG.deals API documentation; the desktop UI defaults to `pl`.
+- Responses expose only the provider title, GG.deals page URL, current retail low, historical retail low and currency.
+- The API validates that product links are HTTPS URLs on `gg.deals` before returning them.
+- Rate-limit, provider, configuration and timeout errors are returned without echoing upstream request URLs or the API key.
+
+The UI must keep a visible GG.deals attribution link on every view that displays price data. Product links use the GG.deals URL returned by the API; GIA does not turn these into direct retailer or keyshop links.
+
+## Product separation
+
+GitHub Pages remains a static website. It does not receive or call the GG.deals key and does not embed live prices. The Tauri desktop app is a separate client which calls the separately deployed GIA backend. The backend owns provider credentials, database access, evidence checks, caching and price requests.
+
+## References
+
+- [GG.deals Prices API documentation](https://gg.deals/api/prices/)
+- [GG.deals API overview and terms](https://gg.deals/api/)

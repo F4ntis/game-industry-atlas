@@ -1,12 +1,13 @@
 {
   "name": "@gia/desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Windows desktop shell for GAME INDUSTRY ATLAS.",
+  "description": "Dedicated Windows desktop application for GAME INDUSTRY ATLAS.",
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",
-    "build": "tauri build"
+    "build": "tauri build",
+    "test": "node --test ./test/*.test.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.1"
