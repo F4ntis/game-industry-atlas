@@ -6,6 +6,9 @@ on:
       - main
     paths:
       - "site/**"
+      - "scripts/export-public-snapshot.mjs"
+      - "scripts/configure-tauri-updater.mjs"
+      - "scripts/validate_site.py"
       - "docs/product/assets/game-industry-atlas-logo.webp"
       - ".github/workflows/pages.yml"
       - "scripts/validate_site.py"
@@ -27,8 +30,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: github-pages-${{ github.ref }}
-  cancel-in-progress: true
+  group: gia-static-publication-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -52,6 +55,8 @@ jobs:
           node --check site/assets/app.js
           node --check site/assets/workspace-enhancements.js
           node --check site/assets/workspace-local-data.js
+          node --check site/assets/updater-config.js
+          node --check site/assets/desktop-updater.js
           node --check site/assets/pwa.js
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
