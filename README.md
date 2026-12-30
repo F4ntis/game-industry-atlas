@@ -10,16 +10,22 @@
 
 **GitHub Pages deployment target:** [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/) — the complete static dashboard workspace with module navigation, client-side search, directory filters and an interactive map. The build and artifact validation pass in Actions; the first deployment still requires the one-time repository setting described in [GitHub Pages deployment](docs/engineering/GITHUB_PAGES.md). The original presentation page is available at [about.html](https://f4ntis.github.io/game-industry-atlas/about.html). The live Next.js API, PostgreSQL/PostGIS and background worker require separate server hosting.
 
-## Install on a PC
+## Download and install on Windows
 
-The GitHub Pages workspace includes an installable **Progressive Web App (PWA)**. After the GitHub Pages site has been published, open [the application](https://f4ntis.github.io/game-industry-atlas/) in Microsoft Edge or Google Chrome and install it from the browser menu:
+**[Download GAME INDUSTRY ATLAS for Windows (.exe)](https://github.com/F4ntis/game-industry-atlas/releases/latest/download/GAME-INDUSTRY-ATLAS-Setup.exe)**
 
-- **Microsoft Edge:** open the application, select **Settings and more → Apps → Install this site as an app**.
-- **Google Chrome:** open the application, select **More → Cast, save and share → Install page as app** (the menu wording may vary by browser version).
+1. Download the installer from the official GitHub Releases page.
+2. Run `GAME-INDUSTRY-ATLAS-Setup.exe`.
+3. Follow the installer. By default, it installs for the current Windows user and does not require administrator privileges.
+4. Open **GAME INDUSTRY ATLAS** from the Windows Start menu.
 
-The installed app opens in its own window and updates from the website when it is online. The app shell and the last valid public data snapshot are cached for basic offline access; live server data, sign-in, moderation and map tiles still require an internet connection.
+To update the app, download and run the installer from the latest release again. The initial version does not yet include automatic in-app updates.
 
-**This is a browser-installed desktop app, not a standalone Windows `.exe` installer.** A native installer is a separate future release target. The Pages site must first be enabled by a repository administrator; see [GitHub Pages deployment](docs/engineering/GITHUB_PAGES.md).
+The installer targets 64-bit Windows and handles the Microsoft Edge WebView2 runtime if it is missing. Its first installation may need an internet connection to download that runtime. Map styles and tiles also require internet access.
+
+**Note:** the desktop app bundles the public workspace. Live database queries, GitHub sign-in and protected moderation workflows require the separately hosted backend. The current public data snapshot is intentionally empty until verified records are published. Windows may show an unknown-publisher warning because the release is not yet signed with a commercial code-signing certificate. Use only the installer linked from the official repository.
+
+The browser-based [PWA version](https://f4ntis.github.io/game-industry-atlas/) is also available for Edge and Chrome. See the [Windows desktop app guide](docs/engineering/WINDOWS_DESKTOP_APP.md) for technical details and developer commands.
 
 ## Project principles
 
@@ -136,6 +142,7 @@ docs/engineering/         # implementation and validation status
 - [Directory API](docs/engineering/DIRECTORY_API.md)
 - [Interactive world map](docs/engineering/WORLD_MAP.md)
 - [GitHub Pages product and delivery plan](docs/product/GITHUB_PAGES_PRODUCT_PLAN.md)
+- [Windows desktop app and installer](docs/engineering/WINDOWS_DESKTOP_APP.md)
 - [GitHub Pages website and deployment](docs/engineering/GITHUB_PAGES.md)
 - [Implementation status](docs/engineering/IMPLEMENTATION_STATUS.md)
 - [Architecture decisions](docs/architecture/README.md)

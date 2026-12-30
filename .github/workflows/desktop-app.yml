@@ -1,0 +1,157 @@
+name: Windows desktop app
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "apps/desktop/**"
+      - "site/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/desktop-app.yml"
+      - "scripts/validate_app.mjs"
+      - "scripts/validate_docs.py"
+      - "README.md"
+      - "CHANGELOG.md"
+      - "docs/engineering/WINDOWS_DESKTOP_APP.md"
+      - "docs/product/GITHUB_PAGES_PRODUCT_PLAN.md"
+  push:
+    branches:
+      - "release-desktop-v*"
+    tags:
+      - "desktop-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-app-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-test:
+    name: Build Windows installer
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Prepare the bundled static workspace
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force site/assets | Out-Null
+          Copy-Item docs/product/assets/game-industry-atlas-logo.webp site/assets/logo.webp -Force
+          New-Item -ItemType File -Force site/.nojekyll | Out-Null
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: stable
+      - name: Synchronize npm workspace lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install Node dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Generate the desktop Cargo lockfile
+        run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Validate repository and desktop configuration
+        run: |
+          npm run validate:app
+          npm run validate:docs
+      - name: Build NSIS installer
+        run: npm run desktop:build
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: GAME-INDUSTRY-ATLAS-Windows-Setup
+          path: apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  desktop-lockfile:
+    name: Commit verified Rust lockfile
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs:
+      - build-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout pull request branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: stable
+      - name: Generate the desktop Cargo lockfile
+        run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Commit lockfile only when it changed
+        run: |
+          git add apps/desktop/src-tauri/Cargo.lock
+          if git diff --cached --quiet -- apps/desktop/src-tauri/Cargo.lock; then
+            echo "Cargo.lock is already synchronized."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "build: sync Windows desktop Cargo lockfile"
+          git push
+  release:
+    name: Publish Windows desktop release
+    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/desktop-v') || startsWith(github.ref, 'refs/heads/release-desktop-v'))
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Prepare the bundled static workspace
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force site/assets | Out-Null
+          Copy-Item docs/product/assets/game-industry-atlas-logo.webp site/assets/logo.webp -Force
+          New-Item -ItemType File -Force site/.nojekyll | Out-Null
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: stable
+      - name: Install Node dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Generate the desktop Cargo lockfile
+        run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Validate desktop release metadata
+        run: npm run validate:app
+      - name: Build and attach installer to GitHub Release
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # action-v1.0.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          tagName: desktop-v__VERSION__
+          releaseName: GAME INDUSTRY ATLAS Desktop v__VERSION__
+          releaseBody: |
+            Windows x64 desktop installer for GAME INDUSTRY ATLAS.
+
+            Download **GAME-INDUSTRY-ATLAS-Setup.exe**, run it and follow the installer. By default it installs for the current Windows user and does not require administrator privileges.
+
+            The installer includes the public static workspace. Server-backed sign-in, live database queries and protected moderation tools require the separately hosted backend. Map tiles and the WebView2 bootstrapper may require internet access.
+          releaseDraft: false
+          prerelease: false
+          uploadUpdaterJson: false
+          releaseAssetNamePattern: "GAME-INDUSTRY-ATLAS-Setup[ext]"

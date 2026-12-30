@@ -8,6 +8,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const web = path.join(root, "apps/web");
 const database = path.join(root, "packages/database");
 const worker = path.join(root, "apps/worker");
+const desktop = path.join(root, "apps/desktop");
 const errors = [];
 const webRequire = createRequire(path.join(web, "package.json"));
 const rootRequire = createRequire(path.join(root, "package.json"));
@@ -172,6 +173,14 @@ if (fs.existsSync(profileSourcePath)) {
   }
 }
 
+const requiredDesktopFiles = [
+  "package.json",
+  "src-tauri/tauri.conf.json",
+  "src-tauri/Cargo.toml",
+  "src-tauri/build.rs",
+  "src-tauri/src/main.rs",
+  "src-tauri/icons/icon.ico",
+];
 const requiredWorkerFiles = [
   "package.json",
   "tsconfig.json",
@@ -197,6 +206,9 @@ for (const relative of requiredWebFiles) {
 for (const relative of requiredDatabaseFiles) {
   if (!fs.existsSync(path.join(database, relative))) errors.push("Missing required database file: " + relative);
 }
+for (const relative of requiredDesktopFiles) {
+  if (!fs.existsSync(path.join(desktop, relative))) errors.push("Missing required desktop file: " + relative);
+}
 for (const relative of requiredWorkerFiles) {
   if (!fs.existsSync(path.join(worker, relative))) errors.push("Missing required worker file: " + relative);
 }
@@ -205,6 +217,13 @@ const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), 
 const webPackage = JSON.parse(fs.readFileSync(path.join(web, "package.json"), "utf8"));
 const databasePackage = JSON.parse(fs.readFileSync(path.join(database, "package.json"), "utf8"));
 const workerPackage = JSON.parse(fs.readFileSync(path.join(worker, "package.json"), "utf8"));
+const desktopPackage = JSON.parse(fs.readFileSync(path.join(desktop, "package.json"), "utf8"));
+const desktopConfig = JSON.parse(fs.readFileSync(path.join(desktop, "src-tauri/tauri.conf.json"), "utf8"));
+const desktopCargo = fs.readFileSync(path.join(desktop, "src-tauri/Cargo.toml"), "utf8");
+const desktopCargoLockPath = path.join(desktop, "src-tauri/Cargo.lock");
+const desktopCargoLock = fs.existsSync(desktopCargoLockPath)
+  ? fs.readFileSync(desktopCargoLockPath, "utf8")
+  : null;
 if (!packageJson.workspaces?.includes("apps/*") || !packageJson.workspaces?.includes("packages/*")) {
   errors.push("Root npm workspaces must include apps/* and packages/*");
 }
@@ -245,6 +264,43 @@ if (!workerPackage.scripts?.typecheck || !workerPackage.scripts?.test || !worker
 }
 if (databasePackage.name !== "@gia/database" || databasePackage.dependencies?.pg !== "8.23.1") {
   errors.push("Database workspace package name or pg driver version is incorrect");
+}
+if (desktopPackage.name !== "@gia/desktop" || desktopPackage.version !== "0.1.0") {
+  errors.push("Desktop workspace package name or version is incorrect");
+}
+if (desktopPackage.devDependencies?.["@tauri-apps/cli"] !== "2.13.1") {
+  errors.push("Desktop workspace must pin @tauri-apps/cli 2.13.1");
+}
+if (desktopConfig.version !== desktopPackage.version || desktopConfig.productName !== "GAME INDUSTRY ATLAS") {
+  errors.push("Tauri product metadata and desktop package version must match");
+}
+if (desktopConfig.identifier !== "com.f4ntis.gameindustryatlas" || desktopConfig.build?.frontendDist !== "../../../site") {
+  errors.push("Tauri identifier or bundled static frontend path is incorrect");
+}
+if (!desktopConfig.bundle?.targets?.includes("nsis")) {
+  errors.push("Windows desktop bundle must include the NSIS installer target");
+}
+if (desktopConfig.bundle?.windows?.nsis?.installMode !== "currentUser") {
+  errors.push("Windows desktop installer must default to current-user installation");
+}
+if (desktopConfig.bundle?.windows?.webviewInstallMode?.type !== "downloadBootstrapper") {
+  errors.push("Windows desktop installer must configure WebView2 bootstrapper installation");
+}
+if (!desktopCargo.includes('tauri = { version = "2.13.1" }') || !desktopCargo.includes('tauri-build = { version = "2.8.1" }')) {
+  errors.push("Tauri Rust dependencies must remain pinned to the audited 2.13.1 / 2.8.1 versions");
+}
+if (desktopCargoLock && (!desktopCargoLock.includes('name = "tauri"') || !desktopCargoLock.includes('name = "tauri-build"'))) {
+  errors.push("Desktop Cargo.lock must pin both Tauri runtime and build dependencies");
+}
+if (desktopPackage.scripts?.tauri !== "tauri" || !desktopPackage.scripts?.build || !desktopPackage.scripts?.dev) {
+  errors.push("Desktop Tauri, build or dev scripts are missing");
+}
+if (!packageJson.scripts?.["desktop:dev"] || !packageJson.scripts?.["desktop:build"]) {
+  errors.push("Root desktop development and build commands are missing");
+}
+const iconBytes = fs.readFileSync(path.join(desktop, "src-tauri/icons/icon.ico"));
+if (iconBytes.length < 100 || iconBytes.readUInt16LE(0) !== 0 || iconBytes.readUInt16LE(2) !== 1 || iconBytes.readUInt16LE(4) === 0) {
+  errors.push("Desktop app icon is not a valid Windows ICO file");
 }
 if (!packageJson.scripts?.["db:migrate"] || !packageJson.scripts?.["db:test"]) {
   errors.push("Root database migration and smoke-test scripts are missing");
@@ -371,6 +427,8 @@ console.log("Application scaffold validation PASSED");
 console.log("Web required files: " + requiredWebFiles.length);
 console.log("Database required files: " + requiredDatabaseFiles.length);
 console.log("Worker required files: " + requiredWorkerFiles.length);
+console.log("Desktop required files: " + requiredDesktopFiles.length);
+console.log("Windows Tauri installer metadata and ICO: validated");
 console.log("Wikidata discovery connector and candidate inbox: validated");
 console.log("IGDB game/company discovery and rights-gated research staging: validated");
 console.log("Read-only directory API routes: 2");

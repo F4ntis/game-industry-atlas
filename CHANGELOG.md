@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.23] - 2026-12-30
+
+### Added
+- Native Windows desktop wrapper built with Tauri 2, bundling the public workspace in a per-user NSIS installer.
+- Windows GitHub Actions build and release workflow, with pull-request installer artifacts and versioned desktop release tags.
+- README one-click installer link and Windows installation, WebView2, signing and backend-boundary documentation.
+
+### Security
+- Desktop installer contains only the public static workspace. It does not package credentials, production APIs, PostgreSQL data or the ingestion worker.
+- Current-user installation is the default; the service/server features remain protected by the separately hosted backend.
+
 ## [0.9.22] - 2026-12-30
 
 ### Added

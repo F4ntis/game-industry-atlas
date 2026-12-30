@@ -78,14 +78,22 @@ Large catalogues should not be loaded as one unbounded JSON file. Split snapshot
 
 ## 5. Desktop installation and offline behaviour
 
-Use a Progressive Web App (PWA) as the first desktop distribution format:
-- browser users install the Pages website from Microsoft Edge or Google Chrome;
-- the installed app opens in its own window and receives website updates when it reconnects;
-- the service worker caches the local app shell and the last valid public snapshot;
-- network-dependent functions (live backend requests, OAuth, and map tiles/styles) remain online-only;
-- do not cache authenticated API responses, mutation requests, third-party map tiles or private data.
+Provide two desktop entry points:
 
-A PWA is installed through the browser; it is **not** a standalone Windows `.exe` installer. If a signed native Windows installer is later required, evaluate a Tauri wrapper as a separate release channel. It must still connect to the hosted backend for accounts, moderation and current data.
+**Native Windows application**
+- The Tauri 2 wrapper in `apps/desktop/` bundles the public `site/` workspace and produces an NSIS `.exe` setup installer for 64-bit Windows.
+- The installer uses a current-user install by default and installs the WebView2 runtime through its bootstrapper if needed.
+- Users download the latest `GAME-INDUSTRY-ATLAS-Setup.exe` from GitHub Releases and launch the app from the Windows Start menu.
+- The application contains the public static interface and published snapshot; it does not bundle Next.js, PostgreSQL, credentials or workers.
+- Map styles/tiles and server-connected features still need internet access. Automatic desktop updates and code signing are later release-hardening tasks.
+
+**Browser PWA**
+- Users may still install the GitHub Pages website from Microsoft Edge or Google Chrome.
+- The service worker caches the same-origin public app shell and last valid public snapshot.
+- Live backend requests, OAuth, protected moderation and third-party map tiles remain online-only.
+- Authenticated API responses, mutation requests, third-party tiles and private data must never be cached.
+
+The PWA and native application are distribution shells for the public interface; neither replaces the separately hosted backend.
 
 ## 6. User experience requirements
 
@@ -170,7 +178,7 @@ The release is complete only when:
 | Phase | Scope | Exit condition |
 | --- | --- | --- |
 | 0. Architecture | This plan, hosting boundary, data contracts and feature matrix | Constraints and ownership are documented |
-| 1. Desktop PWA | Manifest, icon, service worker, offline public shell and README install guide | Install flow and offline smoke test pass |
+| 1. Desktop application | Tauri Windows installer, GitHub Release asset, PWA and README download guide | Windows installer build and launch smoke test pass |
 | 2. Public website | Refine the public interface and complete each module using the snapshot contract | All public routes, search, filters and map work |
 | 3. Backend hosting | Deploy Next.js, PostgreSQL/PostGIS and worker with production secrets | Health checks, OAuth and protected APIs work |
 | 4. Integration | Publish approved snapshots and connect public/live API reads; link protected workspaces | End-to-end public and privileged journeys work |
