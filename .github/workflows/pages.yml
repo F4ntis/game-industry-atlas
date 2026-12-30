@@ -55,7 +55,9 @@ jobs:
         with:
           node-version: 22
       - name: Install workspace dependencies
-        run: npm ci --no-audit --no-fund
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund
       - name: Refresh approved data when the publication database is configured
         env:
           DATABASE_URL: ${{ secrets.GIA_DATABASE_URL }}
