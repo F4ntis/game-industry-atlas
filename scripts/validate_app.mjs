@@ -77,10 +77,10 @@ const requiredDatabaseFiles = [
   "src/country-reference.ts",
   "src/game-lineage.ts",
   "src/newsroom-editorial.ts",
-  "src/external-candidates.ts",
   "scripts/seed-countries.mjs",
   "scripts/migrate.mjs",
   "scripts/smoke-test.mjs",
+  "scripts/check-igdb-source.mjs",
   "migrations/001_core.sql",
   "migrations/002_industry_intelligence.sql",
   "migrations/003_source_import_candidates.sql",
@@ -315,6 +315,7 @@ console.log("Web required files: " + requiredWebFiles.length);
 console.log("Database required files: " + requiredDatabaseFiles.length);
 console.log("Worker required files: " + requiredWorkerFiles.length);
 console.log("Wikidata discovery connector and candidate inbox: validated");
+console.log("IGDB game/company discovery and rights-gated research staging: validated");
 console.log("Read-only directory API routes: 2");
 console.log("Source review, publication, country reference import and game lineage: validated");
 console.log("Read-only data source registry and ingestion activity APIs: validated");
