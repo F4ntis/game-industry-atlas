@@ -837,6 +837,7 @@
     if (route.slug === "explore") bindMap("section-map", true, route.params.get("role") || "all");
     if (route.slug === "overview") bindMap("overview-map", false, "all");
     bindSection(route.slug);
+    syncSnapshotStatus();
   }
 
   function bindShell() {
@@ -1036,30 +1037,92 @@
     }
   }
 
-  async function loadSnapshot() {
-    try {
-      const response = await fetch(DATA_URL, { cache: "no-cache", headers: { Accept: "application/json" } });
-      if (!response.ok) throw new Error("snapshot unavailable");
-      const data = await response.json();
-      if (!data || data.schemaVersion !== 1) throw new Error("unsupported snapshot schema");
-      baseSnapshot = {
-        ...data,
-        organizations: Array.isArray(data.organizations) ? data.organizations : [],
-        games: Array.isArray(data.games) ? data.games : [],
-        countries: Array.isArray(data.countries) ? data.countries : [],
-        cities: Array.isArray(data.cities) ? data.cities : [],
-        mapLocations: Array.isArray(data.mapLocations) ? data.mapLocations : [],
-        sources: Array.isArray(data.sources) ? data.sources : defaultSources,
-        activity: Array.isArray(data.activity) ? data.activity : []
-      };
-    } catch (error) {
-      console.warn("Public snapshot is not available; starting with an empty local workspace.", error);
-      baseSnapshot = {
-        organizations: [], games: [], countries: [], cities: [], mapLocations: [],
-        sources: defaultSources, activity: []
-      };
+  const SNAPSHOT_REFRESH_INTERVAL = 30 * 60 * 1000;
+  let snapshotRefreshInFlight = false;
+  let snapshotRefreshState = "loading";
+  let snapshotLastCheckedAt = null;
+
+  function normalizeSnapshot(data) {
+    if (!data || data.schemaVersion !== 1) throw new Error("Unsupported public snapshot schema.");
+    return {
+      ...data,
+      organizations: Array.isArray(data.organizations) ? data.organizations : [],
+      games: Array.isArray(data.games) ? data.games : [],
+      countries: Array.isArray(data.countries) ? data.countries : [],
+      cities: Array.isArray(data.cities) ? data.cities : [],
+      mapLocations: Array.isArray(data.mapLocations) ? data.mapLocations : [],
+      sources: Array.isArray(data.sources) ? data.sources : defaultSources,
+      activity: Array.isArray(data.activity) ? data.activity : []
+    };
+  }
+
+  function snapshotVersion(data) {
+    return String(data?.snapshotVersion || data?.generatedAt || data?.mode || "unknown");
+  }
+
+  function syncSnapshotStatus() {
+    const label = document.querySelector("#snapshot-status-label");
+    const time = document.querySelector("#snapshot-status-time");
+    const status = document.querySelector("#snapshot-status");
+    if (!label || !time || !status) return;
+
+    const published = baseSnapshot.mode === "static-published" && Boolean(baseSnapshot.generatedAt);
+    const date = baseSnapshot.generatedAt ? new Date(baseSnapshot.generatedAt) : null;
+    const validDate = date && Number.isFinite(date.getTime());
+    label.textContent = published ? "PUBLIC DATA" : "PREVIEW DATA";
+    if (validDate) {
+      time.textContent = "Updated " + new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+      status.title = "Snapshot generated " + date.toISOString() + ". Scheduled publication interval: 30 minutes.";
+    } else {
+      time.textContent = "Awaiting first publication";
+      status.title = "This is the checked-in static preview. No generated database snapshot has been published yet.";
     }
+    status.dataset.state = snapshotRefreshState === "error" ? "warning" : snapshotRefreshState;
+    if (snapshotRefreshState === "error") status.title += " Latest refresh attempt failed; the last available snapshot is kept.";
+  }
+
+  function applySnapshot(data) {
+    baseSnapshot = normalizeSnapshot(data);
     refreshSnapshotFromLocal();
+  }
+
+  async function refreshSnapshot({ initial = false } = {}) {
+    if (snapshotRefreshInFlight) return false;
+    snapshotRefreshInFlight = true;
+    try {
+      const response = await fetch(DATA_URL, {
+        cache: "no-store",
+        headers: { Accept: "application/json", "Cache-Control": "no-cache" }
+      });
+      if (!response.ok) throw new Error("Public snapshot request returned HTTP " + response.status + ".");
+      const incoming = normalizeSnapshot(await response.json());
+      const changed = snapshotVersion(incoming) !== snapshotVersion(baseSnapshot);
+      snapshotLastCheckedAt = new Date();
+      snapshotRefreshState = "current";
+      if (changed || initial) {
+        applySnapshot(incoming);
+        renderPage();
+      } else {
+        syncSnapshotStatus();
+      }
+      return true;
+    } catch (error) {
+      snapshotLastCheckedAt = new Date();
+      snapshotRefreshState = "error";
+      console.warn("The latest public snapshot could not be fetched; keeping the last available data.", error);
+      syncSnapshotStatus();
+      return false;
+    } finally {
+      snapshotRefreshInFlight = false;
+    }
+  }
+
+  async function loadSnapshot() {
+    const response = await fetch(DATA_URL, { cache: "no-store", headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error("snapshot unavailable");
+    applySnapshot(await response.json());
+    snapshotRefreshState = "current";
+    snapshotLastCheckedAt = new Date();
   }
 
   document.addEventListener("click", (event) => {
@@ -1082,5 +1145,26 @@
   });
 
   window.addEventListener("hashchange", renderPage);
-  loadSnapshot().finally(renderPage);
+  loadSnapshot()
+    .catch((error) => {
+      snapshotRefreshState = "error";
+      console.warn("Public snapshot is not available; starting with an empty local workspace.", error);
+      baseSnapshot = {
+        organizations: [], games: [], countries: [], cities: [], mapLocations: [],
+        sources: defaultSources, activity: [], mode: "static-preview"
+      };
+      refreshSnapshotFromLocal();
+    })
+    .finally(() => {
+      renderPage();
+      window.setInterval(() => {
+        if (!document.hidden) void refreshSnapshot();
+      }, SNAPSHOT_REFRESH_INTERVAL);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && snapshotLastCheckedAt
+          && Date.now() - snapshotLastCheckedAt.getTime() >= SNAPSHOT_REFRESH_INTERVAL) {
+          void refreshSnapshot();
+        }
+      });
+    });
 })();
