@@ -277,17 +277,28 @@
       snapshot = data;
       bindGlobalSearch(snapshot);
     } catch (error) {
-      const input = document.querySelector("#global-search");
-      const results = document.querySelector("#search-results");
-      if (input && results) {
-        input.addEventListener("input", () => {
-          if (!input.value.trim()) return;
-          results.innerHTML = '<div class="search-results-label">DATA STATUS</div><div class="search-result">Public records are unavailable. Module navigation is still available.</div>';
-          results.classList.add("is-open");
-          input.setAttribute("aria-expanded", "true");
-        });
+      const localSnapshot = window.GIAWorkspace?.getSnapshot?.();
+      if (localSnapshot) {
+        snapshot = localSnapshot;
+        bindGlobalSearch(snapshot);
+      } else {
+        const input = document.querySelector("#global-search");
+        const results = document.querySelector("#search-results");
+        if (input && results) {
+          input.addEventListener("input", () => {
+            if (!input.value.trim()) {
+              results.classList.remove("is-open");
+              results.replaceChildren();
+              input.setAttribute("aria-expanded", "false");
+              return;
+            }
+            results.innerHTML = '<div class="search-results-label">DATA STATUS</div><div class="search-result">Public records are unavailable. Module navigation is still available.</div>';
+            results.classList.add("is-open");
+            input.setAttribute("aria-expanded", "true");
+          });
+        }
       }
-      console.warn("GAME INDUSTRY ATLAS: public snapshot tools unavailable.", error);
+      console.warn("GAME INDUSTRY ATLAS: using available local data because the public snapshot could not be fetched.", error);
     }
   }
 
