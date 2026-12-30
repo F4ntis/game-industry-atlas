@@ -35,11 +35,11 @@ Do not paste the private key into an issue, pull request, source file, workflow 
 
 ## Bootstrap release
 
-Versions 0.1.x do not contain the updater plugin. They cannot gain an updater merely from a website change.
+Versions 0.1.x do not contain the updater plugin; v1.0.0 is the first updater-enabled bootstrap. They cannot gain an updater merely from a website change.
 
 After the public variable and private secret have been configured, publish the updater-enabled bootstrap release:
 
-`desktop-v0.2.0`
+`desktop-v1.0.0`
 
 Install the **0.2.0** Windows setup once using the regular installer. This is the last version that needs a manual setup download for normal updates. Afterward, later signed releases can be checked and installed from inside the application.
 
