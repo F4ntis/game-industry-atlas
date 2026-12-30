@@ -17,6 +17,27 @@ type EntityKind = "game" | "organization_unit";
 type ReviewStatus = "pending" | "approved" | "rejected" | "duplicate" | "all";
 type Decision = Exclude<ReviewStatus, "pending" | "all">;
 
+type LinkTarget = {
+  id: string;
+  entityKind: EntityKind;
+  canonicalName: string;
+  canonicalSlug: string | null;
+  legalName: string | null;
+};
+
+type LinkEvidence = {
+  id: string;
+  evidenceUrl: string;
+  evidenceKind: string;
+  sourceExternalId: string | null;
+  factualNote: string | null;
+  rightsStatus: string;
+  sourceName: string;
+  sourceEnabled: boolean;
+  redistributionStatus: string;
+  sourcePolicyReviewed: boolean;
+};
+
 type Candidate = {
   id: string;
   entityKind: EntityKind;
@@ -44,6 +65,9 @@ type Candidate = {
   resolvedGameTitle: string | null;
   resolvedOrganizationUnitId: string | null;
   resolvedOrganizationName: string | null;
+  canonicalLinkEvidenceRecordId: string | null;
+  canonicalLinkedByLabel: string | null;
+  canonicalLinkedAt: string | null;
 };
 
 type ApiResponse<T> = {
@@ -115,6 +139,14 @@ export function ExternalEntityReview() {
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [targetQueries, setTargetQueries] = useState<Record<string, string>>({});
+  const [targetResults, setTargetResults] = useState<Record<string, LinkTarget[]>>({});
+  const [selectedTargets, setSelectedTargets] = useState<Record<string, LinkTarget>>({});
+  const [evidenceQueries, setEvidenceQueries] = useState<Record<string, string>>({});
+  const [evidenceResults, setEvidenceResults] = useState<Record<string, LinkEvidence[]>>({});
+  const [selectedEvidence, setSelectedEvidence] = useState<Record<string, LinkEvidence>>({});
+  const [linkNotes, setLinkNotes] = useState<Record<string, string>>({});
+  const [searchingLinkKey, setSearchingLinkKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -173,6 +205,13 @@ export function ExternalEntityReview() {
     setItems([]);
     setPagination({ page: 1, pageSize: 20, total: 0, totalPages: 0 });
     setNotes({});
+    setTargetQueries({});
+    setTargetResults({});
+    setSelectedTargets({});
+    setEvidenceQueries({});
+    setEvidenceResults({});
+    setSelectedEvidence({});
+    setLinkNotes({});
     setError(null);
     setNotice(null);
   }
@@ -223,6 +262,117 @@ export function ExternalEntityReview() {
       await loadCandidates(token, status, kind, appliedQuery, pagination.page);
     } catch (decisionError) {
       setError(decisionError instanceof Error ? decisionError.message : "The external candidate review could not be saved.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function searchCanonicalTargets(candidate: Candidate) {
+    const search = targetQueries[candidate.id]?.trim() ?? "";
+    if (search.length < 2) {
+      setError("Enter at least two characters to search canonical records.");
+      return;
+    }
+    const key = candidate.id + ":target";
+    setSearchingLinkKey(key);
+    setError(null);
+    try {
+      const params = new URLSearchParams({
+        lookup: "targets",
+        kind: candidate.entityKind,
+        q: search,
+      });
+      const response = await fetch("/api/external-entity-review?" + params.toString(), {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store",
+      });
+      const payload = await response.json() as ApiResponse<LinkTarget[]>;
+      if (!response.ok) throw new Error(payload.message ?? "Canonical entity search failed.");
+      setTargetResults((current) => ({ ...current, [candidate.id]: payload.data ?? [] }));
+      setSelectedTargets((current) => {
+        const next = { ...current };
+        delete next[candidate.id];
+        return next;
+      });
+    } catch (searchError) {
+      setError(searchError instanceof Error ? searchError.message : "Canonical entity search failed.");
+    } finally {
+      setSearchingLinkKey(null);
+    }
+  }
+
+  async function searchLinkEvidence(candidate: Candidate) {
+    const search = evidenceQueries[candidate.id]?.trim() ?? "";
+    if (search.length < 2) {
+      setError("Enter at least two characters to search verification evidence.");
+      return;
+    }
+    const key = candidate.id + ":evidence";
+    setSearchingLinkKey(key);
+    setError(null);
+    try {
+      const params = new URLSearchParams({ lookup: "evidence", q: search });
+      const response = await fetch("/api/external-entity-review?" + params.toString(), {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store",
+      });
+      const payload = await response.json() as ApiResponse<LinkEvidence[]>;
+      if (!response.ok) throw new Error(payload.message ?? "Verification evidence search failed.");
+      setEvidenceResults((current) => ({ ...current, [candidate.id]: payload.data ?? [] }));
+      setSelectedEvidence((current) => {
+        const next = { ...current };
+        delete next[candidate.id];
+        return next;
+      });
+    } catch (searchError) {
+      setError(searchError instanceof Error ? searchError.message : "Verification evidence search failed.");
+    } finally {
+      setSearchingLinkKey(null);
+    }
+  }
+
+  async function linkCandidate(candidate: Candidate) {
+    const target = selectedTargets[candidate.id];
+    const evidence = selectedEvidence[candidate.id];
+    if (!reviewerLabel.trim() || reviewerLabel.trim().length > 120) {
+      setError("Enter a self-declared reviewer label of 1–120 characters before linking.");
+      return;
+    }
+    if (!target || !evidence) {
+      setError("Select both an existing canonical record and separate verification evidence.");
+      return;
+    }
+
+    setBusyId(candidate.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/external-entity-review", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+        },
+        body: JSON.stringify({
+          action: "link",
+          candidateId: candidate.id,
+          canonicalEntityId: target.id,
+          evidenceRecordId: evidence.id,
+          reviewerLabel: reviewerLabel.trim(),
+          linkNote: linkNotes[candidate.id]?.trim() || null,
+        }),
+      });
+      const payload = await response.json() as ApiResponse<{
+        canonicalName: string;
+        reviewerLabel: string;
+        linkedAt: string;
+      }>;
+      if (!response.ok) throw new Error(payload.message ?? "The canonical candidate link could not be saved.");
+      setNotice(candidate.canonicalName + " was linked to " + (payload.data?.canonicalName ?? target.canonicalName) +
+        ". Only the IGDB identifier and evidence link were recorded; candidate metadata was not copied.");
+      await loadCandidates(token, status, kind, appliedQuery, pagination.page);
+    } catch (linkError) {
+      setError(linkError instanceof Error ? linkError.message : "The canonical candidate link could not be saved.");
     } finally {
       setBusyId(null);
     }
@@ -380,10 +530,140 @@ export function ExternalEntityReview() {
                       <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words border-t border-white/[0.05] px-3 py-2 text-[9px] leading-relaxed text-zinc-500">{metadata}</pre>
                     </details>
 
-                    {candidate.resolvedGameTitle || candidate.resolvedOrganizationName ? (
-                      <div className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[10px] text-zinc-400">
-                        Linked to an existing canonical record: {candidate.resolvedGameTitle ?? candidate.resolvedOrganizationName}
+                    {candidate.canonicalLinkedAt ? (
+                      <div className="mt-3 rounded-lg border border-emerald-500/15 bg-emerald-500/[0.04] px-3 py-3 text-[10px] text-emerald-100/80">
+                        **Verified canonical link:** {candidate.resolvedGameTitle ?? candidate.resolvedOrganizationName ?? "Existing canonical record"}
+                        <div className="mt-1 text-emerald-200/50">
+                          Linked {formatDate(candidate.canonicalLinkedAt)}
+                          {candidate.canonicalLinkedByLabel ? " by " + candidate.canonicalLinkedByLabel + " (self-declared)." : "."}
+                        </div>
+                        {candidate.canonicalLinkEvidenceRecordId ? (
+                          <div className="mt-1 break-all text-emerald-200/40">Verification evidence ID: {candidate.canonicalLinkEvidenceRecordId}</div>
+                        ) : null}
                       </div>
+                    ) : candidate.resolvedGameTitle || candidate.resolvedOrganizationName ? (
+                      <div className="mt-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.04] px-3 py-2 text-[10px] text-amber-100/70">
+                        Legacy canonical match: {candidate.resolvedGameTitle ?? candidate.resolvedOrganizationName}. It has no separate link-verification audit, so an administrator must review it manually.
+                      </div>
+                    ) : null}
+
+                    {candidate.reviewStatus === "approved" && !candidate.canonicalLinkedAt &&
+                      !candidate.resolvedGameId && !candidate.resolvedOrganizationUnitId ? (
+                      <details className="mt-4 rounded-xl border border-white/[0.08] bg-[#0b0b0f]">
+                        <summary className="cursor-pointer px-4 py-3 text-xs font-medium text-zinc-200">
+                          Link to an existing canonical {candidate.entityKind === "game" ? "game" : "company"}
+                        </summary>
+                        <div className="space-y-4 border-t border-white/[0.06] p-4">
+                          <p className="text-[10px] leading-relaxed text-zinc-500">
+                            This is a separate identity-matching step. Use an official/manual verification record, not the IGDB candidate evidence. Linking stores the external ID and provenance only; it does not copy candidate metadata into the canonical record.
+                          </p>
+
+                          <div className="space-y-2">
+                            <label className="block text-[10px] text-zinc-500">
+                              Search existing canonical {candidate.entityKind === "game" ? "games" : "companies"}
+                            </label>
+                            <div className="flex flex-wrap gap-2">
+                              <input
+                                value={targetQueries[candidate.id] ?? ""}
+                                onChange={(event) => setTargetQueries((current) => ({ ...current, [candidate.id]: event.target.value }))}
+                                maxLength={100}
+                                placeholder={candidate.entityKind === "game" ? "Canonical game title…" : "Company / studio name…"}
+                                className="h-9 min-w-[220px] flex-1 rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none focus:border-white/20"
+                              />
+                              <button type="button" disabled={searchingLinkKey === candidate.id + ":target"} onClick={() => void searchCanonicalTargets(candidate)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.1] px-3 text-[10px] text-zinc-300 disabled:opacity-40">
+                                {searchingLinkKey === candidate.id + ":target" ? <LoaderCircle className="size-3 animate-spin" /> : <Search className="size-3" />} Find record
+                              </button>
+                            </div>
+                            {(targetResults[candidate.id] ?? []).length ? (
+                              <div className="grid gap-1.5">
+                                {(targetResults[candidate.id] ?? []).map((target) => (
+                                  <button
+                                    key={target.id}
+                                    type="button"
+                                    onClick={() => setSelectedTargets((current) => ({ ...current, [candidate.id]: target }))}
+                                    className={"rounded-lg border px-3 py-2 text-left " + (selectedTargets[candidate.id]?.id === target.id ? "border-sky-400/30 bg-sky-400/[0.07]" : "border-white/[0.06] bg-white/[0.015] hover:bg-white/[0.035]")}
+                                  >
+                                    <span className="block text-xs text-zinc-200">{target.canonicalName}</span>
+                                    <span className="mt-0.5 block text-[9px] text-zinc-600">
+                                      {target.entityKind === "game" ? "Game" : "Company"}
+                                      {target.legalName ? " · " + target.legalName : ""}
+                                      {target.canonicalSlug ? " · " + target.canonicalSlug : ""}
+                                    </span>
+                                  </button>
+                                ))}
+                              </div>
+                            ) : targetResults[candidate.id] ? (
+                              <p className="text-[10px] text-zinc-600">No matching canonical record was found. This workflow does not create one.</p>
+                            ) : null}
+                            {selectedTargets[candidate.id] ? (
+                              <p className="text-[10px] text-sky-200/80">Selected: {selectedTargets[candidate.id].canonicalName}</p>
+                            ) : null}
+                          </div>
+
+                          <div className="space-y-2">
+                            <label className="block text-[10px] text-zinc-500">Search separate first-party/manual verification evidence</label>
+                            <div className="flex flex-wrap gap-2">
+                              <input
+                                value={evidenceQueries[candidate.id] ?? ""}
+                                onChange={(event) => setEvidenceQueries((current) => ({ ...current, [candidate.id]: event.target.value }))}
+                                maxLength={200}
+                                placeholder="URL, source ID or evidence note…"
+                                className="h-9 min-w-[220px] flex-1 rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none focus:border-white/20"
+                              />
+                              <button type="button" disabled={searchingLinkKey === candidate.id + ":evidence"} onClick={() => void searchLinkEvidence(candidate)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.1] px-3 text-[10px] text-zinc-300 disabled:opacity-40">
+                                {searchingLinkKey === candidate.id + ":evidence" ? <LoaderCircle className="size-3 animate-spin" /> : <Search className="size-3" />} Find evidence
+                              </button>
+                            </div>
+                            {(evidenceResults[candidate.id] ?? []).length ? (
+                              <div className="grid gap-1.5">
+                                {(evidenceResults[candidate.id] ?? []).map((evidence) => (
+                                  <button
+                                    key={evidence.id}
+                                    type="button"
+                                    onClick={() => setSelectedEvidence((current) => ({ ...current, [candidate.id]: evidence }))}
+                                    className={"rounded-lg border px-3 py-2 text-left " + (selectedEvidence[candidate.id]?.id === evidence.id ? "border-emerald-400/30 bg-emerald-400/[0.06]" : "border-white/[0.06] bg-white/[0.015] hover:bg-white/[0.035]")}
+                                  >
+                                    <span className="block break-all text-[10px] text-zinc-200">{evidence.evidenceUrl}</span>
+                                    <span className="mt-1 block text-[9px] text-zinc-600">
+                                      {evidence.evidenceKind.replaceAll("_", " ")} · {evidence.sourceName} · rights {evidence.rightsStatus}
+                                    </span>
+                                  </button>
+                                ))}
+                              </div>
+                            ) : evidenceResults[candidate.id] ? (
+                              <p className="text-[10px] text-zinc-600">No eligible verification evidence was found. IGDB's own candidate record is not eligible as matching proof.</p>
+                            ) : null}
+                            {selectedEvidence[candidate.id] ? (
+                              <p className="break-all text-[10px] text-emerald-200/80">Selected evidence: {selectedEvidence[candidate.id].evidenceUrl}</p>
+                            ) : null}
+                          </div>
+
+                          <label className="block space-y-1.5 text-[10px] text-zinc-500">
+                            Link note (optional)
+                            <textarea
+                              value={linkNotes[candidate.id] ?? ""}
+                              onChange={(event) => setLinkNotes((current) => ({ ...current, [candidate.id]: event.target.value }))}
+                              maxLength={1000}
+                              rows={2}
+                              placeholder="Explain how the official/manual evidence verifies this external ID."
+                              className="w-full resize-y rounded-lg border border-white/[0.08] bg-[#08080b] px-3 py-2 text-xs text-zinc-200 outline-none focus:border-white/20"
+                            />
+                          </label>
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <p className="max-w-2xl text-[10px] text-amber-200/60">
+                              Linking is one-time and auditable. It will not import names, artwork, descriptions, dates, credits or release data.
+                            </p>
+                            <button
+                              type="button"
+                              disabled={busyId === candidate.id || !reviewerLabel.trim() || !selectedTargets[candidate.id] || !selectedEvidence[candidate.id]}
+                              onClick={() => void linkCandidate(candidate)}
+                              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-sky-400/20 bg-sky-400/[0.06] px-3 text-[10px] text-sky-100 disabled:opacity-40"
+                            >
+                              {busyId === candidate.id ? <LoaderCircle className="size-3 animate-spin" /> : <ShieldCheck className="size-3" />} Link verified entity
+                            </button>
+                          </div>
+                        </div>
+                      </details>
                     ) : null}
 
                     {pending ? (
