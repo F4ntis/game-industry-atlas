@@ -18,6 +18,7 @@ type ReviewItem = {
   reviewNote: string | null;
   createdAt: string;
   reviewedAt: string | null;
+  reviewedByLabel: string | null;
   evidenceRecordId: string;
   evidenceUrl: string;
   evidenceRightsStatus: string;
@@ -39,7 +40,50 @@ type EvidenceOption = {
 };
 
 type QueueStatus = "pending" | "approved" | "rejected" | "all";
+type BulkPreviewRow = {
+  rowNumber: number;
+  sourceGameId: string | null;
+  sourceGameTitle: string | null;
+  targetGameId: string | null;
+  targetGameTitle: string | null;
+  relationKind: string | null;
+  evidenceRecordId: string | null;
+  status: "ready" | "duplicate" | "invalid";
+  issueCode: string | null;
+  issueMessage: string | null;
+  approvalEligible: boolean;
+  approvalWarning: string | null;
+};
+
+type BulkPreview = {
+  total: number;
+  ready: number;
+  duplicates: number;
+  invalid: number;
+  approvalBlocked: number;
+  rows: BulkPreviewRow[];
+};
+
+type BulkImportOutcome = {
+  batchId: string;
+  batchLabel: string;
+  submittedByLabel: string;
+  total: number;
+  created: number;
+  duplicates: number;
+  invalid: number;
+};
+
 type ApiPayload<T> = { data?: T; message?: string };
+
+const BULK_JSON_EXAMPLE = `[
+  {
+    "sourceGameId": "SOURCE-GAME-UUID",
+    "targetGameId": "TARGET-GAME-UUID",
+    "relationKind": "sequel",
+    "evidenceRecordId": "EVIDENCE-UUID"
+  }
+]`;
 
 const RELATION_OPTIONS: { value: RelationKind; label: string }[] = [
   { value: "sequel", label: "Sequel" },
@@ -93,6 +137,13 @@ export function GameLineageReview() {
   const [evidenceResults, setEvidenceResults] = useState<EvidenceOption[]>([]);
   const [selectedEvidence, setSelectedEvidence] = useState<EvidenceOption | null>(null);
   const [lookupBusy, setLookupBusy] = useState<string | null>(null);
+  const [reviewerLabel, setReviewerLabel] = useState("");
+  const [bulkBatchLabel, setBulkBatchLabel] = useState("");
+  const [bulkSubmittedByLabel, setBulkSubmittedByLabel] = useState("");
+  const [bulkJson, setBulkJson] = useState(BULK_JSON_EXAMPLE);
+  const [bulkPreview, setBulkPreview] = useState<BulkPreview | null>(null);
+  const [bulkOutcome, setBulkOutcome] = useState<BulkImportOutcome | null>(null);
+  const [bulkBusy, setBulkBusy] = useState<"preview" | "commit" | null>(null);
 
   async function load(nextToken = token, nextStatus: QueueStatus = queueStatus) {
     if (!nextToken) return;
@@ -142,6 +193,10 @@ export function GameLineageReview() {
     setSourceGameId("");
     setTargetGameId("");
     setEvidenceRecordId("");
+    setReviewerLabel("");
+    setBulkPreview(null);
+    setBulkOutcome(null);
+    setBulkBusy(null);
     setError(null);
     setNotice(null);
   }
@@ -246,7 +301,114 @@ export function GameLineageReview() {
     }
   }
 
+  function parseBulkRows(): unknown[] {
+    const parsed: unknown = JSON.parse(bulkJson);
+    if (!Array.isArray(parsed)) {
+      throw new Error("The import file must contain a JSON array of rows.");
+    }
+    if (parsed.length < 1 || parsed.length > 250) {
+      throw new Error("The import must contain between 1 and 250 rows.");
+    }
+    return parsed;
+  }
+
+  async function previewBulkImport() {
+    if (!bulkBatchLabel.trim() || !bulkSubmittedByLabel.trim()) {
+      setError("Enter a batch label and a self-declared submitter label before previewing.");
+      return;
+    }
+    let rows: unknown[];
+    try {
+      rows = parseBulkRows();
+    } catch (parseError) {
+      setError(parseError instanceof Error ? parseError.message : "The JSON import could not be parsed.");
+      return;
+    }
+
+    setBulkBusy("preview");
+    setBulkOutcome(null);
+    setBulkPreview(null);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/game-lineage", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+        },
+        body: JSON.stringify({
+          mode: "bulk_preview",
+          batchLabel: bulkBatchLabel.trim(),
+          submittedByLabel: bulkSubmittedByLabel.trim(),
+          rows,
+        }),
+      });
+      const payload = await response.json() as ApiPayload<BulkPreview>;
+      if (!response.ok) throw new Error(payload.message ?? "The lineage import preview could not be generated.");
+      if (!payload.data) throw new Error("The server returned an empty import preview.");
+      setBulkPreview(payload.data);
+    } catch (previewError) {
+      setError(previewError instanceof Error ? previewError.message : "The lineage import preview could not be generated.");
+    } finally {
+      setBulkBusy(null);
+    }
+  }
+
+  async function commitBulkImport() {
+    if (!bulkPreview || bulkPreview.ready < 1) {
+      setError("Preview the import and resolve invalid rows before creating pending relationships.");
+      return;
+    }
+    let rows: unknown[];
+    try {
+      rows = parseBulkRows();
+    } catch (parseError) {
+      setError(parseError instanceof Error ? parseError.message : "The JSON import could not be parsed.");
+      return;
+    }
+
+    setBulkBusy("commit");
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/game-lineage", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+        },
+        body: JSON.stringify({
+          mode: "bulk_commit",
+          batchLabel: bulkBatchLabel.trim(),
+          submittedByLabel: bulkSubmittedByLabel.trim(),
+          rows,
+        }),
+      });
+      const payload = await response.json() as ApiPayload<BulkImportOutcome>;
+      if (!response.ok) throw new Error(payload.message ?? "The lineage batch could not be imported.");
+      if (!payload.data) throw new Error("The server returned an empty import result.");
+      setBulkOutcome(payload.data);
+      setBulkPreview(null);
+      setNotice(
+        "Batch " + payload.data.batchLabel + ": " + payload.data.created +
+        " pending relationships created, " + payload.data.duplicates +
+        " duplicates skipped, " + payload.data.invalid + " invalid rows skipped. No relationship was approved.",
+      );
+      setQueueStatus("pending");
+      await load(token, "pending");
+    } catch (commitError) {
+      setError(commitError instanceof Error ? commitError.message : "The lineage batch could not be imported.");
+    } finally {
+      setBulkBusy(null);
+    }
+  }
+
   async function decide(item: ReviewItem, reviewStatus: "approved" | "rejected") {
+    if (!reviewerLabel.trim() || reviewerLabel.trim().length > 120) {
+      setError("Enter a self-declared reviewer label of 1–120 characters before reviewing a relationship.");
+      return;
+    }
     setBusyId(item.id);
     setError(null);
     setNotice(null);
@@ -260,6 +422,7 @@ export function GameLineageReview() {
         body: JSON.stringify({
           relationId: item.id,
           reviewStatus,
+          reviewerLabel: reviewerLabel.trim(),
           reviewNote: reviewNotes[item.id]?.trim() || null,
         }),
       });
@@ -453,6 +616,118 @@ export function GameLineageReview() {
             </form>
           </section>
 
+          <section className="rounded-2xl border border-white/[0.08] bg-[#101014] p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-medium text-white">Bulk import game relationships</h2>
+                <p className="mt-1 max-w-2xl text-xs leading-relaxed text-zinc-500">
+                  Import up to 250 evidence-linked rows from JSON. Preview checks game IDs, relation kinds, evidence records and duplicates before any write.
+                </p>
+              </div>
+              <span className="rounded-full border border-amber-500/20 px-2 py-1 text-[9px] uppercase tracking-wide text-amber-300/80">Pending only</span>
+            </div>
+
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              <label className="space-y-1.5 text-[10px] text-zinc-500">
+                Batch label
+                <input value={bulkBatchLabel} onChange={(event) => {
+                  setBulkBatchLabel(event.target.value);
+                  setBulkPreview(null);
+                  setBulkOutcome(null);
+                }} maxLength={120} placeholder="e.g. Verified sequel references — December 2026" className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none focus:border-white/20" />
+              </label>
+              <label className="space-y-1.5 text-[10px] text-zinc-500">
+                Submitted by (self-declared label)
+                <input value={bulkSubmittedByLabel} onChange={(event) => {
+                  setBulkSubmittedByLabel(event.target.value);
+                  setBulkPreview(null);
+                  setBulkOutcome(null);
+                }} maxLength={120} placeholder="Operator display name" className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none focus:border-white/20" />
+              </label>
+            </div>
+
+            <label className="mt-3 block space-y-1.5 text-[10px] text-zinc-500">
+              JSON import rows
+              <textarea value={bulkJson} onChange={(event) => {
+                setBulkJson(event.target.value);
+                setBulkPreview(null);
+                setBulkOutcome(null);
+              }} rows={9} spellCheck={false} className="w-full resize-y rounded-lg border border-white/[0.08] bg-[#08080b] px-3 py-2 font-mono text-[10px] leading-relaxed text-zinc-200 outline-none focus:border-white/20" />
+            </label>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <label className="flex items-center gap-2 text-[10px] text-zinc-500">
+                <input type="file" accept=".json,application/json" onChange={async (event) => {
+                  const file = event.currentTarget.files?.[0];
+                  if (!file) return;
+                  if (file.size > 240 * 1024) {
+                    setError("JSON import files must be 240 KiB or smaller.");
+                    event.currentTarget.value = "";
+                    return;
+                  }
+                  try {
+                    const text = await file.text();
+                    setBulkJson(text);
+                    setBulkPreview(null);
+                    setBulkOutcome(null);
+                    setError(null);
+                  } catch {
+                    setError("The selected JSON file could not be read.");
+                  }
+                  event.currentTarget.value = "";
+                }} className="max-w-[220px] text-[10px] text-zinc-500 file:mr-2 file:rounded-md file:border-0 file:bg-white/[0.06] file:px-2 file:py-1 file:text-[10px] file:text-zinc-300" />
+                Load JSON file
+              </label>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => void previewBulkImport()} disabled={bulkBusy !== null} className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/[0.12] px-3 text-xs text-zinc-200 hover:bg-white/[0.05] disabled:opacity-40">
+                  {bulkBusy === "preview" ? <LoaderCircle className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />} Preview
+                </button>
+                <button type="button" onClick={() => void commitBulkImport()} disabled={bulkBusy !== null || !bulkPreview || bulkPreview.ready < 1} className="inline-flex h-9 items-center gap-2 rounded-lg bg-white px-3 text-xs font-semibold text-black disabled:opacity-40">
+                  {bulkBusy === "commit" ? <LoaderCircle className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />} Create pending rows
+                </button>
+              </div>
+            </div>
+
+            {bulkPreview ? (
+              <div className="mt-4 rounded-xl border border-white/[0.08] bg-[#08080b] p-3">
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-zinc-400">
+                  <span>{bulkPreview.total} rows</span>
+                  <span className="text-emerald-300/80">{bulkPreview.ready} ready</span>
+                  <span className="text-amber-300/80">{bulkPreview.duplicates} duplicates</span>
+                  <span className="text-red-300/80">{bulkPreview.invalid} invalid</span>
+                  <span>{bulkPreview.approvalBlocked} have source/evidence policy warnings</span>
+                </div>
+                <div className="mt-3 max-h-64 space-y-1 overflow-y-auto">
+                  {bulkPreview.rows.map((row) => (
+                    <div key={row.rowNumber} className="flex flex-wrap items-start justify-between gap-2 border-t border-white/[0.04] py-2 text-[10px]">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-zinc-300">
+                          #{row.rowNumber} · {row.sourceGameTitle ?? row.sourceGameId ?? "Unknown source"}
+                          <span className="mx-1 text-zinc-600">→</span>
+                          {row.targetGameTitle ?? row.targetGameId ?? "Unknown target"}
+                          {row.relationKind ? <span className="ml-2 text-zinc-500">{row.relationKind}</span> : null}
+                        </div>
+                        {row.issueMessage ? <p className="mt-1 text-red-300/75">{row.issueMessage}</p> : null}
+                        {row.approvalWarning ? <p className="mt-1 text-amber-300/70">{row.approvalWarning}</p> : null}
+                      </div>
+                      <span className={"shrink-0 uppercase tracking-wide " + (row.status === "ready" ? "text-emerald-300/80" : row.status === "duplicate" ? "text-amber-300/80" : "text-red-300/80")}>
+                        {row.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {bulkOutcome ? (
+              <p className="mt-3 text-[10px] text-emerald-300/80">
+                Saved batch {bulkOutcome.batchId}: {bulkOutcome.created} pending, {bulkOutcome.duplicates} duplicates, {bulkOutcome.invalid} invalid. Submitted by: {bulkOutcome.submittedByLabel} (self-declared).
+              </p>
+            ) : null}
+            <p className="mt-3 text-[10px] leading-relaxed text-zinc-600">
+              Import labels are self-declared, not verified account identities. Every created relation remains pending. Approval is still a separate action and re-checks source/evidence redistribution rights.
+            </p>
+          </section>
+
           <section className="space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
@@ -462,7 +737,12 @@ export function GameLineageReview() {
                   <span className="ml-1 text-xs font-normal text-zinc-600">{items.length}</span>
                 </h2>
               </div>
-              <label className="flex items-center gap-2 text-[10px] text-zinc-500">
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-2 text-[10px] text-zinc-500">
+                  Reviewer label (self-declared)
+                  <input value={reviewerLabel} onChange={(event) => setReviewerLabel(event.target.value)} maxLength={120} placeholder="Reviewer display name" className="h-8 w-40 rounded-lg border border-white/[0.08] bg-[#08080b] px-2.5 text-[10px] text-zinc-300 outline-none focus:border-white/20" />
+                </label>
+                <label className="flex items-center gap-2 text-[10px] text-zinc-500">
                 Status
                 <select
                   value={queueStatus}
@@ -478,7 +758,8 @@ export function GameLineageReview() {
                   <option value="rejected">Rejected</option>
                   <option value="all">All</option>
                 </select>
-              </label>
+                </label>
+              </div>
             </div>
             {items.length ? items.map((item) => {
               const isPending = item.reviewStatus === "pending";
@@ -520,10 +801,10 @@ export function GameLineageReview() {
                           <span className="text-[10px] text-amber-300/70">Approval disabled until source policy and evidence rights are approved.</span>
                         ) : <span className="text-[10px] text-emerald-300/70">Source and evidence are eligible for publication.</span>}
                         <div className="flex gap-2">
-                          <button type="button" disabled={busyId === item.id} onClick={() => void decide(item, "rejected")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-500/20 px-3 text-[10px] text-red-300/80 hover:bg-red-500/[0.06] disabled:opacity-40">
+                          <button type="button" disabled={busyId === item.id || !reviewerLabel.trim()} onClick={() => void decide(item, "rejected")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-500/20 px-3 text-[10px] text-red-300/80 hover:bg-red-500/[0.06] disabled:opacity-40">
                             {busyId === item.id ? <LoaderCircle className="size-3 animate-spin" /> : <XCircle className="size-3" />} Reject
                           </button>
-                          <button type="button" disabled={busyId === item.id || !eligible} onClick={() => void decide(item, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.05] px-3 text-[10px] text-emerald-200/90 hover:bg-emerald-500/[0.1] disabled:opacity-40">
+                          <button type="button" disabled={busyId === item.id || !eligible || !reviewerLabel.trim()} onClick={() => void decide(item, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.05] px-3 text-[10px] text-emerald-200/90 hover:bg-emerald-500/[0.1] disabled:opacity-40">
                             {busyId === item.id ? <LoaderCircle className="size-3 animate-spin" /> : <CheckCircle2 className="size-3" />} Approve
                           </button>
                         </div>
@@ -532,6 +813,7 @@ export function GameLineageReview() {
                   ) : (
                     <div className="mt-3 border-t border-white/[0.05] pt-3 text-[10px] text-zinc-600">
                       Reviewed {item.reviewedAt ? formatDate(item.reviewedAt) : "at an unknown time"}.
+                      {item.reviewedByLabel ? <span className="ml-1">by {item.reviewedByLabel} (self-declared).</span> : null}
                       {item.reviewNote ? <p className="mt-1 whitespace-pre-wrap text-zinc-500">{item.reviewNote}</p> : <span className="ml-1">No review note was saved.</span>}
                     </div>
                   )}
