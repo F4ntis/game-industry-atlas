@@ -384,10 +384,6 @@ async function runStage(options: Options): Promise<void> {
         token.accessToken,
         clientId,
         async (kind, records, candidates, _pageNumber, cursorAfter) => {
-          summary.pagesRead += 1;
-          summary.recordsSeen += records.length;
-          summary.candidatesFound += candidates.length;
-          summary.recordsSkipped += Math.max(0, records.length - candidates.length);
           if (candidates.length) {
             await client.query("BEGIN");
             try {
@@ -406,6 +402,10 @@ async function runStage(options: Options): Promise<void> {
               throw error;
             }
           }
+          summary.pagesRead += 1;
+          summary.recordsSeen += records.length;
+          summary.candidatesFound += candidates.length;
+          summary.recordsSkipped += Math.max(0, records.length - candidates.length);
           // Advance only after the page's candidate writes have committed.
           if (kind === "games") summary.afterGameId = cursorAfter;
           else summary.afterCompanyId = cursorAfter;
