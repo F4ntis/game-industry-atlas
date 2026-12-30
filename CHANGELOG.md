@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.9.16] - 2026-12-30
+
+### Added
+- Protected canonical publication workspace for unmatched, approved IGDB game/company candidates.
+- Field-by-field first-party/manual evidence search and required evidence mapping for every submitted canonical field.
+- Separate submit, independent review and publication decisions, with draft lifecycle events and publication audit.
+- Transactional creation of canonical games and organizations with approved field provenance, developer/publisher roles and namespaced IGDB identifiers.
+- Idempotent publication and PostgreSQL/PostGIS integration coverage for game and company creation, source/rights checks, missing/self-evidence rejection, independent review and publication.
+
+### Data quality and rights
+- IGDB candidate attributes are not copied into canonical drafts or records. Values must be entered manually and supported by separate allowed official/manual evidence.
+- Submission and publication recheck the approved/unmatched candidate state and current IGDB source policy; each populated field rechecks evidence kind, source category, rights, reviewed policy, redistribution and attribution.
+- Draft approval does not create a canonical record. Publication is a separate transaction and rejects duplicate canonical names and external identifiers.
+- Submitter, reviewer and publisher labels are self-declared; authenticated user identities and role-based permissions remain separate work.
+
 ## [0.9.15] - 2026-12-30
 
 ### Added
