@@ -33,6 +33,7 @@ Implemented:
 - organization and game detail profiles linked from directory rows, with source evidence, credits, releases, franchises, approved sequel/prequel/remake/remaster lineage and city-level public locations;
 - protected game-lineage review page with game/evidence search, pending moderation and source-rights approval checks;
 - protected external entity review page for IGDB game/company candidates with search, rights/evidence metadata, duplicate detection decisions and reviewer audit history;
+- evidence-backed one-time links from approved IGDB candidates to existing canonical games/companies, with first-party/manual verification, external ID registration and field-level provenance; candidate metadata is never copied automatically;
 - protected JSON bulk import for up to 250 evidence-backed game relationships, with preview, duplicate/invalid-row reporting, batch audit records and pending-only staging;
 - country/city reference statistics use the map's same evidence and redistribution gates for public locations;
 - PostgreSQL-backed source registry and ingestion activity dashboard, with read-only APIs and sensitive diagnostic fields excluded;
@@ -48,7 +49,7 @@ Implemented:
 - separate transactional publication of approved candidates, with rights checks, Wikidata identifier linking, minimal canonical organization creation and an audit trail;
 - optional, source-approved ISO country reference import from a pinned MIT dataset, with versioned evidence, field provenance and safe repeat imports.
 
-Not yet implemented: first-party official company/game collectors and verified canonical game imports, canonical linking/publication from reviewed IGDB candidates, official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, additional connector scheduling, full user accounts and role management, attributable reviewer identities, scheduled newsroom collectors, automated monthly report generation and production backups.
+Not yet implemented: first-party official company/game collectors and verified canonical game imports, canonical creation/publication for unmatched IGDB candidates, official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, additional connector scheduling, full user accounts and role management, attributable reviewer identities, scheduled newsroom collectors, automated monthly report generation and production backups.
 
 ## Run locally
 
@@ -107,6 +108,7 @@ docs/engineering/         # implementation and validation status
 - [Database foundation](docs/engineering/DATABASE_FOUNDATION.md)
 - [Wikidata discovery and candidate review](docs/engineering/WIKIDATA_DISCOVERY.md)
 - [IGDB game and company discovery](docs/engineering/IGDB_DISCOVERY.md)
+- [Evidence-backed canonical entity linking](docs/engineering/CANONICAL_ENTITY_LINKING.md)
 - [Protected candidate review inbox](docs/engineering/CANDIDATE_REVIEW.md)
 - [Operations dashboard and ingestion monitoring](docs/engineering/OPERATIONS_DASHBOARD.md)
 - [Industry intelligence dashboard modules](docs/engineering/INDUSTRY_MODULES.md)
