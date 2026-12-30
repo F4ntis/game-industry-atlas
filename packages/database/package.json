@@ -27,6 +27,10 @@
     "./country-reference": {
       "types": "./src/country-reference.ts",
       "default": "./src/country-reference.ts"
+    },
+    "./game-lineage": {
+      "types": "./src/game-lineage.ts",
+      "default": "./src/game-lineage.ts"
     }
   },
   "scripts": {
