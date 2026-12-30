@@ -31,6 +31,7 @@
 - [x] Integration tests for pending-candidate discovery, review decisions, preservation and duplicate decision rejection.
 - [x] PostgreSQL-backed data-source registry and ingestion activity query services.
 - [x] Protected source-governance workspace and API for disabled-by-default provider registration, human policy review, separate activation/deactivation and append-only decision history.
+- [x] Manually invoked official-site metadata observer for existing games and organizations: exact-origin HTTPS URLs, public-IP DNS protection, robots.txt enforcement, bounded serial requests, metadata-only snapshots, unknown-rights staging, protected accept/reject review and immutable version history.
 - [x] Read-only data-source and ingestion-activity API routes with bounded query validation.
 - [x] Dashboard source health summary, source registry table and ingestion run history.
 - [x] Database integration coverage for operational source and ingestion read models.
@@ -61,7 +62,7 @@
 - [ ] Scheduling and dead-letter monitoring for additional official/company/game connectors.
 - [ ] Detailed connector diagnostics and operator actions (retry, pause, re-run) behind role-based access.
 - [ ] Official storefront, award, financial and market data ingestion connectors; current dashboard modules read existing source-backed records only.
-- [ ] First-party official company/game collectors and automated import of verified game attributes; canonical creation from a reviewed manual draft is implemented, but official-site connectors, game credits, platform/release imports and automatic updates are not.
+- [ ] Scheduled official-site crawling, URL/sitemap discovery and automatic field import. The manual metadata-only observer for explicit URLs and its evidence review queue are implemented, but recurring discovery, game credits, platform/release imports and automatic canonical updates are not.
 - [ ] Scheduled article collectors, publication scheduling and monthly report generation / exports. The manual evidence-backed editorial workflow is implemented; automated news ingestion is not.
 - [ ] Authentication, user accounts, backups and production deployment.
 
