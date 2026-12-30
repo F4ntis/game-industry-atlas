@@ -70,6 +70,26 @@ const requiredDatabaseFiles = [
   "migrations/002_industry_intelligence.sql",
   "migrations/003_source_import_candidates.sql",
 ];
+const requiredOperationExports = [
+  "listAwardResults",
+  "listAwardPrograms",
+  "listStorefronts",
+  "listFinancialObservations",
+  "listMarketSecurities",
+  "listPublishedNews",
+  "listPublishedReports",
+  "listGameReleaseCalendar",
+];
+const operationsSourcePath = path.join(database, "src/operations.ts");
+if (fs.existsSync(operationsSourcePath)) {
+  const operationsSource = fs.readFileSync(operationsSourcePath, "utf8");
+  for (const exportName of requiredOperationExports) {
+    if (!operationsSource.includes("export async function " + exportName + "(")) {
+      errors.push("Missing required industry query service: " + exportName);
+    }
+  }
+}
+
 const requiredWorkerFiles = [
   "package.json",
   "tsconfig.json",
