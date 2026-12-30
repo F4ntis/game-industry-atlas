@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   CheckCircle2,
@@ -376,6 +377,19 @@ export function OfficialPageReview() {
                       <div className="pt-1 text-[8px] uppercase tracking-wider text-zinc-600">Evidence record</div>
                       <div className="break-all font-mono text-[8px] text-zinc-500">{selected.evidenceRecordId} · {selected.evidenceRightsStatus}</div>
                     </div>
+                    {selected.reviewStatus === "accepted" && (
+                      <div className="mt-4">
+                        <Link
+                          href={`/field-proposals?candidateId=${encodeURIComponent(selected.id)}`}
+                          className={buttonClass + " border-sky-500/20 text-sky-300"}
+                        >
+                          <FileCheck2 className="size-3.5" /> Prepare canonical field proposal
+                        </Link>
+                        <p className="mt-2 text-[9px] leading-relaxed text-zinc-600">
+                          Only title, description and official URL metadata are eligible. Submission, independent review and application remain separate steps.
+                        </p>
+                      </div>
+                    )}
                     {selected.reviewStatus === "pending" ? (
                       <div className="mt-4 space-y-3">
                         <label className="block text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
