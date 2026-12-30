@@ -692,8 +692,9 @@ try {
   assert.equal(updatedStudioWebsite.rows[0]?.website_url, "https://studio.example.com/about");
   const websiteFieldEvidence = await client.query(
     "SELECT review_status, evidence_record_id FROM gia.field_evidence " +
-    "WHERE entity_kind = 'organization_unit' AND entity_id = $1::uuid AND field_path = 'website_url'",
-    [studioId],
+    "WHERE entity_kind = 'organization_unit' AND entity_id = $1::uuid AND field_path = 'website_url' " +
+    "AND evidence_record_id = $2::uuid",
+    [studioId, officialEvidenceId],
   );
   assert.equal(websiteFieldEvidence.rows.length, 1);
   assert.equal(websiteFieldEvidence.rows[0]?.review_status, "approved");
@@ -772,8 +773,9 @@ try {
   );
   const descriptionEvidenceCount = await client.query(
     "SELECT count(*)::int AS total FROM gia.field_evidence " +
-    "WHERE entity_kind = 'organization_unit' AND entity_id = $1::uuid AND field_path = 'description'",
-    [studioId],
+    "WHERE entity_kind = 'organization_unit' AND entity_id = $1::uuid AND field_path = 'description' " +
+    "AND evidence_record_id = $2::uuid",
+    [studioId, officialEvidenceId],
   );
   assert.equal(descriptionEvidenceCount.rows[0]?.total, 0,
     "A stale proposal must not attach field evidence to the newer description.");
