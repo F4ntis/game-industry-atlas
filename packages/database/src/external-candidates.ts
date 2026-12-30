@@ -264,6 +264,9 @@ export type ExternalEntityCandidateReviewItem = {
   resolvedGameTitle: string | null;
   resolvedOrganizationUnitId: string | null;
   resolvedOrganizationName: string | null;
+  canonicalLinkEvidenceRecordId: string | null;
+  canonicalLinkedByLabel: string | null;
+  canonicalLinkedAt: string | null;
 };
 
 type ExternalEntityCandidateReviewRow = {
@@ -293,6 +296,9 @@ type ExternalEntityCandidateReviewRow = {
   resolved_game_title: string | null;
   resolved_organization_unit_id: string | null;
   resolved_organization_name: string | null;
+  canonical_link_evidence_record_id: string | null;
+  canonical_linked_by_label: string | null;
+  canonical_linked_at: Date | null;
 };
 
 function normalizeExternalCandidatePagination(page = 1, pageSize = 20) {
@@ -329,6 +335,9 @@ function mapExternalCandidateReviewRow(row: ExternalEntityCandidateReviewRow): E
     resolvedGameTitle: row.resolved_game_title,
     resolvedOrganizationUnitId: row.resolved_organization_unit_id,
     resolvedOrganizationName: row.resolved_organization_name,
+    canonicalLinkEvidenceRecordId: row.canonical_link_evidence_record_id,
+    canonicalLinkedByLabel: row.canonical_linked_by_label,
+    canonicalLinkedAt: row.canonical_linked_at?.toISOString() ?? null,
   };
 }
 
@@ -376,7 +385,8 @@ export async function listExternalEntityCandidates(
     "source.enabled AS source_enabled, source.policy_reviewed_at AS source_policy_reviewed_at, " +
     "evidence.rights_status AS evidence_rights_status, evidence.observed_at AS evidence_observed_at, " +
     "candidate.resolved_game_id::text, resolved_game.canonical_title AS resolved_game_title, " +
-    "candidate.resolved_organization_unit_id::text, resolved_org.display_name AS resolved_organization_name " +
+    "candidate.resolved_organization_unit_id::text, resolved_org.display_name AS resolved_organization_name, " +
+    "candidate.canonical_link_evidence_record_id::text, candidate.canonical_linked_by_label, candidate.canonical_linked_at " +
     "FROM gia.external_entity_candidates candidate " +
     "JOIN gia.data_sources source ON source.id = candidate.source_id " +
     "JOIN gia.evidence_records evidence ON evidence.id = candidate.evidence_record_id " +
