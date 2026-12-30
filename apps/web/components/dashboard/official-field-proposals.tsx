@@ -107,13 +107,11 @@ function statusClass(status: Status) {
 }
 
 export function OfficialFieldProposals({ initialCandidateId = "" }: { initialCandidateId?: string }) {
-  const [token, setToken] = useState("");
   const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [candidateId, setCandidateId] = useState(initialCandidateId);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [fieldPath, setFieldPath] = useState("");
-  const [submitterLabel, setSubmitterLabel] = useState("");
   const [submitterRationale, setSubmitterRationale] = useState("");
   const [status, setStatus] = useState<Status | "all">("pending_review");
   const [kind, setKind] = useState<EntityKind | "all">("all");
@@ -121,9 +119,7 @@ export function OfficialFieldProposals({ initialCandidateId = "" }: { initialCan
   const [records, setRecords] = useState<Proposal[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [events, setEvents] = useState<Event[]>([]);
-  const [reviewerLabel, setReviewerLabel] = useState("");
   const [reviewRationale, setReviewRationale] = useState("");
-  const [applierLabel, setApplierLabel] = useState("");
   const [applyRationale, setApplyRationale] = useState("");
   const [pagination, setPagination] = useState<ApiResult<Proposal[]>["pagination"]>();
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
@@ -136,7 +132,6 @@ export function OfficialFieldProposals({ initialCandidateId = "" }: { initialCan
       method,
       cache: "no-store",
       headers: {
-        Authorization: "Bearer " + token,
         ...(body ? { "Content-Type": "application/json" } : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
@@ -189,7 +184,7 @@ export function OfficialFieldProposals({ initialCandidateId = "" }: { initialCan
     try {
       await load();
       if (candidateId.trim()) await loadSnapshot(candidateId);
-      setNotice({ kind: "success", text: "Field proposal workspace connected. The review token stays in page memory only." });
+      setNotice({ kind: "success", text: "Field proposal workspace loaded using your authenticated GitHub account." });
     } catch (error) {
       setConnected(false);
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "Connection failed." });
@@ -220,7 +215,6 @@ export function OfficialFieldProposals({ initialCandidateId = "" }: { initialCan
       const result = await request<{ id: string; status: Status }>("/api/official-field-proposals", "POST", {
         candidateId: snapshot.candidateId,
         fieldPath,
-        submittedByLabel: submitterLabel,
         rationale: submitterRationale,
       });
       setSubmitterRationale("");
@@ -252,7 +246,6 @@ export function OfficialFieldProposals({ initialCandidateId = "" }: { initialCan
         action: "review",
         proposalId: selected.id,
         decision,
-        reviewerLabel,
         rationale: reviewRationale,
       });
       setReviewRationale("");
@@ -275,7 +268,6 @@ export function OfficialFieldProposals({ initialCandidateId = "" }: { initialCan
       const result = await request<{ id: string; status: Status }>("/api/official-field-proposals", "PATCH", {
         action: "apply",
         proposalId: selected.id,
-        applierLabel,
         rationale: applyRationale,
       });
       setApplyRationale("");
@@ -322,17 +314,12 @@ export function OfficialFieldProposals({ initialCandidateId = "" }: { initialCan
           </div>
         </div>
 
-        <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-          <label className="block text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-            Server review token
-            <input type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} placeholder="GIA_REVIEW_TOKEN" className={inputClass + " mt-1.5"} />
-          </label>
-          <div className="flex items-end">
-            <button type="button" onClick={connect} disabled={busy || !token} className={buttonClass}>
-              {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <LockKeyhole className="size-3.5" />}
-              Connect
-            </button>
-          </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-white/[0.025] px-3 py-2.5">
+          <span className="text-[10px] text-zinc-500">Authenticated with GitHub. Submission, review and application permissions are enforced server-side.</span>
+          <button type="button" onClick={connect} disabled={busy} className={buttonClass}>
+            {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+            Load workspace
+          </button>
         </div>
         {notice && (
           <div className={`mt-3 flex items-start gap-2 rounded-lg border px-3 py-2.5 text-[10px] ${notice.kind === "error" ? "border-red-500/20 bg-red-500/[0.05] text-red-200/80" : "border-emerald-500/20 bg-emerald-500/[0.05] text-emerald-200/80"}`}>
@@ -385,14 +372,10 @@ export function OfficialFieldProposals({ initialCandidateId = "" }: { initialCan
                     </div>
                   )}
                   <label className="block text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-                    Submitter label
-                    <input value={submitterLabel} onChange={(event) => setSubmitterLabel(event.target.value)} maxLength={120} className={inputClass + " mt-1.5"} placeholder="Self-declared submitter label" required />
-                  </label>
-                  <label className="block text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
                     Submission rationale
                     <textarea rows={2} value={submitterRationale} onChange={(event) => setSubmitterRationale(event.target.value)} minLength={8} maxLength={2000} className={inputClass + " mt-1.5"} placeholder="Explain why this page metadata represents the selected canonical field." required />
                   </label>
-                  <button type="submit" disabled={busy || !selectedField || !submitterLabel.trim() || submitterRationale.trim().length < 8} className={buttonClass}>
+                  <button type="submit" disabled={busy || !selectedField || submitterRationale.trim().length < 8} className={buttonClass}>
                     <Clock3 className="size-3.5" /> Stage proposal
                   </button>
                 </form>
@@ -490,15 +473,11 @@ export function OfficialFieldProposals({ initialCandidateId = "" }: { initialCan
                     {selected.status === "pending_review" && (
                       <div className="mt-4 space-y-3">
                         <label className="block text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-                          Independent reviewer label
-                          <input value={reviewerLabel} onChange={(event) => setReviewerLabel(event.target.value)} maxLength={120} className={inputClass + " mt-1.5"} placeholder="Different from submitter label" />
-                        </label>
-                        <label className="block text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
                           Review rationale
                           <textarea rows={2} value={reviewRationale} onChange={(event) => setReviewRationale(event.target.value)} minLength={8} maxLength={2000} className={inputClass + " mt-1.5"} placeholder="Verify the evidence and field mapping." />
                         </label>
                         <div className="flex flex-wrap gap-2">
-                          <button type="button" onClick={() => void review("approved")} disabled={busy || !reviewerLabel.trim() || reviewRationale.trim().length < 8} className={buttonClass + " border-sky-500/20 text-sky-300"}>
+                          <button type="button" onClick={() => void review("approved")} disabled={busy || reviewRationale.trim().length < 8} className={buttonClass + " border-sky-500/20 text-sky-300"}>
                             <CheckCircle2 className="size-3.5" /> Approve proposal
                           </button>
                           <button type="button" onClick={() => void review("rejected")} disabled={busy || !reviewerLabel.trim() || reviewRationale.trim().length < 8} className={buttonClass + " border-red-500/20 text-red-300"}>
@@ -516,14 +495,10 @@ export function OfficialFieldProposals({ initialCandidateId = "" }: { initialCan
                           <div className="mt-1 text-[8px] text-zinc-600">{formatDate(selected.reviewedAt)}</div>
                         </div>
                         <label className="block text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-                          Independent applier label
-                          <input value={applierLabel} onChange={(event) => setApplierLabel(event.target.value)} maxLength={120} className={inputClass + " mt-1.5"} placeholder="Different from submitter and reviewer" />
-                        </label>
-                        <label className="block text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
                           Apply rationale
                           <textarea rows={2} value={applyRationale} onChange={(event) => setApplyRationale(event.target.value)} minLength={8} maxLength={2000} className={inputClass + " mt-1.5"} placeholder="Confirm the final field change." />
                         </label>
-                        <button type="button" onClick={() => void applyProposal()} disabled={busy || !applierLabel.trim() || applyRationale.trim().length < 8} className={buttonClass + " border-emerald-500/20 text-emerald-300"}>
+                        <button type="button" onClick={() => void applyProposal()} disabled={busy || applyRationale.trim().length < 8} className={buttonClass + " border-emerald-500/20 text-emerald-300"}>
                           <CheckCircle2 className="size-3.5" /> Apply to canonical record
                         </button>
                         <p className="text-[9px] leading-relaxed text-zinc-600">Application rechecks the source policy and evidence, verifies that the field has not changed since submission, and writes field provenance plus a change event.</p>
