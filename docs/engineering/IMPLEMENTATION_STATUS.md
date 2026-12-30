@@ -9,9 +9,9 @@
 - [x] Canonical source registry, evidence model, companies/studios, public locations, games and releases schema.
 - [x] Schema foundations for awards, stores, dated public terms, regional offers, listed securities, finance, newsroom and monthly reports.
 - [x] Bounded database connection pool and database health endpoint.
-- [x] Read-only, parameterized organization and game directory query services and public API routes.
-- [x] Dashboard directory views for developers, publishers and games connected to PostgreSQL when configured.
-- [x] Search, country/status/platform filters and server-side pagination in the first directory views.
+- [x] Read-only, parameterized organization, game, country and city directory query services and public API routes.
+- [x] Dashboard directory views for developers, publishers, games, countries and cities connected to PostgreSQL when configured.
+- [x] Search, country/status/platform filters and server-side pagination in the directory views.
 - [x] Interactive MapLibre world map on the dashboard with clustered points and viewport-based loading.
 - [x] PostGIS map API with role, country, search, bbox and result-limit filters.
 - [x] Public map points require known coordinate precision, approved coordinate field evidence, and explicitly allowed source/evidence redistribution rights.
