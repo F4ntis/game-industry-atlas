@@ -19,6 +19,8 @@
 - [x] Transactional PostGIS smoke tests for organization/game directories and rights-gated map points.
 - [x] Wikidata WDQS v2 discovery worker with bounded keyset pagination, deterministic candidate normalization and evidence-linked staging.
 - [x] Candidate refresh preserves approved, rejected and duplicate review decisions.
+- [x] Explicit, transactional publication of human-approved candidates with source/evidence rights re-checks, duplicate linking, role evidence and audit events.
+- [x] Review inbox can search and link an existing developer/publisher record before approval.
 - [x] Protected review API with a server-side bearer token, constant-time comparison, same-origin POST checks and no-store responses.
 - [x] Dashboard review inbox with source claims, rights metadata, notes, filtering, pagination and one-time pending-candidate decisions.
 - [x] Integration tests for pending-candidate discovery, review decisions, preservation and duplicate decision rejection.
@@ -44,13 +46,11 @@
 ### Not implemented yet
 - [ ] Verified world-country/reference-data import.
 - [ ] Official company and game collectors / source connectors.
-- [ ] Canonical organization creation and publication from approved candidates.
 - [ ] Franchise graph curation/import workflow and game-to-game lineage (sequel/remake/remaster) beyond franchise membership.
 - [ ] Full user accounts, reviewer identities, role-based access and audit history. The current review inbox uses one shared server token.
 - [ ] Production tile hosting with an SLA or self-hosted tile stack.
 - [ ] Background worker scheduling, automated daily sync and dead-letter monitoring.
 - [ ] Detailed connector diagnostics and operator actions (retry, pause, re-run) behind role-based access.
-- [ ] Detail pages for organization and game profiles.
 - [ ] Official storefront, award, financial and market data ingestion connectors; current dashboard modules read existing source-backed records only.
 - [ ] Newsroom editorial pipeline, scheduled article collectors and monthly report generation / exports.
 - [ ] Authentication, user accounts, backups and production deployment.
