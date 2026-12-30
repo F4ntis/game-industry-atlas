@@ -6,6 +6,7 @@ import {
   listGameLineageForCuration,
   reviewGameLineage,
   type GameLineageReviewStatus,
+  type GameLineageKind,
 } from "@gia/database/game-lineage";
 
 export const runtime = "nodejs";
@@ -142,12 +143,11 @@ export async function POST(request: Request) {
   const body = await parseBody(request);
   if (body instanceof Response) return body;
 
-  const result = await import("@gia/database/game-lineage");
   try {
     const created = await createPendingGameLineage({
       sourceGameId: typeof body.sourceGameId === "string" ? body.sourceGameId : "",
       targetGameId: typeof body.targetGameId === "string" ? body.targetGameId : "",
-      relationKind: body.relationKind as typeof result.GAME_LINEAGE_KINDS[number],
+      relationKind: typeof body.relationKind === "string" ? body.relationKind as GameLineageKind : "" as GameLineageKind,
       evidenceRecordId: typeof body.evidenceRecordId === "string" ? body.evidenceRecordId : "",
     });
     return Response.json({ data: created }, { status: 201, headers: noStore });
