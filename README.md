@@ -74,28 +74,24 @@ These rules are part of the product architecture, not just presentation guidelin
 
 ## Download the Windows application
 
-<blockquote>
-  <strong>GAME INDUSTRY ATLAS Desktop v0.1.1</strong><br>
-  Windows 10/11 · 64-bit · NSIS installer · Per-user installation
-  <br><br>
-  <a href="https://github.com/F4ntis/game-industry-atlas/releases/latest/download/GAME-INDUSTRY-ATLAS-Setup.exe"><strong>Download GAME-INDUSTRY-ATLAS-Setup.exe</strong></a>
-  · <a href="https://github.com/F4ntis/game-industry-atlas/releases/tag/desktop-v0.1.1">Release notes and assets</a>
-</blockquote>
+<p><strong>Current published Windows build: v0.1.0.</strong> The next updater-enabled bootstrap build is v0.2.0; it is prepared in the repository but cannot be released until the updater signing variable and secret are configured.</p>
 
-1. Download `GAME-INDUSTRY-ATLAS-Setup.exe` using the link above.
-2. Run the installer and follow the setup steps.
-3. The application installs for the current Windows user by default; administrator privileges are not normally required.
-4. Launch **GAME INDUSTRY ATLAS** from the Windows Start menu.
+<a href="https://github.com/F4ntis/game-industry-atlas/releases/latest/download/GAME-INDUSTRY-ATLAS-Setup.exe"><strong>Download the latest GAME-INDUSTRY-ATLAS-Setup.exe</strong></a>
 
-The installer includes the public workspace and uses the Microsoft Edge WebView2 runtime. If WebView2 is missing, its bootstrapper is downloaded during setup, so an internet connection may be required. Map styles and map tiles also require an internet connection.
+The installer targets Windows 10/11 x64, installs for the current user and uses the Microsoft Edge WebView2 runtime. If WebView2 is missing, its bootstrapper is downloaded during setup. Map styles and tiles require an internet connection.
 
-**Windows security notice:** this release is not signed with a commercial code-signing certificate. Windows may display a SmartScreen or unknown-publisher warning. Download the installer only from the official repository release linked above.
+**Windows security notice:** the published installer is not signed with a commercial code-signing certificate. Windows may display a SmartScreen or unknown-publisher warning. Download it only from the official repository Releases page.
 
-To update the application, run the installer from a newer release. Version 0.1.1 does not include automatic in-app updates.
-
+Versions 0.1.x do not contain the updater. The first updater-enabled release will be **v0.2.0**. Install that bootstrap version once using its setup executable; later signed versions can be checked, downloaded, signature-verified and installed from inside the application without manually downloading each installer. See the [one-time updater signing setup](docs/engineering/TAURI_UPDATER_SETUP.md).
 ### Browser version
 
 The same public workspace is available at [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/). It can also be installed as a desktop PWA through Microsoft Edge or Google Chrome.
+
+### Static data refresh
+
+The web and desktop clients read a versioned JSON snapshot; they do not query PostgreSQL directly. GitHub Actions runs the public snapshot publisher on a 30-minute cron schedule and also refreshes the snapshot during a normal site deployment when the database connection is configured. The exporter uses the canonical database query services, includes only published or rights-cleared fields, records a generation timestamp and truncation metadata, and replaces the file atomically. The open page checks for a newer snapshot every 30 minutes and also provides a manual **Refresh data** control.
+
+Set the repository Actions secret `GIA_DATABASE_URL` to enable data publication. If the secret is missing, the database is unavailable, or validation fails, the workflow skips deployment and preserves the last published Pages version. GitHub Actions cron scheduling can be delayed during platform load, so the 30-minute value is the configured interval rather than a hard real-time guarantee.
 
 ### Local workspace features
 
@@ -110,15 +106,15 @@ The following distinction is important: the repository contains server-side appl
 | Component | Current state |
 | --- | --- |
 | Public web workspace | Published on GitHub Pages. |
-| Windows desktop app | **v0.1.1 installer available** in GitHub Releases. |
-| Public data snapshot | Uses `static-preview` mode. Catalogue arrays remain empty until reviewed records are approved for publication. |
+| Windows desktop app | v0.1.0 is the currently published build; updater-enabled bootstrap v0.2.0 is prepared pending signing configuration. |
+| Public data snapshot | GitHub Pages serves a static JSON snapshot. A scheduled workflow exports a rights-cleared snapshot every 30 minutes when `GIA_DATABASE_URL` is configured; the checked-in fallback remains `static-preview`. |
 | Device-local workspace | Add, edit and delete records, filter and sort directories, and import/export JSON backups. Local data stays on this device and is not published or synchronized. |
 | Next.js API and authentication | Application code is in the repository; production hosting and connection to the public clients are separate deployment work. |
 | PostgreSQL / PostGIS | Database schema, migrations and integration tests are included; production data is not bundled with the desktop app. |
 | Discovery worker | Connector and review foundations are included; provider credentials, source approvals and worker hosting must be configured separately. |
 | Protected review and publishing tools | Require the separately hosted, authenticated backend. They are not available as offline desktop features. |
 
-**The desktop installer does not contain a private database, production API, provider credentials or the ingestion worker.** It does not simulate server functionality. The current public snapshot is intentionally empty rather than populated with unverified sample companies, games or financial figures.
+**The desktop installer does not contain a private database, production API, provider credentials or the ingestion worker.** It does not simulate server functionality. The checked-in fallback snapshot is intentionally empty rather than populated with unverified sample companies, games or financial figures. Automated discovery still stages candidates for review; it does not bypass evidence, editorial or redistribution-rights approval.
 
 ## Technology
 
@@ -178,7 +174,7 @@ The NSIS setup executable is generated under:
 
 `apps/desktop/src-tauri/target/release/bundle/nsis/`
 
-See the [Windows desktop application guide](docs/engineering/WINDOWS_DESKTOP_APP.md) for build details, WebView2 requirements and release procedures.
+See the [Windows desktop application guide](docs/engineering/WINDOWS_DESKTOP_APP.md) for build details, WebView2 requirements and release procedures. For signing keys and the in-app updater, read the [Tauri updater setup](docs/engineering/TAURI_UPDATER_SETUP.md).
 
 ### Useful checks
 
