@@ -596,7 +596,7 @@
       <div class="map-stage ${large ? "large" : ""}">
         <div class="map-canvas" id="${id}" role="img" aria-label="Interactive world map showing public game industry locations"></div>
         <span class="map-corner-label">WORLD VIEW · WGS84</span>
-        <div class="map-overlay"><b>${count.toLocaleString("en-US")} verified locations</b>${count ? "Showing source-approved public locations from the selected snapshot layer." : "Basemap is interactive. No reviewed public coordinates match this layer yet."}</div>
+        <div class="map-overlay"><b>${count.toLocaleString("en-US")} verified locations</b>${count ? "Showing published snapshot locations and coordinates saved in this local workspace." : "The map is interactive. Add a studio with coordinates in the Developers or Publishers section to place a local marker."}</div>
         <div class="map-error" id="${id}-error" hidden>Map tiles could not be loaded. Navigation and the rest of the atlas are still available.</div>
       </div>`;
   }
@@ -744,7 +744,7 @@
           <option value="publisher" ${selected === "publisher" ? "selected" : ""}>Publishers</option>
         </select>
         <button class="small-button" id="map-reset" type="button">${icon("refresh")} Reset view</button>
-        <span class="panel-meta">${count.toLocaleString("en-US")} verified public locations in this layer</span>
+        <span class="panel-meta">${count.toLocaleString("en-US")} locations in this layer</span>
       </div>`;
   }
   function sectionPage(slug, params) {
