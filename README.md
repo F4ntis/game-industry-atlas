@@ -112,6 +112,7 @@ The following distinction is important: the repository contains server-side appl
 | Public web workspace | Published on GitHub Pages. |
 | Windows desktop app | **v0.1.1 installer available** in GitHub Releases. |
 | Public data snapshot | Uses `static-preview` mode. Catalogue arrays remain empty until reviewed records are approved for publication. |
+| Device-local workspace | Add, edit and delete records, filter and sort directories, and import/export JSON backups. Local data stays on this device and is not published or synchronized. |
 | Next.js API and authentication | Application code is in the repository; production hosting and connection to the public clients are separate deployment work. |
 | PostgreSQL / PostGIS | Database schema, migrations and integration tests are included; production data is not bundled with the desktop app. |
 | Discovery worker | Connector and review foundations are included; provider credentials, source approvals and worker hosting must be configured separately. |
