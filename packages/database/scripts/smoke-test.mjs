@@ -41,23 +41,15 @@ try {
     "Core, source-import, official field proposal, user access, newsroom identity and Wikidata review identity migrations must be applied",
   );
 
+  const { reserveGgDealsUsage } = await import("../src/api-usage.ts");
   const usageSubjectHash = "ab".repeat(32);
-  const firstUsageReservation = await client.query(
-    "INSERT INTO gia.api_usage_buckets (scope_key, subject_hash, window_started_at, units) " +
-    "VALUES ('client-minute', $1, date_trunc('minute', now()), 3) " +
-    "ON CONFLICT (scope_key, subject_hash, window_started_at) DO UPDATE " +
-    "SET units = gia.api_usage_buckets.units + EXCLUDED.units RETURNING units",
-    [usageSubjectHash],
-  );
-  const secondUsageReservation = await client.query(
-    "INSERT INTO gia.api_usage_buckets (scope_key, subject_hash, window_started_at, units) " +
-    "VALUES ('client-minute', $1, date_trunc('minute', now()), 2) " +
-    "ON CONFLICT (scope_key, subject_hash, window_started_at) DO UPDATE " +
-    "SET units = gia.api_usage_buckets.units + EXCLUDED.units RETURNING units",
-    [usageSubjectHash],
-  );
-  assert.equal(Number(firstUsageReservation.rows[0]?.units), 3, "The API usage bucket must accept its first reservation.");
-  assert.equal(Number(secondUsageReservation.rows[0]?.units), 5, "The API usage bucket must atomically accumulate reservations.");
+  const firstUsageReservation = await reserveGgDealsUsage(6, usageSubjectHash, client);
+  const secondUsageReservation = await reserveGgDealsUsage(5, usageSubjectHash, client);
+  assert.equal(firstUsageReservation.allowed, true, "The client usage quota must allow its first reservation.");
+  assert.equal(firstUsageReservation.remaining.clientMinute, 4, "The first reservation must reduce the client minute quota.");
+  assert.equal(secondUsageReservation.allowed, false, "The client usage quota must reject reservations above its minute limit.");
+  assert.equal(secondUsageReservation.remaining.clientMinute, 0, "A rejected request must report no remaining client minute quota.");
+  assert.ok(secondUsageReservation.retryAfterSeconds > 0, "A rejected usage reservation must provide a retry interval.");
 
   const igdbSourceLookup = await client.query(
     "SELECT id::text, enabled, redistribution_status, policy_reviewed_at " +
