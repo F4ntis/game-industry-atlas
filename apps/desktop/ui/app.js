@@ -18,7 +18,7 @@ const main = document.getElementById("app-main");
 const navButtons = [...document.querySelectorAll("[data-view]")];
 const state = {
   view:"overview", backendUrl:readStoredUrl(), health:null, connectionError:null,
-  healthCheckedAt:null, healthLatencyMs:null, healthChecking:false,
+  healthCheckedAt:null, healthLatencyMs:null, healthStatusCode:null, healthChecking:false,
   games:{items:[],pagination:null}, developers:{items:[],pagination:null}, publishers:{items:[],pagination:null},
   platforms:[], selectedPriceGames:[], priceComparison:null, priceRegion:"pl", query:"", page:1, filters:{status:"",country:"",platform:""}
 };
@@ -40,11 +40,12 @@ async function apiRequest(path) {
     let payload;
     try { payload = await response.json(); } catch { payload = {}; }
     if (!response.ok) {
-      if (response.status === 503 && payload?.error === "gg_deals_not_configured") {
-        throw new Error("GG.deals is not configured on the backend yet.");
-      }
-      const error=new Error(payload?.message || payload?.error || "The backend returned HTTP " + response.status + ".");
+      const message=response.status===503 && payload?.error==="gg_deals_not_configured"
+        ? "GG.deals is not configured on the backend yet."
+        : payload?.message || payload?.error || "The backend returned HTTP " + response.status + ".";
+      const error=new Error(message);
       error.status=response.status;
+      error.payload=payload;
       error.retryAfterSeconds=Number(response.headers.get("Retry-After"))||null;
       throw error;
     }
@@ -306,7 +307,8 @@ function settingsView() {
   const apiStatus=!state.backendUrl?"not_configured":
     state.health?diagnostics.apiStatus:
     state.connectionError?"unavailable":"unknown";
-  const apiDetail=state.backendUrl||"No backend address has been saved.";
+  const apiDetail=(state.backendUrl||"No backend address has been saved.")+
+    (state.healthStatusCode?" · HTTP "+state.healthStatusCode:"");
   const databaseDetail=diagnostics.databaseStatus==="connected"
     ? [state.health?.database?.postgresVersion,state.health?.database?.postgisVersion].filter(Boolean).join(" · ")||"PostgreSQL and PostGIS are responding."
     : "PostgreSQL and PostGIS status reported by the backend.";
@@ -365,6 +367,7 @@ async function checkConnection() {
   state.health=null;
   state.connectionError=null;
   state.healthLatencyMs=null;
+  state.healthStatusCode=null;
   setConnectionStatus("warning","Checking backend","Requesting health status");
   const startedAt=performance.now();
   if (!backendUrl) {
@@ -383,17 +386,20 @@ async function checkConnection() {
     state.connectionError=null;
     state.healthCheckedAt=new Date().toISOString();
     state.healthLatencyMs=Math.max(0,Math.round(performance.now()-startedAt));
+    state.healthStatusCode=200;
     const diagnostics=buildBackendDiagnostics(health);
     const db=diagnostics.databaseStatus;
     setConnectionStatus(db==="connected"?"online":"warning",db==="connected"?"Connected":"API reachable",db||"Backend available");
     return true;
   } catch(error) {
     if (!requestGates.connection.isCurrent(requestId) || state.backendUrl!==backendUrl) return false;
-    state.health=null;
+    state.health=error?.payload?.application==="game-industry-atlas"?error.payload:null;
+    state.healthStatusCode=Number(error?.status)||null;
     state.connectionError=error.message||"Connection failed.";
     state.healthCheckedAt=new Date().toISOString();
     state.healthLatencyMs=Math.max(0,Math.round(performance.now()-startedAt));
-    setConnectionStatus("offline","Connection failed","Check backend settings");
+    const degraded=state.health?.status==="degraded";
+    setConnectionStatus(degraded?"warning":"offline",degraded?"Backend degraded":"Connection failed",degraded?"Database unavailable":"Check backend settings");
     return false;
   } finally {
     if (requestGates.connection.isCurrent(requestId)) state.healthChecking=false;
@@ -678,7 +684,7 @@ document.addEventListener("click",async event=>{
     }
     if (action.dataset.action==="disconnect") {
       state.backendUrl=""; state.health=null; state.connectionError=null;
-      state.healthCheckedAt=null; state.healthLatencyMs=null; state.healthChecking=false;
+      state.healthCheckedAt=null; state.healthLatencyMs=null; state.healthStatusCode=null; state.healthChecking=false;
       requestGates.connection.invalidate();
       try { localStorage.removeItem(STORAGE_KEY); } catch {}
       setConnectionStatus("offline","Not connected","Configure API address");
