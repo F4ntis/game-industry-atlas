@@ -6,7 +6,7 @@
 
 **An open-source global gaming industry intelligence platform for exploring studios, publishers, games, storefronts, awards, financial disclosures and industry history.**
 
-**Current milestone: source-backed discovery and protected editorial review.** The worker now includes an IGDB v4 game/company discovery connector; candidates remain in a separate evidence-linked research table and are never auto-published. The dashboard includes PostgreSQL-backed directories, a rights-gated MapLibre world map, an organization candidate inbox, game-lineage curation and a manual newsroom editorial workflow. Wikidata discoveries remain staged for human review; no worker auto-publishes organizations, offices, map points or news.
+**Current milestone: source-backed discovery and protected editorial review.** The worker now includes an IGDB v4 game/company discovery connector and a protected review inbox for its evidence-linked research candidates; candidate decisions are audited and never auto-publish canonical entities. The dashboard includes PostgreSQL-backed directories, a rights-gated MapLibre world map, an organization candidate inbox, game-lineage curation and a manual newsroom editorial workflow. Wikidata discoveries remain staged for human review; no worker auto-publishes organizations, offices, map points or news.
 
 **GitHub Pages deployment target:** [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/) — the complete static dashboard workspace with module navigation, client-side search, directory filters and an interactive map. The build and artifact validation pass in Actions; the first deployment still requires the one-time repository setting described in [GitHub Pages deployment](docs/engineering/GITHUB_PAGES.md). The original presentation page is available at [about.html](https://f4ntis.github.io/game-industry-atlas/about.html). The live Next.js API, PostgreSQL/PostGIS and background worker require separate server hosting.
 
@@ -32,6 +32,7 @@ Implemented:
 - source-gated franchise graph, release calendar, awards archive, storefront terms, financial observations, listed securities, published newsroom, game updates and monthly report archive;
 - organization and game detail profiles linked from directory rows, with source evidence, credits, releases, franchises, approved sequel/prequel/remake/remaster lineage and city-level public locations;
 - protected game-lineage review page with game/evidence search, pending moderation and source-rights approval checks;
+- protected external entity review page for IGDB game/company candidates with search, rights/evidence metadata, duplicate detection decisions and reviewer audit history;
 - protected JSON bulk import for up to 250 evidence-backed game relationships, with preview, duplicate/invalid-row reporting, batch audit records and pending-only staging;
 - country/city reference statistics use the map's same evidence and redistribution gates for public locations;
 - PostgreSQL-backed source registry and ingestion activity dashboard, with read-only APIs and sensitive diagnostic fields excluded;
@@ -47,7 +48,7 @@ Implemented:
 - separate transactional publication of approved candidates, with rights checks, Wikidata identifier linking, minimal canonical organization creation and an audit trail;
 - optional, source-approved ISO country reference import from a pinned MIT dataset, with versioned evidence, field provenance and safe repeat imports.
 
-Not yet implemented: first-party official company/game collectors and verified canonical game imports, the generic IGDB candidate review/publication UI, official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, additional connector scheduling, full user accounts and role management, attributable reviewer identities, scheduled newsroom collectors, automated monthly report generation and production backups.
+Not yet implemented: first-party official company/game collectors and verified canonical game imports, canonical linking/publication from reviewed IGDB candidates, official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, additional connector scheduling, full user accounts and role management, attributable reviewer identities, scheduled newsroom collectors, automated monthly report generation and production backups.
 
 ## Run locally
 
