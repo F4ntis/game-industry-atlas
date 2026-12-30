@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.9.12] - 2026-12-30
+
+### Added
+- Protected newsroom editorial workspace for evidence-linked drafts, manual approval, publication, rejection and withdrawal.
+- Transactional rights re-checks for approval/publication and an append-only editorial event history.
+- API and dashboard documentation for the newsroom workflow, including shared-token security boundaries.
+
+### Fixed
+- Synchronized the application validator and database smoke test with the eighth SQL migration.
+
 ## [0.9.11] - 2026-12-30
 
 ### Added
