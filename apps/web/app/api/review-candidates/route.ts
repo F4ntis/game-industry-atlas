@@ -126,7 +126,11 @@ export async function POST(request: Request) {
 
   let body: Record<string, unknown>;
   try {
-    const parsed: unknown = await request.json();
+    const rawBody = await request.text();
+    if (Buffer.byteLength(rawBody, "utf8") > 8_192) {
+      return badRequest("Request body must be 8 KiB or smaller");
+    }
+    const parsed: unknown = JSON.parse(rawBody);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return badRequest("Request body must be a JSON object");
     }
