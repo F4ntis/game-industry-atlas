@@ -27,7 +27,9 @@ The installer targets 64-bit Windows. It uses the Microsoft Edge WebView2 runtim
 ## Current desktop features
 
 - Dedicated overview and system-connection status.
-- Live games, developer and publisher catalogue search through the desktop API.
+- Live games, developer and publisher catalogue search through the desktop API, with pagination and filters for development status, platform and country.
+- Clickable game and organisation profiles with evidence-filtered descriptions, releases, genres, credits, locations, relationships and source links.
+- Platform filters are populated from active `gia.platforms` reference records rather than a hard-coded list.
 - Price lookup for games with evidence-reviewed Steam app identifiers.
 - Official-retail prices only; keyshop values are excluded.
 - Backend address settings stored locally on the device.
@@ -42,7 +44,9 @@ Deploy the Next.js application and PostgreSQL/PostGIS database separately. Confi
 The desktop API endpoints are:
 
 - `GET /api/desktop/health`
-- `GET /api/desktop/catalogue?kind=games|developers|publishers`
+- `GET /api/desktop/catalogue?kind=games|developers|publishers` — bounded pagination plus query/status/platform/country filters.
+- `GET /api/desktop/profile?kind=games|developers|publishers&id=<slug-or-uuid>` — public evidence-filtered profiles.
+- `GET /api/desktop/platforms` — active platform reference list for catalogue filters.
 - `GET /api/desktop/prices?gameIds=<uuid,...>&region=pl`
 
 Tauri origins are allowlisted by default. For a custom origin, add it to `DESKTOP_ALLOWED_ORIGINS` on the backend. The API exposes only read-only public catalogue and price operations; protected review and publication remain server-side.
