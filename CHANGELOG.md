@@ -7,6 +7,7 @@
 - Added live games, developer and publisher catalogues with previous/next pagination, plus an official-retail GG.deals price lookup route.
 - Added a JavaScript syntax check for the desktop application entry point to the desktop test command.
 - Added server-only GG.deals credential configuration, evidence-reviewed Steam app ID resolution and read-only desktop API endpoints.
+- Added PostgreSQL-backed global and per-client usage reservations for GG.deals requests, with HMAC-hashed client identities and HTTP 429 retry guidance.
 - Added verified game and organisation profiles with evidence links, credits, release history, locations and relationships.
 - Added live development-status, platform and country filters to the desktop catalogue, with platform options loaded from active database records.
 
