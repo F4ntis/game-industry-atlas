@@ -12,6 +12,27 @@ import {
 } from "lucide-react";
 import { GlobalIndustryMap } from "@/components/dashboard/global-industry-map";
 
+type OverviewNewsItem = {
+  id: string;
+  headline: string;
+  summary: string | null;
+  canonicalUrl: string;
+  sourceName: string;
+  publishedAt: string | null;
+  eventDate: string | null;
+};
+
+type OverviewReportItem = {
+  id: string;
+  title: string;
+  periodStart: string;
+  periodEnd: string;
+  dataCutoffAt: string;
+  methodologyVersion: string;
+  executiveSummary: string | null;
+  publishedAt: string | null;
+};
+
 type OverviewMetricValues = {
   organizationsIndexed: number;
   gamesInLibrary: number;
@@ -64,9 +85,13 @@ function PanelTitle({ eyebrow, title, action }: { eyebrow: string; title: string
 export function OverviewDashboard({
   dataSources = [],
   metrics,
+  recentNews = [],
+  recentReports = [],
 }: {
   dataSources?: SourceHealthItem[];
   metrics?: OverviewMetricValues;
+  recentNews?: OverviewNewsItem[];
+  recentReports?: OverviewReportItem[];
 }) {
   const metricCards = buildMetrics(metrics);
   return (
@@ -173,28 +198,52 @@ export function OverviewDashboard({
 
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <article className="rounded-xl border border-white/[0.07] bg-[#101013] p-4 sm:p-5">
-          <PanelTitle eyebrow="LATEST ACTIVITY" title="Industry feed" action="SOURCE-BACKED EVENTS" />
-          <div className="mt-5 flex min-h-[154px] flex-col items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-[#0c0c0f]/70 px-5 text-center">
-            <div className="mb-3 flex size-9 items-center justify-center rounded-full border border-white/[0.07] bg-white/[0.025] text-zinc-600">
-              <Activity className="size-4" />
-            </div>
-            <div className="text-[11px] font-medium text-zinc-400">No verified events yet</div>
-            <p className="mt-1 max-w-[310px] text-[10px] leading-relaxed text-zinc-600">
-              Announcements, studio changes and game updates will appear here after source connectors are configured.
-            </p>
+          <div className="flex items-center justify-between gap-3">
+            <PanelTitle eyebrow="LATEST ACTIVITY" title="Industry feed" action="PUBLISHED NEWS" />
+            <Link href="/newsroom" className="text-[11px] text-zinc-400 hover:text-white">View all</Link>
+          </div>
+          <div className="mt-4 divide-y divide-white/[0.06]">
+            {recentNews.length ? recentNews.map((item) => (
+              <a key={item.id} href={item.canonicalUrl} target="_blank" rel="noreferrer" className="group block py-3 first:pt-0 last:pb-0">
+                <div className="text-[13px] font-medium leading-snug text-zinc-200 transition group-hover:text-white">{item.headline}</div>
+                {item.summary ? <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-zinc-500">{item.summary}</p> : null}
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-500">
+                  <span>{item.sourceName}</span>
+                  <span>{item.publishedAt ? new Date(item.publishedAt).toLocaleDateString("en-GB") : item.eventDate ?? "Date not supplied"}</span>
+                  <ArrowUpRight className="size-3.5 text-zinc-600 transition group-hover:text-[#ff7777]" />
+                </div>
+              </a>
+            )) : (
+              <div className="py-8 text-center">
+                <div className="text-[13px] font-medium text-zinc-300">No published news items</div>
+                <p className="mt-1 text-[12px] leading-relaxed text-zinc-500">News appears here after source evidence, rights checks and editorial publication are complete.</p>
+              </div>
+            )}
           </div>
         </article>
 
         <article className="rounded-xl border border-white/[0.07] bg-[#101013] p-4 sm:p-5">
-          <PanelTitle eyebrow="EDITORIAL & RESEARCH" title="Monthly industry reports" action="MONTHLY" />
-          <div className="mt-5 flex min-h-[154px] flex-col items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-[#0c0c0f]/70 px-5 text-center">
-            <div className="mb-3 flex size-9 items-center justify-center rounded-full border border-white/[0.07] bg-white/[0.025] text-zinc-600">
-              <Sparkles className="size-4" />
-            </div>
-            <div className="text-[11px] font-medium text-zinc-400">Report pipeline not configured</div>
-            <p className="mt-1 max-w-[310px] text-[10px] leading-relaxed text-zinc-600">
-              Reports will use a documented data cutoff, visible methodology and editorial review before publication.
-            </p>
+          <div className="flex items-center justify-between gap-3">
+            <PanelTitle eyebrow="EDITORIAL & RESEARCH" title="Monthly industry reports" action="PUBLISHED REPORTS" />
+            <Link href="/reports" className="text-[11px] text-zinc-400 hover:text-white">View all</Link>
+          </div>
+          <div className="mt-4 divide-y divide-white/[0.06]">
+            {recentReports.length ? recentReports.map((report) => (
+              <div key={report.id} className="py-3 first:pt-0 last:pb-0">
+                <div className="text-[13px] font-medium leading-snug text-zinc-200">{report.title}</div>
+                <div className="mt-1 text-[11px] text-zinc-500">{report.periodStart} — {report.periodEnd}</div>
+                {report.executiveSummary ? <p className="mt-2 line-clamp-3 text-[12px] leading-relaxed text-zinc-400">{report.executiveSummary}</p> : null}
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-500">
+                  <span>Method {report.methodologyVersion}</span>
+                  <span>Data cutoff {new Date(report.dataCutoffAt).toLocaleDateString("en-GB")}</span>
+                </div>
+              </div>
+            )) : (
+              <div className="py-8 text-center">
+                <div className="text-[13px] font-medium text-zinc-300">No published reports yet</div>
+                <p className="mt-1 text-[12px] leading-relaxed text-zinc-500">Reports appear after a documented data cutoff, methodology review and publication approval.</p>
+              </div>
+            )}
           </div>
         </article>
       </section>
