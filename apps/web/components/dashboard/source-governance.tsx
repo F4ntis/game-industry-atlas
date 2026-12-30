@@ -260,10 +260,9 @@ export function SourceGovernance() {
         action: "set_enabled",
         sourceId: selectedSource.id,
         enabled,
-        actorLabel,
         rationale,
       });
-      await refreshSources(token, selectedSource.id);
+      await refreshSources(selectedSource.id);
       setNotice({
         kind: "success",
         text: enabled
