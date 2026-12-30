@@ -14,3 +14,4 @@ Architecture Decision Records (ADRs) preserve important technical decisions and 
 - [ADR-0014 — Evidence-backed linking of external candidates to canonical entities](ADR-0014-canonical-entity-linking.md)
 - [ADR-0015 — Evidence-backed canonical creation from external candidates](ADR-0015-canonical-creation-publication.md)
 - [ADR-0016 — Audited source-policy governance and separate connector activation](ADR-0016-source-policy-governance.md)
+- [ADR-0017 — Restrictive metadata-only discovery from official websites](ADR-0017-official-site-metadata-discovery.md)
