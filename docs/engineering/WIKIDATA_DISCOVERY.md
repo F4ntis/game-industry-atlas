@@ -109,3 +109,12 @@ The source checkpoint stores the last successful/partial cursor, last attempt/su
 - There is no authenticated review UI yet; staged candidates are a database inbox.
 - A separate publishing transaction and review interface are needed to turn approved candidates into canonical organizations.
 - Any additional source must have its terms, rights, retention and rate policy reviewed independently.
+
+
+## Reproducible workspace dependencies
+
+The worker is an npm workspace. Its exact workspace dependencies and symlink entry are recorded in the root `package-lock.json`. Use `npm ci` in CI and clean local setups. When changing a workspace manifest, regenerate the lockfile with:
+
+    npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+Commit the matching lockfile update with the manifest change. The repository CI checks the installed workspace against that lockfile before typechecking and tests.
