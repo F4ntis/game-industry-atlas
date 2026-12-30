@@ -329,8 +329,14 @@ function render() {
 async function checkConnection() {
   const requestId=requestGates.connection.next();
   const backendUrl=state.backendUrl;
+  state.healthChecking=true;
+  const startedAt=performance.now();
   if (!backendUrl) {
-    state.health=null; state.connectionError="No backend address has been saved.";
+    state.health=null;
+    state.connectionError="No backend address has been saved.";
+    state.healthCheckedAt=new Date().toISOString();
+    state.healthLatencyMs=null;
+    state.healthChecking=false;
     setConnectionStatus("offline","Not connected","Configure API address");
     return false;
   }
@@ -339,14 +345,22 @@ async function checkConnection() {
     if (!requestGates.connection.isCurrent(requestId) || state.backendUrl!==backendUrl) return false;
     state.health=health;
     state.connectionError=null;
-    const db=state.health?.database?.status;
+    state.healthCheckedAt=new Date().toISOString();
+    state.healthLatencyMs=Math.max(0,Math.round(performance.now()-startedAt));
+    const diagnostics=buildBackendDiagnostics(health);
+    const db=diagnostics.databaseStatus;
     setConnectionStatus(db==="connected"?"online":"warning",db==="connected"?"Connected":"API reachable",db||"Backend available");
     return true;
   } catch(error) {
     if (!requestGates.connection.isCurrent(requestId) || state.backendUrl!==backendUrl) return false;
-    state.health=null; state.connectionError=error.message||"Connection failed.";
+    state.health=null;
+    state.connectionError=error.message||"Connection failed.";
+    state.healthCheckedAt=new Date().toISOString();
+    state.healthLatencyMs=Math.max(0,Math.round(performance.now()-startedAt));
     setConnectionStatus("offline","Connection failed","Check backend settings");
     return false;
+  } finally {
+    if (requestGates.connection.isCurrent(requestId)) state.healthChecking=false;
   }
 }
 
