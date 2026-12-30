@@ -26,4 +26,4 @@ Game profile queries may return only approved relations where evidence rights ar
 
 ## Curation workflow
 
-A protected \`/lineage-review\` page and \`/api/game-lineage\` endpoint create pending relations and allow a one-time approve/reject decision. The API offers protected searches for canonical games and evidence records; the client selects results instead of requiring an operator to type UUIDs. The approval service takes locks on the relation, evidence and source rows, then rechecks all redistribution policy requirements. Browser tokens are held in memory and sent as bearer authorization.
+A protected `/lineage-review` page and `/api/game-lineage` endpoint create pending relations and allow a one-time approve/reject decision. The API offers protected searches for canonical games and evidence records; the client selects results instead of requiring an operator to type UUIDs. The approval service takes locks on the relation, evidence and source rows, then rechecks all redistribution policy requirements. Browser tokens are held in memory and sent as bearer authorization.
