@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { isDatabaseConfigured } from "@gia/database";
 import { listDataSources, listIngestionActivity, type IngestionRunStatus } from "@gia/database/operations";
 import {
+  listCities,
+  listCountries,
   listGames,
   listOrganizations,
   type GameDevelopmentStatus,
@@ -140,6 +142,57 @@ export default async function SectionRoute({ params, searchParams }: SectionPage
             game.publishers.map((publisher) => publisher.name).join(", ") || "Not disclosed",
             game.platforms.join(", ") || "Not disclosed",
             game.developmentStatus.replaceAll("_", " "),
+          ],
+        })),
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        totalPages: result.totalPages,
+      };
+    } catch {
+      dataState = "unavailable";
+    }
+  } else if (isDatabaseConfigured() && section === "countries") {
+    try {
+      const result = await listCountries({ query: filters.q, page, pageSize: 20 });
+      dataState = "connected";
+      recordPage = {
+        records: result.items.map((country) => ({
+          id: country.isoAlpha2,
+          cells: [
+            country.nameEn,
+            country.isoAlpha2 + " · " + country.isoAlpha3,
+            [country.regionName, country.subregionName].filter(Boolean).join(" / ") || "Not classified",
+            String(country.cityCount),
+            String(country.publicLocationCount),
+          ],
+        })),
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        totalPages: result.totalPages,
+      };
+    } catch {
+      dataState = "unavailable";
+    }
+  } else if (isDatabaseConfigured() && section === "cities") {
+    try {
+      const result = await listCities({
+        countryCode: filters.country,
+        query: filters.q,
+        page,
+        pageSize: 20,
+      });
+      dataState = "connected";
+      recordPage = {
+        records: result.items.map((city) => ({
+          id: city.id,
+          cells: [
+            city.name,
+            city.countryName + " · " + city.countryCode,
+            city.regionName ?? "Not classified",
+            String(city.publicLocationCount),
+            city.centroidPrecision.replaceAll("_", " "),
           ],
         })),
         total: result.total,
