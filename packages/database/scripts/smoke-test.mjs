@@ -37,7 +37,7 @@ try {
   );
   assert.deepEqual(
     migrations.rows.map((row) => row.migration_id),
-    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql", "010_igdb_discovery_candidates.sql", "011_external_entity_candidate_review_audit.sql", "012_external_entity_candidate_canonical_links.sql"],
+    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql", "010_igdb_discovery_candidates.sql", "011_external_entity_candidate_review_audit.sql", "012_external_entity_candidate_canonical_links.sql", "013_external_entity_candidate_canonical_publication.sql"],
     "Core, intelligence and source-import migrations must be applied",
   );
 
@@ -907,7 +907,7 @@ try {
 
 
   const allExternalCandidates = await listExternalEntityCandidates({ reviewStatus: "all", page: 1, pageSize: 20 }, client);
-  assert.equal(allExternalCandidates.total, 2, "Both game and company discovery candidates should be listed.");
+  assert.equal(allExternalCandidates.total, 4, "Both linked candidates and both newly published candidates should be listed.");
   assert.ok(allExternalCandidates.items.every((item) => item.reviewStatus === "approved"));
   assert.equal(
     allExternalCandidates.items.find((item) => item.entityKind === "game")?.resolvedGameId,
@@ -1533,10 +1533,10 @@ try {
   assert.equal(sequelProfile.lineage.filter((relation) => relation.direction === "outgoing").length, 1);
 
   const overviewMetrics = await (await import("../src/operations.ts")).getIndustryOverviewMetrics(client);
-  assert.equal(overviewMetrics.organizationsIndexed, 2, "The original studio and newly published minimal studio should be indexed");
-  assert.equal(overviewMetrics.gamesInLibrary, 2, "The lineage fixture adds a second canonical game");
+  assert.equal(overviewMetrics.organizationsIndexed, 3, "The original studio and both published source candidates should be indexed");
+  assert.equal(overviewMetrics.gamesInLibrary, 3, "The lineage fixture and newly published IGDB game add two canonical games");
   assert.equal(overviewMetrics.countriesCovered, 1, "Countries covered counts approved public organization locations, not reference rows");
-  assert.equal(overviewMetrics.sourceBackedUpdates30d, 3, "The profile fixture and both candidate publication audit events should be counted");
+  assert.equal(overviewMetrics.sourceBackedUpdates30d, 15, "Field-level and entity-creation audit events for both publications must be source-backed");
 
   const spatial = await client.query(
     "SELECT ST_Distance(location.coordinates, city.centroid) AS distance_meters " +
