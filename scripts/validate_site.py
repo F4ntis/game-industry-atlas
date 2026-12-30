@@ -109,6 +109,7 @@ def main() -> int:
     app_js = SITE / "assets/app.js"
     workspace_css = SITE / "assets/workspace-refinement.css"
     workspace_js = SITE / "assets/workspace-enhancements.js"
+    local_workspace_js = SITE / "assets/workspace-local-data.js"
     about_css = SITE / "assets/site.css"
     about_js = SITE / "assets/site.js"
     snapshot = SITE / "data/snapshot.json"
@@ -120,7 +121,7 @@ def main() -> int:
     pwa_js = SITE / "assets/pwa.js"
     app_icon = SITE / "assets/app-icon.svg"
 
-    for required in (app_css, app_js, workspace_css, workspace_js, about_css, about_js, snapshot, sitemap, robots, nojekyll, manifest, service_worker, pwa_js, app_icon):
+    for required in (app_css, app_js, workspace_css, workspace_js, local_workspace_js, about_css, about_js, snapshot, sitemap, robots, nojekyll, manifest, service_worker, pwa_js, app_icon):
         if not required.is_file():
             fail(f"missing required site file: {required.relative_to(ROOT)}")
 
@@ -136,7 +137,7 @@ def main() -> int:
             fail("site/index.html: viewport meta tag is missing")
         if not parser.has_main:
             fail("site/index.html: semantic main landmark is missing")
-        for token in ("assets/app.css", "assets/workspace-refinement.css", "assets/app.js", "assets/workspace-enhancements.js", "assets/pwa.js", "manifest.webmanifest", "maplibre-gl@6.23.1"):
+        for token in ("assets/app.css", "assets/workspace-refinement.css", "assets/app.js", "assets/workspace-enhancements.js", "assets/workspace-local-data.js", "assets/pwa.js", "manifest.webmanifest", "maplibre-gl@6.23.1"):
             if token not in html:
                 fail(f"site/index.html: required workspace dependency is missing: {token}")
         if "/api/" in html:
@@ -237,6 +238,11 @@ def main() -> int:
         for token in ("searchSets", "data-gia-sort", "data-gia-export", "createObjectURL", "URLSearchParams"):
             if token not in enhancement_text:
                 fail(f"site/assets/workspace-enhancements.js: expected client-side tool is missing: {token}")
+    if local_workspace_js.exists():
+        local_text = local_workspace_js.read_text(encoding="utf-8")
+        for token in ("data-local-add", "data-local-edit", "data-local-delete", "importData", "exportData", "local-record-dialog"):
+            if token not in local_text:
+                fail(f"site/assets/workspace-local-data.js: expected local data feature is missing: {token}")
     if about_js.exists():
         js_text = about_js.read_text(encoding="utf-8")
         if "aria-expanded" not in js_text or "Escape" not in js_text:
