@@ -16,3 +16,4 @@ Architecture Decision Records (ADRs) preserve important technical decisions and 
 - [ADR-0016 — Audited source-policy governance and separate connector activation](ADR-0016-source-policy-governance.md)
 - [ADR-0017 — Restrictive metadata-only discovery from official websites](ADR-0017-official-site-metadata-discovery.md)
 - [ADR-0018 — Official-page field proposals with independent review and conflict-safe application](ADR-0018-official-field-proposal-workflow.md)
+- [ADR-0019 — GitHub OAuth identities and database-backed application roles](ADR-0019-github-oauth-and-application-roles.md)
