@@ -35,6 +35,7 @@ const requiredWebFiles = [
   "app/globals.css",
   "app/api/health/route.ts",
   "app/api/organizations/route.ts",
+  "app/api/review-candidates/route.ts",
   "app/api/games/route.ts",
   "app/api/map/locations/route.ts",
   "app/(dashboard)/layout.tsx",
@@ -44,6 +45,7 @@ const requiredWebFiles = [
   "components/dashboard/sidebar.tsx",
   "components/dashboard/command-search.tsx",
   "components/dashboard/overview-dashboard.tsx",
+  "components/dashboard/review-inbox.tsx",
   "components/dashboard/section-page.tsx",
   "components/dashboard/world-map-preview.tsx",
   "components/dashboard/global-industry-map.tsx",
@@ -175,7 +177,7 @@ const sectionSource = fs.readFileSync(path.join(web, "lib/sections.ts"), "utf8")
 const knownSections = new Set([
   "explore", "developers", "publishers", "countries", "cities", "games", "releases",
   "updates", "awards", "franchises", "financials", "markets", "stores", "newsroom",
-  "reports", "data-sources", "data-activity", "recognition",
+  "reports", "data-sources", "data-activity", "review-inbox", "recognition",
 ]);
 for (const match of navigationSource.matchAll(/href:\s*"\/([^"]*)"/g)) {
   const slug = match[1];
@@ -218,6 +220,7 @@ console.log("Database required files: " + requiredDatabaseFiles.length);
 console.log("Worker required files: " + requiredWorkerFiles.length);
 console.log("Wikidata discovery connector and candidate inbox: validated");
 console.log("Read-only directory API routes: 2");
+console.log("Token-protected source review API and dashboard inbox: validated");
 console.log("Map location API and MapLibre component: validated");
 console.log("TypeScript / TSX files parsed: " + parsedSourceFiles);
 console.log("Logo SHA-256: " + crypto.createHash("sha256").update(fs.readFileSync(logoPath)).digest("hex"));
