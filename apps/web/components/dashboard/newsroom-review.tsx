@@ -172,8 +172,7 @@ export function NewsroomReview() {
     try {
       const params = new URLSearchParams({ lookup: "evidence", q: query });
       const response = await fetch("/api/news-editorial?" + params.toString(), {
-        headers: { Authorization: "Bearer " + token },
-        cache: "no-store",
+                cache: "no-store",
       });
       const payload = await response.json() as ApiPayload<EvidenceOption[]>;
       if (!response.ok) throw new Error(payload.message ?? "Evidence records could not be searched.");
@@ -198,8 +197,7 @@ export function NewsroomReview() {
     try {
       const params = new URLSearchParams({ lookup: "games", q: query });
       const response = await fetch("/api/news-editorial?" + params.toString(), {
-        headers: { Authorization: "Bearer " + token },
-        cache: "no-store",
+                cache: "no-store",
       });
       const payload = await response.json() as ApiPayload<GameOption[]>;
       if (!response.ok) throw new Error(payload.message ?? "The game directory could not be searched.");
