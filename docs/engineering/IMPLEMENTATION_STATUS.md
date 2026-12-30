@@ -47,7 +47,8 @@
 ### Not implemented yet
 - [x] Optional, pinned ISO country reference importer with explicit source approval, evidence hashes, field-level provenance, safe conflict handling and idempotent ingestion.
 - [ ] Official company and game collectors / source connectors.
-- [ ] Franchise graph curation/import workflow and game-to-game lineage (sequel/remake/remaster) beyond franchise membership.
+- [x] Evidence-backed directed game-to-game lineage model and rights-gated display on both source and target game profiles (sequel, prequel, spin-off, remake, remaster and related kinds).
+- [ ] Protected franchise/game-lineage curation UI and bulk import workflow.
 - [ ] Full user accounts, reviewer identities, role-based access and audit history. The current review inbox uses one shared server token.
 - [ ] Production tile hosting with an SLA or self-hosted tile stack.
 - [ ] Scheduling and dead-letter monitoring for additional official/company/game connectors.

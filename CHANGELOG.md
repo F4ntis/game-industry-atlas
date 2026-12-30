@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.9] - 2026-12-30
+
+### Added
+- Directed game-to-game lineage relations for sequels, prequels, spin-offs, remakes, remasters, expansions, crossovers and related titles.
+- Rights-gated game profile lineage on both source and target records, with evidence links and explicit relation direction.
+- Self-relation and duplicate-edge constraints, review-state validation and PostgreSQL integration coverage for pending/rights-blocked records.
+
+### Data quality
+- Pending, rejected or rights-blocked relationships remain hidden from public profiles.
+- Relation direction is documented as target game relative to source game; no title-similarity guesses are inserted.
+
 ## [0.9.8] - 2026-12-30
 
 ### Added

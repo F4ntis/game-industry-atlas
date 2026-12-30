@@ -32,7 +32,7 @@ The smoke test creates synthetic rows inside one transaction and always rolls it
 | Ingestion | `data_ingestion_runs`, `source_checkpoints`, `source_import_candidates` | Retry-safe import history, connector cursors and human-reviewed discovery candidates |
 | Organizations | `legal_entities`, `organization_units`, `organization_roles`, `organization_relationships` | Legal companies, studio/label units and relations |
 | Offices | `organization_locations` | Public business locations, coordinates and precision |
-| Games | `games`, `game_aliases`, `platforms`, `game_releases`, `game_organization_roles`, `genres` | Catalogue, release dates and company roles |
+| Games | `games`, `game_aliases`, `platforms`, `game_releases`, `game_organization_roles`, `genres`, `game_lineage_relations` | Catalogue, release dates, company roles and reviewed directed game-to-game relations |
 | Awards | `award_programs`, `award_editions`, `award_categories`, `award_nominations` | Award history by ceremony year and category |
 | Stores | `storefronts`, `storefront_terms`, `store_offers` | Stores, dated public terms and observed regional offers |
 | Markets | `market_exchanges`, `listed_securities`, `market_observations` | Issuers, exchange listings and timestamped market observations |
@@ -70,3 +70,7 @@ The smoke test creates synthetic rows inside one transaction and always rolls it
 ## Current limitations
 
 The Wikidata discovery worker can stage video game developer and publisher candidates into a review inbox. Country reference data can be imported separately after a human approves the pinned MIT source policy. The importer does not automatically seed a production database, infer borders or create map markers. Game datasets, other source connectors, full user accounts and role management, production tile hosting, backups and replicas remain separate milestones.
+
+## Game lineage
+
+Game-to-game relationships are stored as directed, evidence-backed edges. The relation kind describes the target game relative to the source game. Public game profiles show only approved relations with an enabled, reviewed source and explicitly allowed evidence rights. Pending, rejected and rights-blocked relations remain hidden; no relations are inferred from title similarity or franchise membership.

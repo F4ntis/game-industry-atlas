@@ -78,6 +78,7 @@ const requiredDatabaseFiles = [
   "migrations/004_franchise_graph.sql",
   "migrations/005_candidate_publication.sql",
   "migrations/006_country_reference_evidence.sql",
+  "migrations/007_game_lineage_relations.sql",
 ];
 const requiredOperationExports = [
   "listAwardResults",
@@ -242,15 +243,16 @@ const migrationDirectory = path.join(database, "migrations");
 if (fs.existsSync(migrationDirectory)) {
   const migrations = fs.readdirSync(migrationDirectory).filter((name) => name.endsWith(".sql")).sort();
   if (
-    migrations.length !== 6 ||
+    migrations.length !== 7 ||
     migrations[0] !== "001_core.sql" ||
     migrations[1] !== "002_industry_intelligence.sql" ||
     migrations[2] !== "003_source_import_candidates.sql" ||
     migrations[3] !== "004_franchise_graph.sql" ||
     migrations[4] !== "005_candidate_publication.sql" ||
-    migrations[5] !== "006_country_reference_evidence.sql"
+    migrations[5] !== "006_country_reference_evidence.sql" ||
+    migrations[6] !== "007_game_lineage_relations.sql"
   ) {
-    errors.push("Expected exactly six ordered foundation SQL migrations");
+    errors.push("Expected exactly seven ordered foundation SQL migrations");
   }
   for (const name of migrations) {
     if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(name)) errors.push("Invalid migration filename: " + name);
@@ -271,7 +273,7 @@ console.log("Database required files: " + requiredDatabaseFiles.length);
 console.log("Worker required files: " + requiredWorkerFiles.length);
 console.log("Wikidata discovery connector and candidate inbox: validated");
 console.log("Read-only directory API routes: 2");
-console.log("Source review, candidate publication and country reference import: validated");
+console.log("Source review, publication, country reference import and game lineage: validated");
 console.log("Read-only data source registry and ingestion activity APIs: validated");
 console.log("Country and city directory APIs: validated");
 console.log("Map location API and MapLibre component: validated");
