@@ -240,7 +240,7 @@ def main() -> int:
         if "Sitemap: https://f4ntis.github.io/game-industry-atlas/sitemap.xml" not in text:
             fail("site/robots.txt: sitemap URL is missing")
 
-    for path in (app_css, workspace_css, about_css):
+    for path in (app_css, workspace_css, design_css, about_css):
         if path.exists():
             css_text = path.read_text(encoding="utf-8")
             if not re.search(r"@media\s*\(max-width:", css_text):
