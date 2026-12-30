@@ -3,7 +3,7 @@ import { closeDatabasePool, getDatabasePool } from "@gia/database";
 import { stageOfficialPageObservationsOnClient } from "@gia/database/official-pages";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { fetchOfficialPageMetadata, OfficialSiteError, validateOfficialPageUrl } from "../connectors/official-sites/client.ts";
+import { fetchOfficialPagesMetadata, OfficialSiteError, validateOfficialPageUrl } from "../connectors/official-sites/client.ts";
 import { normalizeOfficialPage } from "../connectors/official-sites/normalize.ts";
 
 type Options = {
@@ -152,11 +152,8 @@ async function main() {
       runId = run.rows[0].id;
     }
 
-    const observations = [];
-    for (const pageUrl of pageUrls) {
-      const fetched = await fetchOfficialPageMetadata(pageUrl, source.base_url);
-      observations.push(normalizeOfficialPage(fetched));
-    }
+    const fetchedPages = await fetchOfficialPagesMetadata(pageUrls, source.base_url);
+    const observations = fetchedPages.map(normalizeOfficialPage);
 
     if (options.mode === "preview") {
       console.log(JSON.stringify({
