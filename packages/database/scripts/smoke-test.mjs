@@ -259,8 +259,8 @@ try {
   );
 
   await client.query(
-    "INSERT INTO gia.field_evidence (entity_kind, entity_id, field_path, evidence_record_id, confidence, review_status) " +
-    "VALUES ('game', $1, 'canonical_title', $2, 1.0, 'approved')",
+    "INSERT INTO gia.field_evidence (entity_kind, entity_id, field_path, evidence_record_id, confidence, review_status, reviewed_at) " +
+    "VALUES ('game', $1, 'canonical_title', $2, 1.0, 'approved', now())",
     [gameId, evidenceId],
   );
 
