@@ -40,6 +40,10 @@
       "types": "./src/external-candidates.ts",
       "default": "./src/external-candidates.ts"
     },
+    "./official-pages": {
+      "types": "./src/official-pages.ts",
+      "default": "./src/official-pages.ts"
+    },
     "./source-governance": {
       "types": "./src/source-governance.ts",
       "default": "./src/source-governance.ts"
