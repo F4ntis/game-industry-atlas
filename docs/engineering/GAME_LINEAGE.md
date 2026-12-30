@@ -33,7 +33,7 @@ A relation is shown on both linked game profiles only when:
 
 The read model links the source evidence, game title and canonical profile slug. The UI distinguishes outgoing edges (the linked target is the stated relation of this game) from incoming edges (this game is the stated relation of the linked source title).
 
-The storage, public read path and protected curation workflow are implemented. The system does not guess lineage from similar names, franchise membership, release dates or AI output. No automatic game relation is seeded. Bulk import and reviewer identity management remain future work.
+The storage, public read path, protected curation workflow and bounded bulk-import workflow are implemented. The system does not guess lineage from similar names, franchise membership, release dates or AI output. No automatic game relation is seeded. Individual accounts and verified reviewer identities remain future work.
 
 ## Database operations
 
@@ -65,3 +65,39 @@ The API is `/api/game-lineage`:
 Creation does not publish or expose a relationship. Approval locks the relation, evidence record and source row in one transaction, then re-checks evidence rights, source enabled state, redistribution permission and policy-review timestamp. Rejected relations can be rejected regardless of rights state. A second review attempt conflicts instead of silently rewriting a previous decision.
 
 The editor selects games and evidence through the protected search endpoints; UUIDs are stored internally and are not required to be typed manually. The current MVP still uses the shared operator token rather than individual reviewer accounts.
+
+
+## Protected bulk import
+
+Migration: `009_game_lineage_bulk_import.sql`.
+
+The protected `/lineage-review` page accepts a JSON array containing between 1 and 250 rows. Each row must include canonical `sourceGameId`, `targetGameId`, `relationKind` and an existing `evidenceRecordId`.
+
+```json
+[
+  {
+    "sourceGameId": "00000000-0000-4000-8000-000000000001",
+    "targetGameId": "00000000-0000-4000-8000-000000000002",
+    "relationKind": "sequel",
+    "evidenceRecordId": "00000000-0000-4000-8000-000000000003"
+  }
+]
+```
+
+The example UUIDs are placeholders, not real catalogue records. Importers must use IDs returned by the protected game and evidence search endpoints.
+
+Workflow:
+1. Enter a batch label and a submitter label, then load or paste the JSON file.
+2. Run **Preview**. The server validates row shape, UUIDs, relation kinds, self-relations, canonical game existence, evidence existence, duplicates within the file and relationships already present in the database.
+3. Review the per-row outcome. Evidence/source rights are shown as an approval-eligibility warning; rows with unclear or disallowed rights may still be staged for research but cannot be approved.
+4. Choose **Create pending rows**. The server repeats validation inside a transaction, inserts valid non-duplicate relations as `pending`, and records each input row and its outcome. Existing rows are never overwritten.
+5. Review each pending relationship individually. Approval re-checks evidence rights and the source redistribution policy at decision time.
+
+The POST API remains `/api/game-lineage`:
+- `mode: "bulk_preview"` returns a dry-run preview and makes no database writes.
+- `mode: "bulk_commit"` writes one auditable batch and its row outcomes transactionally.
+- The commit response reports created, duplicate and invalid counts. It never approves or publishes a relation.
+
+Each import batch records its label, row counts, creation time and a self-declared submitter label. Each imported row records its row number, normalized identifiers, outcome, relation link when applicable and an error code/message for duplicates or invalid input. A relation approved or rejected in the review UI records a self-declared reviewer label in `reviewed_by_label`.
+
+**Identity limitation:** submitter and reviewer labels are operator-entered metadata, not verified account identities. The current shared-token review model does not authenticate individual people. Account-backed attribution and role-based permissions remain future work.
