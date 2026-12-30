@@ -20,12 +20,11 @@ import {
   listPublishedReports,
   listStorefronts,
 } from "@gia/database/operations";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
 const PAGE_SIZE = 50;
 const DEFAULT_MAX_RECORDS = 5000;
-const DEFAULT_MAX_PAGES = Math.ceil(DEFAULT_MAX_RECORDS / PAGE_SIZE);
 
 function positiveInteger(value, fallback, label) {
   if (value === undefined || value === "") return fallback;
@@ -87,6 +86,7 @@ function sourceStatus(source) {
 
 async function buildSnapshot() {
   const maxRecords = positiveInteger(process.env.SNAPSHOT_MAX_RECORDS, DEFAULT_MAX_RECORDS, "SNAPSHOT_MAX_RECORDS");
+  if (maxRecords > 10000) throw new Error("SNAPSHOT_MAX_RECORDS cannot exceed 10000 per collection.");
   const generatedAt = new Date().toISOString();
   const truncated = {};
 
