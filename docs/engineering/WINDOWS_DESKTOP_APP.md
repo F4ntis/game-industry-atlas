@@ -2,7 +2,7 @@
 
 ## Download and install
 
-The official Windows installer is published as a GitHub Release asset:
+The currently published Windows build is v0.1.0. The next updater-enabled bootstrap is v0.2.0 and requires the repository signing configuration described in the [Tauri updater setup](./TAURI_UPDATER_SETUP.md). Once v0.2.0 is installed, later signed releases can be installed from inside the app.
 
 [Download GAME INDUSTRY ATLAS for Windows](https://github.com/F4ntis/game-industry-atlas/releases/latest/download/GAME-INDUSTRY-ATLAS-Setup.exe)
 
@@ -11,7 +11,7 @@ The official Windows installer is published as a GitHub Release asset:
 3. By default, the application installs for the current Windows user and does not require administrator privileges.
 4. Start **GAME INDUSTRY ATLAS** from the Windows Start menu.
 
-To update the application, download and run the installer from the latest release again. The initial release is not configured for automatic in-app updates.
+For v0.1.x, updates still require running a newer installer manually. The v0.2.0 bootstrap adds a **Check for updates** control. After installing v0.2.0 once, the application checks the signed GitHub Release manifest, prompts before installing, downloads the signed update and starts the Windows installer. Windows closes the running app during installation.
 
 The installer targets 64-bit Windows. It uses the Microsoft Edge WebView2 runtime. If that runtime is missing, the installer silently downloads and installs its bootstrapper; an internet connection is therefore required for that first-time setup. The application uses online map styles/tiles, so map rendering also needs an internet connection.
 
@@ -23,11 +23,12 @@ The installer bundles the current static workspace from `site/`. Device-local re
 - local create, edit and delete operations for catalogue modules;
 - JSON import/export backups and filtered CSV export;
 - local studio/city coordinates on the interactive MapLibre map;
-- the public JSON snapshot.
+- the public JSON snapshot and 30-minute client-side refresh;
+- a signed updater UI, enabled only in the release build after signing configuration.
 
 The application runs as a native Windows desktop window and does not open a browser tab. It does not bundle the production Next.js server, PostgreSQL/PostGIS database or ingestion worker. Consequently, server-backed live queries, GitHub sign-in, user roles and protected moderation/publication workflows remain unavailable until the separate backend is deployed and connected. The desktop wrapper does not fake those operations.
 
-The public snapshot contains empty catalogue arrays by design. The app can still be used as a personal workspace by adding records locally. Those entries are not shared across devices and do not enter the canonical database or public snapshot. Export a JSON backup before removing app data or reinstalling Windows. Studios, games, locations and other public facts must not be invented or presented as verified.
+The checked-in snapshot is an empty static fallback. When the repository database secret is configured, GitHub Actions publishes the approved public snapshot on a 30-minute schedule; the desktop app downloads it on launch and refreshes it while open. Local records are stored separately and do not enter the canonical database or public snapshot. Export a JSON backup before removing app data or reinstalling Windows.
 
 ## Reproducible desktop builds
 
@@ -73,6 +74,6 @@ The desktop application version is defined in:
 - `apps/desktop/src-tauri/Cargo.toml`;
 - `apps/desktop/src-tauri/tauri.conf.json`.
 
-Keep these versions aligned at `0.1.1`. A tag named `desktop-v<version>` starts the Windows release workflow, creates/updates the matching GitHub Release and uploads the installer with the stable asset name `GAME-INDUSTRY-ATLAS-Setup.exe`.
+Keep the versions in these three files aligned at `0.2.0` for the first updater-enabled bootstrap. A tag named `desktop-v<version>` starts the Windows release workflow, creates/updates the matching GitHub Release and uploads the installer with the stable asset name `GAME-INDUSTRY-ATLAS-Setup.exe`, plus the signed updater bundle and `latest.json` manifest when signing values are configured.
 
-Pull requests build the installer on Windows and retain the generated setup executable as a workflow artifact. The release workflow is separate from GitHub Pages deployment.
+Pull requests build the installer on Windows and retain the generated setup executable as a workflow artifact. The release workflow requires the `TAURI_UPDATER_PUBLIC_KEY` Actions variable and the `TAURI_SIGNING_PRIVATE_KEY` Actions secret (plus the optional password secret); it fails closed if either required value is missing. See [Tauri updater setup](./TAURI_UPDATER_SETUP.md) before publishing `desktop-v0.2.0`.
