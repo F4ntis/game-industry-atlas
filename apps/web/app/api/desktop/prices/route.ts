@@ -1,5 +1,7 @@
+import {createHmac} from "node:crypto";
 import {isDatabaseConfigured} from "@gia/database";
 import {listVerifiedSteamAppIds} from "@gia/database/store-prices";
+import {reserveGgDealsUsage} from "@gia/database/api-usage";
 import {desktopOptions,withDesktopCors} from "@/lib/desktop-cors";
 
 export const runtime="nodejs";
@@ -9,8 +11,22 @@ const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[
 type ProviderGame={title?:string;url?:string;prices?:{currentRetail?:string|null;historicalRetail?:string|null;currency?:string}};
 type ProviderResponse={success?:boolean;data?:Record<string,ProviderGame|null>};
 
-function respond(request:Request,body:unknown,status=200) {
-  return withDesktopCors(request,Response.json(body,{status,headers:{"Cache-Control":"private, max-age=60, stale-while-revalidate=300"}}));
+function respond(request:Request,body:unknown,status=200,extraHeaders:Record<string,string>={}) {
+  return withDesktopCors(request,Response.json(body,{
+    status,
+    headers:{"Cache-Control":"private, max-age=60, stale-while-revalidate=300",...extraHeaders}
+  }));
+}
+
+function hashClientAddress(request:Request,secret:string) {
+  // Prefer headers set by the deployment's trusted edge/reverse proxy.
+  // The fallback still receives the shared global quota if no client IP exists.
+  const forwarded=request.headers.get("cf-connecting-ip")||
+    request.headers.get("x-real-ip")||
+    request.headers.get("x-forwarded-for")?.split(",")[0]||
+    "unknown";
+  const address=forwarded.trim().slice(0,128)||"unknown";
+  return createHmac("sha256",secret).update(address).digest("hex");
 }
 function validGgDealsGameUrl(value:unknown):string|null {
   if (typeof value!=="string") return null;
@@ -40,6 +56,21 @@ export async function GET(request:Request) {
     if (!identifiers.length) {
       return respond(request,{data:[],unmatchedGameIds:gameIds,region,attribution:{provider:"GG.deals",url:"https://gg.deals/"}});
     }
+
+    const usageSecret=process.env.API_RATE_LIMIT_SALT||apiKey;
+    const reservation=await reserveGgDealsUsage(
+      identifiers.length,
+      hashClientAddress(request,usageSecret)
+    );
+    if (!reservation.allowed) {
+      return respond(
+        request,
+        {error:"gg_deals_rate_limited",message:"The GIA price lookup limit has been reached. Try again after the indicated interval."},
+        429,
+        {"Cache-Control":"no-store","Retry-After":String(reservation.retryAfterSeconds)}
+      );
+    }
+
     const providerUrl=new URL("https://api.gg.deals/v1/prices/by-steam-app-id/");
     providerUrl.searchParams.set("key",apiKey);
     providerUrl.searchParams.set("ids",identifiers.map(item=>item.steamAppId).join(","));
