@@ -11,6 +11,7 @@ export type NewsEditorialStatus =
 export type NewsEditorialAction = "approve" | "reject" | "publish" | "withdraw";
 
 export type CreatePendingNewsInput = {
+  actorUserId: string;
   evidenceRecordId: string;
   headline: string;
   summary?: string | null;
@@ -20,6 +21,7 @@ export type CreatePendingNewsInput = {
 };
 
 export type NewsEditorialReviewInput = {
+  actorUserId: string;
   newsItemId: string;
   action: NewsEditorialAction;
   reviewNote?: string | null;
@@ -140,8 +142,15 @@ export async function createPendingNewsItemOnClient(
   client: PoolClient,
   input: CreatePendingNewsInput,
 ): Promise<{ id: string; editorialStatus: "pending_review"; canonicalUrl: string }> {
+  assertUuid(input.actorUserId, "actorUserId");
   assertUuid(input.evidenceRecordId, "evidenceRecordId");
   if (input.relatedGameId) assertUuid(input.relatedGameId, "relatedGameId");
+  const actorResult = await client.query<{ github_login: string }>(
+    "SELECT github_login FROM gia.app_users WHERE id = $1::uuid AND account_status = 'active' FOR SHARE",
+    [input.actorUserId],
+  );
+  const actorLogin = actorResult.rows[0]?.github_login;
+  if (!actorLogin) throw new NewsEditorialError("actor_not_active", "An active application account is required to create newsroom items.");
 
   const headline = normalizeText(input.headline, "headline", 300);
   const summary = input.summary == null || input.summary.trim() === ""
@@ -208,9 +217,9 @@ export async function createPendingNewsItemOnClient(
 
   await client.query(
     "INSERT INTO gia.news_editorial_events " +
-    "(news_item_id, action_kind, from_status, to_status, evidence_record_id, actor_kind) " +
-    "VALUES ($1::uuid, 'created', NULL, 'pending_review', $2::uuid, 'human')",
-    [newsItemId, evidence.evidence_id],
+    "(news_item_id, action_kind, from_status, to_status, evidence_record_id, actor_kind, actor_user_id, actor_login) " +
+    "VALUES ($1::uuid, 'created', NULL, 'pending_review', $2::uuid, 'human', $3::uuid, $4)",
+    [newsItemId, evidence.evidence_id, input.actorUserId, actorLogin],
   );
 
   return { id: newsItemId, editorialStatus: "pending_review", canonicalUrl };
@@ -241,7 +250,14 @@ export async function reviewNewsItemOnClient(
   client: PoolClient,
   input: NewsEditorialReviewInput,
 ): Promise<{ id: string; editorialStatus: NewsEditorialStatus; reviewedAt: string }> {
+  assertUuid(input.actorUserId, "actorUserId");
   assertUuid(input.newsItemId, "newsItemId");
+  const actorResult = await client.query<{ github_login: string }>(
+    "SELECT github_login FROM gia.app_users WHERE id = $1::uuid AND account_status = 'active' FOR SHARE",
+    [input.actorUserId],
+  );
+  const actorLogin = actorResult.rows[0]?.github_login;
+  if (!actorLogin) throw new NewsEditorialError("actor_not_active", "An active application account is required to decide newsroom items.");
   const reviewNote = normalizeReviewNote(input.reviewNote);
 
   const selected = await client.query<{
@@ -316,8 +332,8 @@ export async function reviewNewsItemOnClient(
 
   await client.query(
     "INSERT INTO gia.news_editorial_events " +
-    "(news_item_id, action_kind, from_status, to_status, evidence_record_id, review_note, actor_kind) " +
-    "VALUES ($1::uuid, $2, $3, $4, $5::uuid, $6, 'human')",
+    "(news_item_id, action_kind, from_status, to_status, evidence_record_id, review_note, actor_kind, actor_user_id, actor_login) " +
+    "VALUES ($1::uuid, $2, $3, $4, $5::uuid, $6, 'human', $7::uuid, $8)",
     [
       input.newsItemId,
       input.action === "approve" ? "approved"
@@ -327,6 +343,8 @@ export async function reviewNewsItemOnClient(
       targetStatus,
       item.evidence_record_id,
       reviewNote,
+      input.actorUserId,
+      actorLogin,
     ],
   );
 
