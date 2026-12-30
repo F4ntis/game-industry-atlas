@@ -14,6 +14,7 @@ REQUIRED = [
     "DATA_LICENSES.md", "ASSET_REGISTER.md", "THIRD_PARTY_NOTICES.md",
     "CHANGELOG.md", ".env.example", "docker-compose.yml",
     ".github/workflows/docs-check.yml", ".github/workflows/web-checks.yml",
+    ".github/workflows/wikidata-discovery.yml",
     "docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md",
     "docs/product/AUDYT_PRZED_IMPLEMENTACJĄ.md",
     "docs/engineering/DATABASE_FOUNDATION.md", "docs/engineering/DIRECTORY_API.md",
@@ -36,6 +37,7 @@ REQUIRED = [
     "packages/database/migrations/003_source_import_candidates.sql",
     "packages/database/migrations/004_franchise_graph.sql",
     "packages/database/migrations/005_candidate_publication.sql",
+    "packages/database/scripts/check-wikidata-source.mjs",
     "LICENSE",
 ]
 ERRORS: list[str] = []
