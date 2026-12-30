@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.9.17] - 2026-12-30
+
+### Added
+- Protected source-governance workspace for provider registration, terms review, redistribution policy and separate connector activation.
+- Append-only source policy audit events with previous/next snapshots, rationales and explicit legacy identity-unknown backfill.
+- Transactional source registration/review/activation service and token-protected API with same-origin mutation checks.
+
+### Data quality and rights
+- Newly registered sources always start disabled, unreviewed and with unknown redistribution rights.
+- Every policy review revokes the previous activation state; activation is a separate action allowed only for reviewed allowed/conditional policies with complete required attribution.
+- Prohibited or unknown redistribution rights block connector activation, while public query paths retain their independent evidence and redistribution gates.
+- Added PostgreSQL coverage for defaults, rights blocking, attribution requirements, independent activation, policy-change deactivation and append-only audit history.
+
 ## [0.9.16] - 2026-12-30
 
 ### Added
