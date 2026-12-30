@@ -113,8 +113,12 @@ def main() -> int:
     sitemap = SITE / "sitemap.xml"
     robots = SITE / "robots.txt"
     nojekyll = SITE / ".nojekyll"
+    manifest = SITE / "manifest.webmanifest"
+    service_worker = SITE / "service-worker.js"
+    pwa_js = SITE / "assets/pwa.js"
+    app_icon = SITE / "assets/app-icon.svg"
 
-    for required in (app_css, app_js, about_css, about_js, snapshot, sitemap, robots, nojekyll):
+    for required in (app_css, app_js, about_css, about_js, snapshot, sitemap, robots, nojekyll, manifest, service_worker, pwa_js, app_icon):
         if not required.is_file():
             fail(f"missing required site file: {required.relative_to(ROOT)}")
 
@@ -130,7 +134,7 @@ def main() -> int:
             fail("site/index.html: viewport meta tag is missing")
         if not parser.has_main:
             fail("site/index.html: semantic main landmark is missing")
-        for token in ("assets/app.css", "assets/app.js", "maplibre-gl@6.23.1"):
+        for token in ("assets/app.css", "assets/app.js", "assets/pwa.js", "manifest.webmanifest", "maplibre-gl@6.23.1"):
             if token not in html:
                 fail(f"site/index.html: required workspace dependency is missing: {token}")
         if "/api/" in html:
@@ -144,6 +148,43 @@ def main() -> int:
             fail("site/about.html: project overview content is incomplete")
 
     error_parser = parse_page(error_page)
+
+    if manifest.exists():
+        try:
+            pwa_manifest = json.loads(manifest.read_text(encoding="utf-8"))
+            if pwa_manifest.get("name") != "GAME INDUSTRY ATLAS":
+                fail("site/manifest.webmanifest: application name is missing or incorrect")
+            if pwa_manifest.get("start_url") != "./" or pwa_manifest.get("scope") != "./":
+                fail("site/manifest.webmanifest: start_url and scope must stay within the project Pages directory")
+            if pwa_manifest.get("display") != "standalone":
+                fail("site/manifest.webmanifest: display must be standalone")
+            icons = pwa_manifest.get("icons", [])
+            if not any(icon.get("src") == "./assets/app-icon.svg" and icon.get("sizes") == "any" for icon in icons):
+                fail("site/manifest.webmanifest: scalable application icon is missing")
+            if not app_icon.is_file():
+                fail("site/manifest.webmanifest: application icon file does not exist")
+        except (json.JSONDecodeError, AttributeError) as exc:
+            fail(f"site/manifest.webmanifest: invalid manifest JSON: {exc}")
+
+    if index.exists():
+        html = index.read_text(encoding="utf-8")
+        if 'rel="manifest"' not in html:
+            fail("site/index.html: PWA manifest link is missing")
+        if "assets/pwa.js" not in html:
+            fail("site/index.html: PWA registration script is missing")
+
+    if service_worker.exists():
+        worker_text = service_worker.read_text(encoding="utf-8")
+        for token in ('request.method !== "GET"', 'url.pathname.includes("/api/")', 'request.credentials === "include"', 'data/snapshot.json'):
+            if token not in worker_text:
+                fail(f"site/service-worker.js: safe offline caching rule is missing: {token}")
+        if "https://tiles.openfreemap.org" in worker_text or "maplibre" in worker_text.lower():
+            fail("site/service-worker.js: third-party map assets must not be cached")
+
+    if pwa_js.exists():
+        pwa_text = pwa_js.read_text(encoding="utf-8")
+        if 'navigator.serviceWorker.register("./service-worker.js"' not in pwa_text:
+            fail("site/assets/pwa.js: scoped service-worker registration is missing")
 
     if snapshot.exists():
         try:
