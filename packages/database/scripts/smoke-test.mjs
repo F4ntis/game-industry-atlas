@@ -360,6 +360,19 @@ try {
     [gameId, evidenceId],
   );
 
+  const { listCountries, listCities } = await import("../src/directory.ts");
+  const countries = await listCountries({ query: "XZZ", page: 1, pageSize: 5 }, client);
+  assert.equal(countries.total, 1, "Country directory should search by ISO alpha-3");
+  assert.equal(countries.items[0]?.isoAlpha2, countryId);
+  assert.equal(countries.items[0]?.cityCount, 1);
+  assert.equal(countries.items[0]?.publicLocationCount, 1);
+  const cities = await listCities(
+    { countryCode: countryId, query: "Synthetic Test City", page: 1, pageSize: 5 },
+    client,
+  );
+  assert.equal(cities.total, 1, "City directory should find a city by country and name");
+  assert.equal(cities.items[0]?.countryName, "Synthetic Test Country");
+  assert.equal(cities.items[0]?.publicLocationCount, 1);
   const overviewMetrics = await (await import("../src/operations.ts")).getIndustryOverviewMetrics(client);
   assert.equal(overviewMetrics.organizationsIndexed, 1);
   assert.equal(overviewMetrics.gamesInLibrary, 1);
