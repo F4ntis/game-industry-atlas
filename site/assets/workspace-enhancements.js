@@ -211,7 +211,7 @@
   function exportTable(button) {
     const table = button.closest(".directory-panel")?.querySelector(".data-table");
     if (!table || !table.tBodies[0] || !table.tBodies[0].rows.length) return;
-    const headers = Array.from(table.tHead?.rows[0]?.cells || []).map((cell) => cell.textContent.trim());
+    const headers = Array.from(table.tHead?.rows[0]?.cells || []).map((cell) => cell.querySelector(".table-sort span:first-child")?.textContent?.trim() || cell.textContent.trim());
     const rows = Array.from(table.tBodies[0].rows).map((row) =>
       Array.from(row.cells).map((cell) => cell.textContent.trim())
     );
@@ -220,7 +220,7 @@
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    const slug = table.dataset.directory || "directory";
+    const slug = (window.location.hash.slice(1).split("?", 1)[0].replace(/^\\/+|\\/+$/g, "") || "overview").replace(/[^a-z0-9-]/gi, "-");
     link.href = url;
     link.download = "game-industry-atlas-" + slug + ".csv";
     document.body.appendChild(link);
