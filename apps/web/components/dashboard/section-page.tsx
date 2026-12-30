@@ -53,7 +53,7 @@ export function SectionPage({
   const isMarketDirectory = config.title === "Public companies";
   const supportsDirectorySearch = [
     "Developers", "Publishers", "Games library", "Countries", "Cities", "Data activity",
-    "Release calendar", "Awards & recognition", "Industry recognition", "Stores & distribution",
+    "Release calendar", "Franchises", "Awards & recognition", "Industry recognition", "Stores & distribution",
     "Financial insights", "Public companies", "Newsroom", "Game updates", "Monthly reports",
   ].includes(config.title);
   const supportsCountryFilter = ["Developers", "Publishers", "Games library", "Cities"].includes(config.title);
@@ -130,7 +130,7 @@ export function SectionPage({
                   type="search"
                   name="q"
                   defaultValue={filters.q ?? ""}
-                  placeholder={isIngestionActivity ? "Search source or connector…" : config.title === "Countries" ? "Search country or ISO code…" : isCityDirectory ? "Search city, region or country…" : isReleaseCalendar ? "Search game or platform…" : isAwardResults ? "Search award, category or nominee…" : "Search records…" }
+                  placeholder={isIngestionActivity ? "Search source or connector…" : config.title === "Countries" ? "Search country or ISO code…" : isCityDirectory ? "Search city, region or country…" : isReleaseCalendar ? "Search game or platform…" : config.title === "Franchises" ? "Search franchise or series…" : isAwardResults ? "Search award, category or nominee…" : "Search records…" }
                   className="min-w-0 flex-1 bg-transparent text-[10px] text-zinc-300 outline-none placeholder:text-zinc-700"
                   aria-label="Search records"
                   maxLength={100}
