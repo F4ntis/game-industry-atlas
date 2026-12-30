@@ -492,6 +492,35 @@ try {
     [refreshedGameCandidate],
   );
   assert.deepEqual(igdbRefresh, { inserted: 0, refreshed: 1, preservedReviewed: 1, skipped: 0 });
+
+  const {
+    listExternalEntityCandidates,
+    reviewExternalEntityCandidateOnClient,
+    linkExternalEntityCandidateOnClient,
+    searchExternalEntityLinkEvidence,
+    searchExternalEntityLinkTargets,
+  } = await import("../src/external-candidates.ts");
+
+  const igdbLinkEvidenceSourceId = await insertId(
+    "INSERT INTO gia.data_sources (source_key, display_name, source_category, access_model, " +
+    "redistribution_status, raw_retention_mode, license_name, policy_reviewed_at, enabled) " +
+    "VALUES ('ci-igdb-link-evidence', 'CI Manual Verification Evidence', 'manual', 'manual_review', " +
+    "'allowed', 'none', 'CI-only evidence', now(), true) RETURNING id",
+  );
+  const gameLinkEvidenceId = await insertId(
+    "INSERT INTO gia.evidence_records (source_id, evidence_url, evidence_kind, rights_status, factual_note) " +
+    "VALUES ($1, 'https://example.invalid/first-party/game-link', 'manual_review', 'allowed', " +
+    "'Synthetic manual verification of this IGDB game identifier') RETURNING id",
+    [igdbLinkEvidenceSourceId],
+  );
+  const companyLinkEvidenceId = await insertId(
+    "INSERT INTO gia.evidence_records (source_id, evidence_url, evidence_kind, rights_status, factual_note) " +
+    "VALUES ($1, 'https://example.invalid/first-party/company-link', 'manual_review', 'allowed', " +
+    "'Synthetic manual verification of this IGDB company identifier') RETURNING id",
+    [igdbLinkEvidenceSourceId],
+  );
+
+
   const reviewedGameLink = await linkExternalEntityCandidateOnClient(client, {
     candidateId: igdbCandidateId,
     canonicalEntityId: gameId,
@@ -550,33 +579,6 @@ try {
   assert.equal(igdbCandidateAfterRefresh.rows[0]?.resolved_game_id, gameId);
   assert.equal(igdbCandidateAfterRefresh.rows[0]?.first_seen_ingestion_run_id, igdbRunId);
   assert.equal(igdbCandidateAfterRefresh.rows[0]?.last_seen_ingestion_run_id, igdbRefreshRunId);
-
-  const {
-    listExternalEntityCandidates,
-    reviewExternalEntityCandidateOnClient,
-    linkExternalEntityCandidateOnClient,
-    searchExternalEntityLinkEvidence,
-    searchExternalEntityLinkTargets,
-  } = await import("../src/external-candidates.ts");
-
-  const igdbLinkEvidenceSourceId = await insertId(
-    "INSERT INTO gia.data_sources (source_key, display_name, source_category, access_model, " +
-    "redistribution_status, raw_retention_mode, license_name, policy_reviewed_at, enabled) " +
-    "VALUES ('ci-igdb-link-evidence', 'CI Manual Verification Evidence', 'manual', 'manual_review', " +
-    "'allowed', 'none', 'CI-only evidence', now(), true) RETURNING id",
-  );
-  const gameLinkEvidenceId = await insertId(
-    "INSERT INTO gia.evidence_records (source_id, evidence_url, evidence_kind, rights_status, factual_note) " +
-    "VALUES ($1, 'https://example.invalid/first-party/game-link', 'manual_review', 'allowed', " +
-    "'Synthetic manual verification of this IGDB game identifier') RETURNING id",
-    [igdbLinkEvidenceSourceId],
-  );
-  const companyLinkEvidenceId = await insertId(
-    "INSERT INTO gia.evidence_records (source_id, evidence_url, evidence_kind, rights_status, factual_note) " +
-    "VALUES ($1, 'https://example.invalid/first-party/company-link', 'manual_review', 'allowed', " +
-    "'Synthetic manual verification of this IGDB company identifier') RETURNING id",
-    [igdbLinkEvidenceSourceId],
-  );
 
   const pendingExternalCandidates = await listExternalEntityCandidates({
     reviewStatus: "pending",
