@@ -427,7 +427,14 @@
     }
 
     if (!imported) return { ok: false, error: "No supported record collections were found in this JSON file." };
-    workspace.records = { ...workspace.records, ...nextRecords };
+    const mergedRecords = { ...workspace.records };
+    for (const [key, rows] of Object.entries(nextRecords)) {
+      const existing = Array.isArray(mergedRecords[key]) ? mergedRecords[key] : [];
+      const byId = new Map(existing.map((record) => [record.id, record]));
+      for (const row of rows) byId.set(row.id, row);
+      mergedRecords[key] = Array.from(byId.values());
+    }
+    workspace.records = mergedRecords;
     const saved = writeLocalWorkspace(workspace);
     if (!saved.ok) return saved;
     refreshSnapshotFromLocal();
