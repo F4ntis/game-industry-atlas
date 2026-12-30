@@ -45,12 +45,14 @@ const requiredWebFiles = [
   "app/(dashboard)/layout.tsx",
   "app/(dashboard)/page.tsx",
   "app/(dashboard)/[section]/page.tsx",
+  "app/(dashboard)/[section]/[recordId]/page.tsx",
   "components/dashboard/dashboard-shell.tsx",
   "components/dashboard/sidebar.tsx",
   "components/dashboard/command-search.tsx",
   "components/dashboard/overview-dashboard.tsx",
   "components/dashboard/review-inbox.tsx",
   "components/dashboard/section-page.tsx",
+  "components/dashboard/profile-page.tsx",
   "components/dashboard/world-map-preview.tsx",
   "components/dashboard/global-industry-map.tsx",
   "lib/navigation.ts",
@@ -64,6 +66,7 @@ const requiredDatabaseFiles = [
   "src/directory.ts",
   "src/import-candidates.ts",
   "src/operations.ts",
+  "src/profiles.ts",
   "scripts/migrate.mjs",
   "scripts/smoke-test.mjs",
   "migrations/001_core.sql",
@@ -88,6 +91,16 @@ if (fs.existsSync(operationsSourcePath)) {
   for (const exportName of requiredOperationExports) {
     if (!operationsSource.includes("export async function " + exportName + "(")) {
       errors.push("Missing required industry query service: " + exportName);
+    }
+  }
+}
+
+const profileSourcePath = path.join(database, "src/profiles.ts");
+if (fs.existsSync(profileSourcePath)) {
+  const profileSource = fs.readFileSync(profileSourcePath, "utf8");
+  for (const exportName of ["getOrganizationProfile", "getGameProfile"]) {
+    if (!profileSource.includes("export async function " + exportName + "(")) {
+      errors.push("Missing required profile query service: " + exportName);
     }
   }
 }
