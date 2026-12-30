@@ -707,6 +707,34 @@ export async function linkExternalEntityCandidateOnClient(
     throw new ExternalEntityCandidateError("legacy_resolution_exists", "This candidate has a legacy resolution. Review it manually before creating a new canonical link.");
   }
 
+  const candidateSourceResult = await client.query<{
+    source_category: string;
+    enabled: boolean;
+    redistribution_status: string;
+    policy_reviewed_at: Date | null;
+    attribution_required: boolean;
+    attribution_text: string | null;
+  }>(
+    "SELECT source_category, enabled, redistribution_status, policy_reviewed_at, " +
+    "attribution_required, attribution_text " +
+    "FROM gia.data_sources WHERE id = $1::uuid FOR KEY SHARE",
+    [candidate.source_id],
+  );
+  const candidateSource = candidateSourceResult.rows[0];
+  if (
+    !candidateSource ||
+    candidateSource.source_category !== "community" ||
+    !candidateSource.enabled ||
+    candidateSource.redistribution_status !== "allowed" ||
+    candidateSource.policy_reviewed_at === null ||
+    (candidateSource.attribution_required && !candidateSource.attribution_text?.trim())
+  ) {
+    throw new ExternalEntityCandidateError(
+      "candidate_source_blocked",
+      "The IGDB source must remain enabled with an explicitly reviewed allowed policy and any required attribution before canonical linking.",
+    );
+  }
+
   let canonicalName: string;
   if (candidate.entity_kind === "game") {
     const target = await client.query<{ canonical_title: string }>(
