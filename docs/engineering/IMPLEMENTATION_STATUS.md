@@ -18,6 +18,7 @@
 - [x] MapLibre/OpenFreeMap attribution and optional style URL configuration.
 - [x] Transactional PostGIS smoke tests for organization/game directories and rights-gated map points.
 - [x] Wikidata WDQS v2 discovery worker with bounded keyset pagination, deterministic candidate normalization and evidence-linked staging.
+- [x] Daily/manual GitHub Actions discovery workflow with schema/source-policy preflight; candidate staging only, no automatic publication.
 - [x] Candidate refresh preserves approved, rejected and duplicate review decisions.
 - [x] Explicit, transactional publication of human-approved candidates with source/evidence rights re-checks, duplicate linking, role evidence and audit events.
 - [x] Review inbox can search and link an existing developer/publisher record before approval.
@@ -49,7 +50,7 @@
 - [ ] Franchise graph curation/import workflow and game-to-game lineage (sequel/remake/remaster) beyond franchise membership.
 - [ ] Full user accounts, reviewer identities, role-based access and audit history. The current review inbox uses one shared server token.
 - [ ] Production tile hosting with an SLA or self-hosted tile stack.
-- [ ] Background worker scheduling, automated daily sync and dead-letter monitoring.
+- [ ] Scheduling and dead-letter monitoring for additional official/company/game connectors.
 - [ ] Detailed connector diagnostics and operator actions (retry, pause, re-run) behind role-based access.
 - [ ] Official storefront, award, financial and market data ingestion connectors; current dashboard modules read existing source-backed records only.
 - [ ] Newsroom editorial pipeline, scheduled article collectors and monthly report generation / exports.
