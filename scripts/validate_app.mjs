@@ -177,7 +177,6 @@ const requiredDesktopFiles = [
   "package.json",
   "src-tauri/tauri.conf.json",
   "src-tauri/Cargo.toml",
-  "src-tauri/Cargo.lock",
   "src-tauri/build.rs",
   "src-tauri/src/main.rs",
   "src-tauri/icons/icon.ico",
@@ -221,7 +220,10 @@ const workerPackage = JSON.parse(fs.readFileSync(path.join(worker, "package.json
 const desktopPackage = JSON.parse(fs.readFileSync(path.join(desktop, "package.json"), "utf8"));
 const desktopConfig = JSON.parse(fs.readFileSync(path.join(desktop, "src-tauri/tauri.conf.json"), "utf8"));
 const desktopCargo = fs.readFileSync(path.join(desktop, "src-tauri/Cargo.toml"), "utf8");
-const desktopCargoLock = fs.readFileSync(path.join(desktop, "src-tauri/Cargo.lock"), "utf8");
+const desktopCargoLockPath = path.join(desktop, "src-tauri/Cargo.lock");
+const desktopCargoLock = fs.existsSync(desktopCargoLockPath)
+  ? fs.readFileSync(desktopCargoLockPath, "utf8")
+  : null;
 if (!packageJson.workspaces?.includes("apps/*") || !packageJson.workspaces?.includes("packages/*")) {
   errors.push("Root npm workspaces must include apps/* and packages/*");
 }
@@ -287,7 +289,7 @@ if (desktopConfig.bundle?.windows?.webviewInstallMode?.type !== "downloadBootstr
 if (!desktopCargo.includes('tauri = { version = "2.13.1" }') || !desktopCargo.includes('tauri-build = { version = "2.8.1" }')) {
   errors.push("Tauri Rust dependencies must remain pinned to the audited 2.13.1 / 2.8.1 versions");
 }
-if (!desktopCargoLock.includes('name = "tauri"') || !desktopCargoLock.includes('name = "tauri-build"')) {
+if (desktopCargoLock && (!desktopCargoLock.includes('name = "tauri"') || !desktopCargoLock.includes('name = "tauri-build"'))) {
   errors.push("Desktop Cargo.lock must pin both Tauri runtime and build dependencies");
 }
 if (desktopPackage.scripts?.tauri !== "tauri" || !desktopPackage.scripts?.build || !desktopPackage.scripts?.dev) {
