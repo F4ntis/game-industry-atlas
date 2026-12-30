@@ -145,8 +145,6 @@ function displayDraftData(data: Record<string, unknown>) {
 }
 
 export function CanonicalPublication() {
-  const [draftToken, setDraftToken] = useState("");
-  const [token, setToken] = useState("");
   const [connected, setConnected] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>("candidates");
   const [kind, setKind] = useState<"all" | EntityKind>("all");
@@ -161,9 +159,6 @@ export function CanonicalPublication() {
   const [evidenceQuery, setEvidenceQuery] = useState("");
   const [evidenceResults, setEvidenceResults] = useState<Evidence[]>([]);
   const [selectedEvidence, setSelectedEvidence] = useState<Record<string, string>>({});
-  const [submittedByLabel, setSubmittedByLabel] = useState("");
-  const [reviewerLabel, setReviewerLabel] = useState("");
-  const [publisherLabel, setPublisherLabel] = useState("");
   const [reviewNote, setReviewNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -173,7 +168,6 @@ export function CanonicalPublication() {
     const response = await fetch(url, {
       ...init,
       headers: {
-        Authorization: "Bearer " + token,
         ...(init?.headers ?? {}),
       },
       cache: "no-store",
@@ -187,7 +181,6 @@ export function CanonicalPublication() {
     const params = new URLSearchParams({ lookup: "candidates", kind: activeKind, page: "1", pageSize: "50" });
     if (search.trim()) params.set("q", search.trim());
     const response = await fetch("/api/external-entity-publication?" + params.toString(), {
-      headers: { Authorization: "Bearer " + token },
       cache: "no-store",
     });
     const payload = await response.json() as ApiResponse<Candidate[]>;
@@ -202,38 +195,17 @@ export function CanonicalPublication() {
     setDrafts(data ?? []);
   }
 
-  async function connect(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const nextToken = draftToken.trim();
-    if (nextToken.length < 32) {
-      setError("Enter the server review token (at least 32 characters).");
-      return;
-    }
-    setToken(nextToken);
+  async function connect(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const params = new URLSearchParams({ lookup: "candidates", kind: "all", page: "1", pageSize: "50" });
-      const response = await fetch("/api/external-entity-publication?" + params.toString(), {
-        headers: { Authorization: "Bearer " + nextToken },
-        cache: "no-store",
-      });
-      const payload = await response.json() as ApiResponse<Candidate[]>;
-      if (!response.ok) throw new Error(payload.message ?? "The publication server could not be reached.");
-      setCandidates(payload.data ?? []);
-      setCandidateTotal(payload.pagination?.total ?? 0);
+      await loadCandidates("all", "");
+      await loadDrafts("pending_review", "");
       setConnected(true);
       setKind("all");
-      const draftResponse = await fetch("/api/external-entity-publication?status=pending_review&kind=all", {
-        headers: { Authorization: "Bearer " + nextToken },
-        cache: "no-store",
-      });
-      const draftPayload = await draftResponse.json() as ApiResponse<Draft[]>;
-      if (!draftResponse.ok) throw new Error(draftPayload.message ?? "The publication queue could not be loaded.");
-      setDrafts(draftPayload.data ?? []);
-      setNotice("Connected. Canonical creation remains gated by field evidence, independent review and a separate publication action.");
+      setNotice("Authenticated with GitHub. Canonical drafts require separate reviewer approval and publisher action.");
     } catch (connectError) {
-      setToken("");
       setConnected(false);
       setError(connectError instanceof Error ? connectError.message : "The publication server could not be reached.");
     } finally {
@@ -244,7 +216,6 @@ export function CanonicalPublication() {
   function disconnect() {
     setConnected(false);
     setToken("");
-    setDraftToken("");
     setCandidates([]);
     setDrafts([]);
     setSelectedCandidate(null);
@@ -404,8 +375,7 @@ export function CanonicalPublication() {
             entityKind: selectedCandidate.entityKind,
             draftData,
             fieldEvidence,
-            submittedByLabel: submittedByLabel.trim(),
-          }),
+            }),
         },
       );
       setSelectedCandidate(null);
@@ -424,14 +394,6 @@ export function CanonicalPublication() {
   }
 
   async function reviewDraft(draft: Draft, decision: "approved" | "rejected") {
-    if (!reviewerLabel.trim() || reviewerLabel.trim().length > 120) {
-      setError("Enter a reviewer label of 1–120 characters.");
-      return;
-    }
-    if (reviewerLabel.trim().toLowerCase() === draft.submittedByLabel.trim().toLowerCase()) {
-      setError("The reviewer label must be different from the submitter label.");
-      return;
-    }
     setBusy(true);
     setError(null);
     try {
@@ -442,7 +404,6 @@ export function CanonicalPublication() {
           action: "review",
           draftId: draft.id,
           decision,
-          reviewerLabel: reviewerLabel.trim(),
           reviewNote: reviewNote.trim() || null,
         }),
       });
@@ -458,10 +419,6 @@ export function CanonicalPublication() {
   }
 
   async function publishDraft(draft: Draft) {
-    if (!publisherLabel.trim() || publisherLabel.trim().length > 120) {
-      setError("Enter a publisher label of 1–120 characters.");
-      return;
-    }
     setBusy(true);
     setError(null);
     try {
@@ -470,7 +427,7 @@ export function CanonicalPublication() {
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "publish", draftId: draft.id, publisherLabel: publisherLabel.trim() }),
+          body: JSON.stringify({ action: "publish", draftId: draft.id }),
         },
       );
       setNotice((result.canonicalName ?? draft.canonicalName) + " was published as a new canonical entity. ID: " + result.canonicalEntityId);
@@ -522,7 +479,6 @@ export function CanonicalPublication() {
     selectedCandidate.evidenceRightsStatus === "allowed";
   const canSubmit = selectedCandidate !== null &&
     sourceReady &&
-    submittedByLabel.trim().length > 0 &&
     (selectedCandidate.entityKind !== "organization_unit" || roles.length > 0) &&
     evidencePaths.every((path) => Boolean(selectedEvidence[path]));
 
@@ -561,22 +517,10 @@ export function CanonicalPublication() {
           <div className="flex items-center gap-2 text-sm font-medium text-white">
             <LockKeyhole className="size-4 text-zinc-500" /> Connect to the publication server
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-            The review token remains in component memory. It is not stored in local storage, cookies or the URL.
-          </p>
-          <form onSubmit={connect} className="mt-4 flex max-w-2xl flex-wrap gap-2">
-            <input
-              type="password"
-              autoComplete="off"
-              value={draftToken}
-              onChange={(event) => setDraftToken(event.target.value)}
-              placeholder="Server review token"
-              className="h-10 min-w-[240px] flex-1 rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none placeholder:text-zinc-700 focus:border-white/20"
-            />
-            <button type="submit" disabled={busy} className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-semibold text-black disabled:opacity-50">
-              {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : null} Connect
-            </button>
-          </form>
+          <p className="mt-1 text-xs leading-relaxed text-zinc-500">GitHub sign-in is required. Submission, independent review and publication are attributed to the authenticated account and checked against its roles.</p>
+          <button type="button" onClick={() => void connect()} disabled={busy} className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-semibold text-black disabled:opacity-50">
+            {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />} Load publication workspace
+          </button>
         </section>
       ) : (
         <>
@@ -796,10 +740,6 @@ export function CanonicalPublication() {
                       {!evidencePaths.length ? <p className="text-[10px] text-zinc-600">Complete the required fields to assign evidence.</p> : null}
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <label className="space-y-1.5 text-[10px] text-zinc-500">
-                        Submitter label
-                        <input value={submittedByLabel} onChange={(event) => setSubmittedByLabel(event.target.value)} maxLength={120} placeholder="Your reviewer label" className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200" />
-                      </label>
                       <div className="flex items-end">
                         <button type="submit" disabled={busy || !canSubmit} className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-white px-3 text-[10px] font-semibold text-black disabled:opacity-40">
                           {busy ? <LoaderCircle className="size-3 animate-spin" /> : <PlusCircle className="size-3" />} Submit for independent review
@@ -875,17 +815,14 @@ export function CanonicalPublication() {
                     {draft.status === "pending_review" ? (
                       <div className="mt-4 space-y-3 border-t border-white/[0.05] pt-3">
                         <div className="grid gap-3 sm:grid-cols-2">
-                          <label className="space-y-1.5 text-[10px] text-zinc-500">
-                            Independent reviewer label
-                            <input value={reviewerLabel} onChange={(event) => setReviewerLabel(event.target.value)} maxLength={120} placeholder="Different from submitter" className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200" />
-                          </label>
+
                           <label className="space-y-1.5 text-[10px] text-zinc-500">
                             Review note (optional)
                             <input value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} maxLength={1000} placeholder="What was checked?" className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200" />
                           </label>
                         </div>
                         <div className="flex flex-wrap justify-end gap-2">
-                          <button type="button" disabled={busy || !reviewerLabel.trim()} onClick={() => void reviewDraft(draft, "rejected")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-500/20 px-3 text-[10px] text-red-200/80 disabled:opacity-40"><XCircle className="size-3" /> Reject draft</button>
+                          <button type="button" disabled={busy} onClick={() => void reviewDraft(draft, "rejected")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-500/20 px-3 text-[10px] text-red-200/80 disabled:opacity-40"><XCircle className="size-3" /> Reject draft</button>
                           <button type="button" disabled={busy || !reviewerLabel.trim()} onClick={() => void reviewDraft(draft, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.05] px-3 text-[10px] text-emerald-200/80 disabled:opacity-40"><ShieldCheck className="size-3" /> Approve draft</button>
                         </div>
                       </div>
@@ -896,8 +833,8 @@ export function CanonicalPublication() {
                           Publishing creates a new canonical record and records the reviewed field evidence. Candidate metadata is not copied. This is a separate, irreversible publication step.
                         </div>
                         <div className="flex min-w-[240px] flex-wrap gap-2">
-                          <input value={publisherLabel} onChange={(event) => setPublisherLabel(event.target.value)} maxLength={120} placeholder="Publisher label" className="h-9 min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200" />
-                          <button type="button" disabled={busy || !publisherLabel.trim()} onClick={() => void publishDraft(draft)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-[10px] font-semibold text-black disabled:opacity-40">
+
+                          <button type="button" disabled={busy} onClick={() => void publishDraft(draft)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-[10px] font-semibold text-black disabled:opacity-40">
                             {busy ? <LoaderCircle className="size-3 animate-spin" /> : <CheckCircle2 className="size-3" />} Publish canonical record
                           </button>
                         </div>
