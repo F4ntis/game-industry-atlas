@@ -1,4 +1,3 @@
-import { isDatabaseConfigured } from "@gia/database";
 import {
   NewsEditorialError,
   createPendingNewsItem,
@@ -43,13 +42,6 @@ async function parseBody(request: Request): Promise<Record<string, unknown> | Re
       status: 400, headers: noStore,
     });
   }
-}
-
-function databaseUnavailable() {
-  return Response.json(
-    { error: "database_not_configured", message: "The newsroom editorial database is not configured." },
-    { status: 503, headers: noStore },
-  );
 }
 
 function errorResponse(error: unknown) {
