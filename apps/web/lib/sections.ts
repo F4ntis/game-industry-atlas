@@ -18,6 +18,7 @@ import {
   Newspaper,
   Network,
   ShoppingBag,
+  ShieldCheck,
   Trophy,
   type LucideIcon,
 } from "lucide-react";
@@ -276,6 +277,17 @@ export const sectionConfigs: Record<string, SectionConfig> = {
     columns: ["Headline", "Source", "Evidence rights", "Editorial status", "Last decision"],
     emptyTitle: "No newsroom items are awaiting editorial review",
     emptyDescription: "Create a draft from an existing evidence record. Public newsroom items require a separate approve and publish decision.",
+  },
+  "source-governance": {
+    title: "Source governance",
+    eyebrow: "SYSTEM",
+    description: "Register data providers, document terms and redistribution policy, and control connector activation through an auditable human review.",
+    icon: ShieldCheck,
+    dataScope: "Registered providers, policy reviews, activation decisions and immutable source-policy audit events",
+    capabilities: ["Register sources with disabled and unknown-rights defaults", "Review terms, attribution and retention policy", "Enable or disable connectors as a separate audited action"],
+    columns: ["Source", "Category", "Redistribution", "Policy review", "Connector state"],
+    emptyTitle: "No managed sources have been registered",
+    emptyDescription: "Register a provider to begin its disabled-by-default review lifecycle. Existing providers retain their current policy until a new review is recorded.",
   },
   recognition: {
     title: "Industry recognition",
