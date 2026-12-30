@@ -349,10 +349,6 @@ export function CanonicalPublication() {
   async function submitCandidate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedCandidate) return;
-    if (!submittedByLabel.trim()) {
-      setError("Enter a submitter label before sending the draft for independent review.");
-      return;
-    }
     const activePaths = activeFieldPaths(selectedCandidate);
     const missing = activePaths.filter((path) => !selectedEvidence[path]);
     if (missing.length) {
@@ -795,7 +791,7 @@ export function CanonicalPublication() {
                       </div>
                     </div>
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[10px] text-zinc-600">
-                      <span>Submitted {formatDate(draft.submittedAt)} by {draft.submittedByLabel} (self-declared).</span>
+                      <span>Submitted {formatDate(draft.submittedAt)} by {draft.submittedByLabel} (GitHub account).</span>
                       {safeSourceUrl ? <a href={safeSourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-zinc-400 underline underline-offset-2">IGDB source <ExternalLink className="size-3" /></a> : null}
                     </div>
                     {draft.reviewedAt ? (
