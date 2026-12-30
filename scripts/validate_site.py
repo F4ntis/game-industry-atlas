@@ -270,7 +270,7 @@ def main() -> int:
                 fail(f"site/assets/app.js: scheduled snapshot refresh is missing: {token}")
     if desktop_updater_js.exists():
         updater_text = desktop_updater_js.read_text(encoding="utf-8")
-        for token in ("updater.check", "downloadAndInstall", "Check for updates"):
+        for token in ("tauriUpdater.check", "downloadAndInstall", "Check for updates"):
             if token not in updater_text:
                 fail(f"site/assets/desktop-updater.js: in-app update control is missing: {token}")
     if updater_config_js.exists():
