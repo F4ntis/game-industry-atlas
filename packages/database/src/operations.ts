@@ -64,6 +64,14 @@ function toIso(value: Date | null): string | null {
   return value instanceof Date && !Number.isNaN(value.getTime()) ? value.toISOString() : null;
 }
 
+function toDateOnly(value: Date | string | null): string | null {
+  if (value === null) return null;
+  if (typeof value === "string") return /^\\d{4}-\\d{2}-\\d{2}/.test(value) ? value.slice(0, 10) : null;
+  return value instanceof Date && !Number.isNaN(value.getTime())
+    ? value.toISOString().slice(0, 10)
+    : null;
+}
+
 export async function listDataSources(
   executor: Queryable = getDatabasePool(),
 ): Promise<DataSourceSummary[]> {
@@ -758,7 +766,7 @@ export async function listPublishedNews(
     source_name: string;
     source_url: string;
     source_published_at: Date | null;
-    event_date: Date | null;
+    event_date: Date | string | null;
     detected_at: Date;
     related_game: string | null;
   }>(
@@ -779,7 +787,7 @@ export async function listPublishedNews(
     sourceName: row.source_name,
     sourceUrl: safePublicUrl(row.source_url) ?? row.source_url,
     publishedAt: toIso(row.source_published_at),
-    eventDate: row.event_date?.toISOString().slice(0, 10) ?? null,
+    eventDate: toDateOnly(row.event_date),
     detectedAt: row.detected_at.toISOString(),
     relatedGame: row.related_game,
   })), count.rows[0]?.total, pagination.page, pagination.pageSize);
@@ -813,8 +821,8 @@ export async function listPublishedReports(
     id: string;
     report_key: string;
     title: string;
-    period_start: Date;
-    period_end: Date;
+    period_start: Date | string;
+    period_end: Date | string;
     data_cutoff_at: Date;
     methodology_version: string;
     executive_summary: string | null;
@@ -830,8 +838,8 @@ export async function listPublishedReports(
     id: row.id,
     reportKey: row.report_key,
     title: row.title,
-    periodStart: row.period_start.toISOString().slice(0, 10),
-    periodEnd: row.period_end.toISOString().slice(0, 10),
+    periodStart: toDateOnly(row.period_start) ?? "",
+    periodEnd: toDateOnly(row.period_end) ?? "",
     dataCutoffAt: row.data_cutoff_at.toISOString(),
     methodologyVersion: row.methodology_version,
     executiveSummary: row.executive_summary,
@@ -878,7 +886,7 @@ export async function listGameReleaseCalendar(
     game_title: string;
     platform_name: string;
     country_name: string | null;
-    release_date: Date | null;
+    release_date: Date | string | null;
     date_precision: string;
     release_status: string;
     edition_name: string | null;
@@ -898,7 +906,7 @@ export async function listGameReleaseCalendar(
     gameTitle: row.game_title,
     platformName: row.platform_name,
     countryName: row.country_name,
-    releaseDate: row.release_date?.toISOString().slice(0, 10) ?? null,
+    releaseDate: toDateOnly(row.release_date),
     datePrecision: row.date_precision,
     releaseStatus: row.release_status,
     editionName: row.edition_name,
