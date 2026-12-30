@@ -37,7 +37,7 @@ try {
   );
   assert.deepEqual(
     migrations.rows.map((row) => row.migration_id),
-    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql", "010_igdb_discovery_candidates.sql"],
+    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql", "010_igdb_discovery_candidates.sql", "011_external_entity_candidate_review_audit.sql"],
     "Core, intelligence and source-import migrations must be applied",
   );
 
@@ -463,9 +463,15 @@ try {
   const igdbCandidateId = igdbCandidateBeforeReview.rows[0]?.id;
   await client.query(
     "UPDATE gia.external_entity_candidates SET review_status = 'approved', reviewed_at = now(), " +
-    "review_note = 'Synthetic first-party verification completed', resolved_game_id = $2::uuid " +
-    "WHERE id = $1::uuid",
+    "reviewed_by_label = 'CI first-party reviewer', review_note = 'Synthetic first-party verification completed', " +
+    "resolved_game_id = $2::uuid WHERE id = $1::uuid",
     [igdbCandidateId, gameId],
+  );
+  await client.query(
+    "INSERT INTO gia.external_entity_candidate_review_events " +
+    "(candidate_id, from_status, to_status, reviewer_label, review_note) " +
+    "VALUES ($1::uuid, 'pending', 'approved', 'CI first-party reviewer', 'Synthetic first-party verification completed')",
+    [igdbCandidateId],
   );
 
   const igdbRefreshRunId = await insertId(
@@ -498,6 +504,60 @@ try {
   assert.equal(igdbCandidateAfterRefresh.rows[0]?.resolved_game_id, gameId);
   assert.equal(igdbCandidateAfterRefresh.rows[0]?.first_seen_ingestion_run_id, igdbRunId);
   assert.equal(igdbCandidateAfterRefresh.rows[0]?.last_seen_ingestion_run_id, igdbRefreshRunId);
+
+  const {
+    listExternalEntityCandidates,
+    reviewExternalEntityCandidateOnClient,
+  } = await import("../src/external-candidates.ts");
+  const pendingExternalCandidates = await listExternalEntityCandidates({
+    reviewStatus: "pending",
+    entityKind: "organization_unit",
+    page: 1,
+    pageSize: 20,
+  }, client);
+  assert.equal(pendingExternalCandidates.total, 1, "The company candidate must remain pending until an explicit review.");
+  assert.equal(pendingExternalCandidates.items[0]?.canonicalName, "CI IGDB Company");
+
+  const reviewedExternalCompany = await reviewExternalEntityCandidateOnClient(client, {
+    candidateId: pendingExternalCandidates.items[0].id,
+    reviewStatus: "approved",
+    reviewerLabel: "CI external reviewer",
+    reviewNote: "Synthetic company candidate reviewed for the external candidate inbox.",
+  });
+  assert.equal(reviewedExternalCompany.reviewStatus, "approved");
+  assert.equal(reviewedExternalCompany.reviewerLabel, "CI external reviewer");
+
+  const externalReviewEvents = await client.query(
+    "SELECT from_status, to_status, reviewer_label, review_note " +
+    "FROM gia.external_entity_candidate_review_events WHERE candidate_id = $1::uuid ORDER BY created_at, id",
+    [pendingExternalCandidates.items[0].id],
+  );
+  assert.equal(externalReviewEvents.rows.length, 1);
+  assert.equal(externalReviewEvents.rows[0]?.from_status, "pending");
+  assert.equal(externalReviewEvents.rows[0]?.to_status, "approved");
+  assert.equal(externalReviewEvents.rows[0]?.reviewer_label, "CI external reviewer");
+
+  const allExternalCandidates = await listExternalEntityCandidates({ reviewStatus: "all", page: 1, pageSize: 20 }, client);
+  assert.equal(allExternalCandidates.total, 2, "Both game and company discovery candidates should be listed.");
+  assert.ok(allExternalCandidates.items.every((item) => item.reviewStatus === "approved"));
+  assert.equal(
+    allExternalCandidates.items.find((item) => item.entityKind === "game")?.resolvedGameId,
+    gameId,
+    "The game candidate review link must remain available after refresh.",
+  );
+  assert.equal(
+    allExternalCandidates.items.find((item) => item.entityKind === "game")?.reviewedByLabel,
+    "CI first-party reviewer",
+  );
+  await assert.rejects(
+    () => reviewExternalEntityCandidateOnClient(client, {
+      candidateId: pendingExternalCandidates.items[0].id,
+      reviewStatus: "rejected",
+      reviewerLabel: "CI second reviewer",
+    }),
+    (error) => error?.code === "already_reviewed",
+    "A reviewed external candidate must not accept a second decision.",
+  );
 
   const lineageSourceId = await insertId(
     "INSERT INTO gia.data_sources (source_key, display_name, source_category, access_model, " +
