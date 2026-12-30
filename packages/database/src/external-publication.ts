@@ -798,8 +798,10 @@ export async function publishExternalCanonicalDraftOnClient(
     entity_kind: ExternalCanonicalEntityKind;
     draft_data: Record<string, unknown>;
     status: ExternalCanonicalDraftStatus;
+    reviewed_by_label: string | null;
+    submitted_by_label: string;
   }>(
-    "SELECT id::text, candidate_id::text, entity_kind, draft_data, status " +
+    "SELECT id::text, candidate_id::text, entity_kind, draft_data, status, reviewed_by_label, submitted_by_label " +
     "FROM gia.external_entity_candidate_drafts WHERE id = $1::uuid FOR UPDATE",
     [input.draftId],
   );
@@ -814,6 +816,12 @@ export async function publishExternalCanonicalDraftOnClient(
     return { draftId: input.draftId, entityKind: existing.rows[0].entity_kind, canonicalEntityId: existing.rows[0].canonical_entity_id, publicationStatus: "published" as const };
   }
   if (draft.status !== "approved") fail("draft_not_approved", "Only an independently approved draft can be published.");
+  if (
+    publisherLabel.toLowerCase() === draft.reviewed_by_label?.trim().toLowerCase() ||
+    publisherLabel.toLowerCase() === draft.submitted_by_label.trim().toLowerCase()
+  ) {
+    fail("independent_publication_required", "The publisher label must be different from the submitter and reviewer labels. Labels remain self-declared, not authenticated identities.");
+  }
 
   const candidate = await assertCandidateAndSourceOnClient(client, draft.candidate_id, draft.entity_kind);
   const normalized = normalizeDraftData(draft.entity_kind, draft.draft_data);
@@ -850,7 +858,7 @@ export async function publishExternalCanonicalDraftOnClient(
       [
         data.canonicalTitle,
         slug,
-        data.gameType ?? "video_game",
+        data.gameType ?? "other",
         data.developmentStatus ?? "unknown",
         data.firstAnnouncedOn ?? null,
         data.announcementDatePrecision ?? "unknown",
@@ -867,7 +875,7 @@ export async function publishExternalCanonicalDraftOnClient(
       [
         data.displayName,
         slug,
-        data.unitType ?? "studio",
+        data.unitType ?? "other",
         data.operatingStatus ?? "unknown",
         data.foundedOn ?? null,
         data.closedOn ?? null,
