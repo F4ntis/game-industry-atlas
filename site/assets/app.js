@@ -355,17 +355,24 @@
     return `<article class="metric-card"><div class="metric-head"><span>${escapeHtml(label)}</span><span class="metric-icon">${icon(iconName)}</span></div><div class="metric-value">${escapeHtml(value)}</div><div class="metric-detail">${escapeHtml(detail)}</div></article>`;
   }
 
-  function mapPanel(id, large = false) {
-    const count = snapshot.mapLocations?.length ?? 0;
+  function mapPanel(id, large = false, role = "all") {
+    const locations = (snapshot.mapLocations || []).filter((location) =>
+      role === "all" || (location.roles || []).includes(role)
+    );
+    const count = locations.filter((location) => {
+      const longitude = Number(location.longitude);
+      const latitude = Number(location.latitude);
+      return Number.isFinite(longitude) && longitude >= -180 && longitude <= 180
+        && Number.isFinite(latitude) && latitude >= -90 && latitude <= 90;
+    }).length;
     return `
       <div class="map-stage ${large ? "large" : ""}">
         <div class="map-canvas" id="${id}" role="img" aria-label="Interactive world map showing public game industry locations"></div>
         <span class="map-corner-label">WORLD VIEW · WGS84</span>
-        <div class="map-overlay"><b>${count.toLocaleString("en-US")} verified locations</b>${count ? "Showing source-approved public locations from the static data snapshot." : "Basemap is interactive. Studio markers will appear after verified public coordinates are imported."}</div>
+        <div class="map-overlay"><b>${count.toLocaleString("en-US")} verified locations</b>${count ? "Showing source-approved public locations from the selected snapshot layer." : "Basemap is interactive. No reviewed public coordinates match this layer yet."}</div>
         <div class="map-error" id="${id}-error" hidden>Map tiles could not be loaded. Navigation and the rest of the atlas are still available.</div>
       </div>`;
   }
-
   function overviewPage() {
     const organizations = snapshot.organizations?.length ?? 0;
     const games = snapshot.games?.length ?? 0;
@@ -501,7 +508,7 @@
       ? '<span class="chip"><span class="chip-dot"></span> MapLibre basemap</span>'
       : '<span class="chip warning"><span class="chip-dot"></span> Static preview</span>';
 
-    const mapMarkup = config.map ? renderMapFilter(params) + mapPanel("section-map", true) : "";
+    const mapMarkup = config.map ? renderMapFilter(params) + mapPanel("section-map", true, params.get("role") || "all") : "";
     const filterMarkup = supportsFilters ? `
       <form class="directory-tools" id="directory-filters">
         <input class="control-input" type="search" name="q" value="${escapeHtml(params.get("q") || "")}" placeholder="Search records…" aria-label="Search records">
