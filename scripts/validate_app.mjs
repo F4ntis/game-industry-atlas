@@ -44,6 +44,7 @@ const requiredWebFiles = [
   "app/api/data-sources/route.ts",
   "app/api/source-governance/route.ts",
   "app/api/official-page-review/route.ts",
+  "app/api/official-field-proposals/route.ts",
   "app/api/countries/route.ts",
   "app/api/cities/route.ts",
   "app/api/data-activity/route.ts",
@@ -59,6 +60,7 @@ const requiredWebFiles = [
   "app/(dashboard)/canonical-publication/page.tsx",
   "app/(dashboard)/source-governance/page.tsx",
   "app/(dashboard)/official-page-review/page.tsx",
+  "app/(dashboard)/field-proposals/page.tsx",
   "components/dashboard/dashboard-shell.tsx",
   "components/dashboard/sidebar.tsx",
   "components/dashboard/command-search.tsx",
@@ -70,6 +72,7 @@ const requiredWebFiles = [
   "components/dashboard/canonical-publication.tsx",
   "components/dashboard/source-governance.tsx",
   "components/dashboard/official-page-review.tsx",
+  "components/dashboard/official-field-proposals.tsx",
   "components/dashboard/section-page.tsx",
   "components/dashboard/profile-page.tsx",
   "components/dashboard/world-map-preview.tsx",
@@ -108,10 +111,12 @@ const requiredDatabaseFiles = [
   "migrations/013_external_entity_candidate_canonical_publication.sql",
   "migrations/014_data_source_policy_governance.sql",
   "migrations/015_official_page_discovery.sql",
+  "migrations/016_official_field_proposals.sql",
   "src/external-candidates.ts",
   "src/external-publication.ts",
   "src/source-governance.ts",
   "src/official-pages.ts",
+  "src/official-field-proposals.ts",
 ];
 const requiredOperationExports = [
   "listAwardResults",
@@ -296,7 +301,7 @@ const sectionSource = fs.readFileSync(path.join(web, "lib/sections.ts"), "utf8")
 const knownSections = new Set([
   "explore", "developers", "publishers", "countries", "cities", "games", "releases",
   "updates", "awards", "franchises", "financials", "markets", "stores", "newsroom",
-  "reports", "data-sources", "data-activity", "source-governance", "official-page-review", "review-inbox", "external-entity-review", "canonical-publication", "lineage-review", "newsroom-review", "recognition",
+  "reports", "data-sources", "data-activity", "source-governance", "official-page-review", "field-proposals", "review-inbox", "external-entity-review", "canonical-publication", "lineage-review", "newsroom-review", "recognition",
 ]);
 for (const match of navigationSource.matchAll(/href:\s*"\/([^"]*)"/g)) {
   const slug = match[1];
@@ -313,7 +318,7 @@ const migrationDirectory = path.join(database, "migrations");
 if (fs.existsSync(migrationDirectory)) {
   const migrations = fs.readdirSync(migrationDirectory).filter((name) => name.endsWith(".sql")).sort();
   if (
-    migrations.length !== 15 ||
+    migrations.length !== 16 ||
     migrations[0] !== "001_core.sql" ||
     migrations[1] !== "002_industry_intelligence.sql" ||
     migrations[2] !== "003_source_import_candidates.sql" ||
@@ -328,9 +333,9 @@ if (fs.existsSync(migrationDirectory)) {
     migrations[11] !== "012_external_entity_candidate_canonical_links.sql" ||
     migrations[12] !== "013_external_entity_candidate_canonical_publication.sql" ||
     migrations[13] !== "014_data_source_policy_governance.sql" ||
-    migrations[14] !== "015_official_page_discovery.sql"
+    migrations[14] !== "015_official_page_discovery.sql" ||\n    migrations[15] !== "016_official_field_proposals.sql"
   ) {
-    errors.push("Expected exactly fifteen ordered foundation SQL migrations");
+    errors.push("Expected exactly sixteen ordered foundation SQL migrations");
   }
   for (const name of migrations) {
     if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(name)) errors.push("Invalid migration filename: " + name);
@@ -352,7 +357,7 @@ console.log("Worker required files: " + requiredWorkerFiles.length);
 console.log("Wikidata discovery connector and candidate inbox: validated");
 console.log("IGDB game/company discovery and rights-gated research staging: validated");
 console.log("Read-only directory API routes: 2");
-console.log("Source review, publication, source governance, official-page discovery, country reference import and game lineage: validated");
+console.log("Source review, publication, source governance, official-page discovery, field proposals, country reference import and game lineage: validated");
 console.log("Read-only data source registry and ingestion activity APIs: validated");
 console.log("Country and city directory APIs: validated");
 console.log("Map location API and MapLibre component: validated");
