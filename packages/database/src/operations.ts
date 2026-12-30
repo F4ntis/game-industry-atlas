@@ -768,7 +768,8 @@ export async function listPublishedNews(
     "JOIN gia.data_sources source ON source.id = news.source_id " +
     "JOIN gia.evidence_records evidence ON evidence.id = news.source_evidence_id AND evidence.source_id = news.source_id " +
     "WHERE news.editorial_status = 'published' AND news.rights_status = 'allowed' " +
-    "AND evidence.rights_status = 'allowed' AND source.redistribution_status = 'allowed' " +
+    "AND evidence.rights_status = 'allowed' AND source.enabled = true " +
+    "AND source.redistribution_status = 'allowed' AND source.policy_reviewed_at IS NOT NULL " +
     "AND ($1::text IS NULL OR position(lower($1) in lower(news.headline)) > 0 " +
     "OR position(lower($1) in lower(coalesce(news.summary, ''))) > 0) " +
     "AND ($2::boolean = false OR EXISTS (SELECT 1 FROM gia.news_entity_relations relation " +
