@@ -310,6 +310,19 @@ if (previewRuntime && (remoteUrls.length !== 0 || desktopCapabilities.local !== 
 if (desktopConfig.app?.security?.csp !== null) {
   errors.push("Remote desktop runtime must use server-delivered security headers rather than a bundled-site CSP.");
 }
+const nextConfigText = fs.readFileSync(path.join(web, "next.config.ts"), "utf8");
+for (const token of [
+  'key: "Content-Security-Policy"',
+  "default-src 'self'",
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  "connect-src 'self'",
+  "worker-src 'self' blob:",
+]) {
+  if (!nextConfigText.includes(token)) {
+    errors.push("Next.js runtime is missing a required desktop/web security policy directive: " + token);
+  }
+}
 const updaterConfigText = fs.readFileSync(path.join(web, "public/desktop/updater-config.js"), "utf8");
 const updaterLoaderText = fs.readFileSync(path.join(web, "public/desktop/desktop-updater.js"), "utf8");
 if (!updaterConfigText.includes("enabled: true") || !updaterLoaderText.includes("__TAURI_INTERNALS__")) {
