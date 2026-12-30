@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {escapeHtml,formatMoney,normalizeBackendUrl,safeExternalUrl,safeGgDealsUrl} from "../ui/core.js";
+import {buildCatalogueParams,escapeHtml,formatMoney,normalizeBackendUrl,safeExternalUrl,safeGgDealsUrl} from "../ui/core.js";
 
 test("normalizes secure backend URLs and removes trailing slashes",()=>{
   assert.equal(normalizeBackendUrl(" https://api.example.com/ "),"https://api.example.com");
@@ -31,4 +31,25 @@ test("accepts HTTPS evidence links and rejects unsafe external URLs",()=>{
   assert.equal(safeExternalUrl("javascript:alert(1)"),null);
   assert.equal(safeExternalUrl("http://example.com/source"),null);
   assert.equal(safeExternalUrl("https://user:pass@example.com"),null);
+});
+
+test("builds safe catalogue queries with supported game and country filters",()=>{
+  const params=buildCatalogueParams("games","  Witcher  ",2,{status:"released",country:"pl",platform:"pc"});
+  assert.equal(params.get("q"),"Witcher");
+  assert.equal(params.get("page"),"2");
+  assert.equal(params.get("status"),"released");
+  assert.equal(params.get("country"),"PL");
+  assert.equal(params.get("platform"),"pc");
+});
+test("does not apply game-only filters to organisation directories",()=>{
+  const params=buildCatalogueParams("developers","CD Projekt",1,{status:"released",platform:"pc",country:"pl"});
+  assert.equal(params.get("status"),null);
+  assert.equal(params.get("platform"),null);
+  assert.equal(params.get("country"),"PL");
+});
+test("ignores invalid country, status and platform query values",()=>{
+  const params=buildCatalogueParams("games","",1,{country:"POL",status:"delete_all",platform:"not a key"});
+  assert.equal(params.get("country"),null);
+  assert.equal(params.get("status"),null);
+  assert.equal(params.get("platform"),null);
 });
