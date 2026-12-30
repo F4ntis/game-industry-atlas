@@ -416,7 +416,14 @@ export async function listAwardPrograms(
   const query = normalizeOperationQuery(filters.query);
   const whereSql =
     "($1::text IS NULL OR position(lower($1) in lower(program.display_name)) > 0 " +
-    "OR position(lower($1) in lower(coalesce(program.organizer_name, ''))) > 0)";
+    "OR position(lower($1) in lower(coalesce(program.organizer_name, ''))) > 0) " +
+    "AND EXISTS (SELECT 1 FROM gia.award_editions edition " +
+    " JOIN gia.award_categories category ON category.award_edition_id = edition.id " +
+    " JOIN gia.award_nominations nomination ON nomination.award_category_id = category.id " +
+    " JOIN gia.evidence_records evidence ON evidence.id = nomination.source_evidence_id " +
+    " JOIN gia.data_sources source ON source.id = evidence.source_id " +
+    " WHERE edition.award_program_id = program.id AND evidence.rights_status = 'allowed' " +
+    " AND source.redistribution_status = 'allowed')";
   const count = await executor.query<{ total: string }>(
     "SELECT count(*)::text AS total FROM gia.award_programs program WHERE " + whereSql,
     [query],
@@ -479,7 +486,20 @@ export async function listStorefronts(
     "($1::text IS NULL OR position(lower($1) in lower(store.display_name)) > 0 " +
     "OR position(lower($1) in lower(store.store_key)) > 0 " +
     "OR position(lower($1) in lower(coalesce(operator.display_name, ''))) > 0) " +
-    "AND ($2::text IS NULL OR store.storefront_kind = $2)";
+    "AND ($2::text IS NULL OR store.storefront_kind = $2) " +
+    "AND (" +
+    " EXISTS (SELECT 1 FROM gia.storefront_terms term " +
+    "   JOIN gia.evidence_records evidence ON evidence.id = term.source_evidence_id " +
+    "   JOIN gia.data_sources source ON source.id = evidence.source_id " +
+    "   WHERE term.storefront_id = store.id AND term.public_terms = true " +
+    "   AND evidence.rights_status = 'allowed' AND source.redistribution_status = 'allowed')" +
+    " OR EXISTS (SELECT 1 FROM gia.field_evidence field " +
+    "   JOIN gia.evidence_records evidence ON evidence.id = field.evidence_record_id " +
+    "   JOIN gia.data_sources source ON source.id = evidence.source_id " +
+    "   WHERE field.entity_kind = 'storefront' AND field.entity_id = store.id " +
+    "   AND field.field_path IN ('display_name', 'website_url') AND field.review_status = 'approved' " +
+    "   AND evidence.rights_status = 'allowed' AND source.redistribution_status = 'allowed')" +
+    ")";
   const fromSql =
     " FROM gia.storefronts store " +
     "LEFT JOIN gia.organization_units operator ON operator.id = store.operator_organization_unit_id ";
