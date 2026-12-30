@@ -23,7 +23,6 @@ function hashClientAddress(request:Request,secret:string) {
   // The fallback still receives the shared global quota if no client IP exists.
   const forwarded=request.headers.get("cf-connecting-ip")||
     request.headers.get("x-real-ip")||
-    request.headers.get("x-forwarded-for")?.split(",")[0]||
     "unknown";
   const address=forwarded.trim().slice(0,128)||"unknown";
   return createHmac("sha256",secret).update(address).digest("hex");
