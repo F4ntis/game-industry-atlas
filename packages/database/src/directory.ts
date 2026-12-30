@@ -276,6 +276,8 @@ export async function listGames(
     "COALESCE((SELECT jsonb_agg(jsonb_build_object('id', organization.id, 'name', organization.display_name) " +
     "  ORDER BY lower(organization.display_name)) " +
     "  FROM gia.game_organization_roles credit " +
+    "  JOIN gia.evidence_records credit_evidence ON credit_evidence.id = credit.source_evidence_id " +
+    "  JOIN gia.data_sources credit_source ON credit_source.id = credit_evidence.source_id " +
     "  JOIN gia.organization_units organization ON organization.id = credit.organization_unit_id " +
     "  WHERE credit.game_id = game.id AND credit.role = 'publisher' " +
     "    AND credit_evidence.rights_status = 'allowed' AND credit_source.redistribution_status = 'allowed'), '[]'::jsonb) AS publishers, " +
