@@ -780,7 +780,18 @@ try {
   assert.equal(descriptionEvidenceCount.rows[0]?.total, 0,
     "A stale proposal must not attach field evidence to the newer description.");
   await client.query(
-    "UPDATE gia.organization_units SET description = 'A synthetic test studio used only by the database smoke suite.' WHERE id = $1::uuid",
+    "DELETE FROM gia.entity_change_events WHERE entity_kind = 'organization_unit' AND entity_id = $1::uuid " +
+    "AND field_path = 'website_url' AND source_evidence_id = $2::uuid",
+    [studioId, officialEvidenceId],
+  );
+  await client.query(
+    "DELETE FROM gia.field_evidence WHERE entity_kind = 'organization_unit' AND entity_id = $1::uuid " +
+    "AND evidence_record_id = $2::uuid AND field_path = 'website_url'",
+    [studioId, officialEvidenceId],
+  );
+  await client.query(
+    "UPDATE gia.organization_units SET website_url = 'https://studio.example.invalid', " +
+    "description = 'A synthetic test studio used only by the database smoke suite.' WHERE id = $1::uuid",
     [studioId],
   );
 
