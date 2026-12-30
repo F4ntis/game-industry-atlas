@@ -114,7 +114,6 @@ function formatDate(value: string) {
 }
 
 export function GameLineageReview() {
-  const [token, setToken] = useState("");
   const [connected, setConnected] = useState(false);
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [queueStatus, setQueueStatus] = useState<QueueStatus>("pending");
@@ -137,21 +136,17 @@ export function GameLineageReview() {
   const [evidenceResults, setEvidenceResults] = useState<EvidenceOption[]>([]);
   const [selectedEvidence, setSelectedEvidence] = useState<EvidenceOption | null>(null);
   const [lookupBusy, setLookupBusy] = useState<string | null>(null);
-  const [reviewerLabel, setReviewerLabel] = useState("");
   const [bulkBatchLabel, setBulkBatchLabel] = useState("");
-  const [bulkSubmittedByLabel, setBulkSubmittedByLabel] = useState("");
   const [bulkJson, setBulkJson] = useState(BULK_JSON_EXAMPLE);
   const [bulkPreview, setBulkPreview] = useState<BulkPreview | null>(null);
   const [bulkOutcome, setBulkOutcome] = useState<BulkImportOutcome | null>(null);
   const [bulkBusy, setBulkBusy] = useState<"preview" | "commit" | null>(null);
 
-  async function load(nextToken = token, nextStatus: QueueStatus = queueStatus) {
-    if (!nextToken) return;
+  async function load(nextStatus: QueueStatus = queueStatus) {
     setLoading(true);
     setError(null);
     try {
       const response = await fetch("/api/game-lineage?status=" + encodeURIComponent(nextStatus), {
-        headers: { Authorization: "Bearer " + nextToken },
         cache: "no-store",
       });
       const payload = await response.json() as ApiPayload<ReviewItem[]>;
@@ -166,18 +161,13 @@ export function GameLineageReview() {
     }
   }
 
-  async function connect(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (token.trim().length < 32) {
-      setError("Enter the server review token (at least 32 characters).");
-      return;
-    }
-    await load(token.trim());
+  async function connect(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    await load(queueStatus);
   }
 
   function disconnect() {
     setConnected(false);
-    setToken("");
     setItems([]);
     setQueueStatus("pending");
     setReviewNotes({});
@@ -193,7 +183,6 @@ export function GameLineageReview() {
     setSourceGameId("");
     setTargetGameId("");
     setEvidenceRecordId("");
-    setReviewerLabel("");
     setBulkPreview(null);
     setBulkOutcome(null);
     setBulkBusy(null);
@@ -268,7 +257,6 @@ export function GameLineageReview() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: "Bearer " + token,
         },
         body: JSON.stringify({
           sourceGameId: sourceGameId.trim(),
@@ -293,7 +281,7 @@ export function GameLineageReview() {
       setSelectedTargetGame(null);
       setSelectedEvidence(null);
       setQueueStatus("pending");
-      await load(token, "pending");
+      await load("pending");
     } catch (createError) {
       setError(createError instanceof Error ? createError.message : "The game relationship could not be created.");
     } finally {
@@ -313,8 +301,8 @@ export function GameLineageReview() {
   }
 
   async function previewBulkImport() {
-    if (!bulkBatchLabel.trim() || !bulkSubmittedByLabel.trim()) {
-      setError("Enter a batch label and a self-declared submitter label before previewing.");
+    if (!bulkBatchLabel.trim()) {
+      setError("Enter a batch label before previewing.");
       return;
     }
     let rows: unknown[];
@@ -340,7 +328,6 @@ export function GameLineageReview() {
         body: JSON.stringify({
           mode: "bulk_preview",
           batchLabel: bulkBatchLabel.trim(),
-          submittedByLabel: bulkSubmittedByLabel.trim(),
           rows,
         }),
       });
@@ -405,10 +392,6 @@ export function GameLineageReview() {
   }
 
   async function decide(item: ReviewItem, reviewStatus: "approved" | "rejected") {
-    if (!reviewerLabel.trim() || reviewerLabel.trim().length > 120) {
-      setError("Enter a self-declared reviewer label of 1–120 characters before reviewing a relationship.");
-      return;
-    }
     setBusyId(item.id);
     setError(null);
     setNotice(null);
@@ -422,8 +405,7 @@ export function GameLineageReview() {
         body: JSON.stringify({
           relationId: item.id,
           reviewStatus,
-          reviewerLabel: reviewerLabel.trim(),
-          reviewNote: reviewNotes[item.id]?.trim() || null,
+                    reviewNote: reviewNotes[item.id]?.trim() || null,
         }),
       });
       const payload = await response.json() as ApiPayload<{ id: string }>;
@@ -480,21 +462,11 @@ export function GameLineageReview() {
 
       {!connected ? (
         <section className="rounded-2xl border border-white/[0.08] bg-[#101014] p-5">
-          <h2 className="text-sm font-medium text-white">Connect to the review server</h2>
-          <p className="mt-1 text-xs leading-relaxed text-zinc-500">The token is kept in component memory only. It is not written to local storage, cookies or the URL.</p>
-          <form onSubmit={connect} className="mt-4 flex max-w-2xl flex-wrap gap-2">
-            <input
-              type="password"
-              autoComplete="off"
-              value={token}
-              onChange={(event) => setToken(event.target.value)}
-              placeholder="Server review token"
-              className="h-10 min-w-[240px] flex-1 rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none placeholder:text-zinc-700 focus:border-white/20"
-            />
-            <button type="submit" disabled={loading} className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-semibold text-black disabled:opacity-50">
-              {loading ? <LoaderCircle className="size-3.5 animate-spin" /> : null} Connect
-            </button>
-          </form>
+          <h2 className="text-sm font-medium text-white">Authenticated game-lineage workspace</h2>
+          <p className="mt-1 text-xs leading-relaxed text-zinc-500">GitHub sign-in is required. Lineage curation actions require the reviewer or publisher role.</p>
+          <button type="button" onClick={() => void connect()} disabled={loading} className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-semibold text-black disabled:opacity-50">
+            {loading ? <LoaderCircle className="size-3.5 animate-spin" /> : null} Load lineage queue
+          </button>
         </section>
       ) : (
         <>
@@ -636,14 +608,7 @@ export function GameLineageReview() {
                   setBulkOutcome(null);
                 }} maxLength={120} placeholder="e.g. Verified sequel references — December 2026" className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none focus:border-white/20" />
               </label>
-              <label className="space-y-1.5 text-[10px] text-zinc-500">
-                Submitted by (self-declared label)
-                <input value={bulkSubmittedByLabel} onChange={(event) => {
-                  setBulkSubmittedByLabel(event.target.value);
-                  setBulkPreview(null);
-                  setBulkOutcome(null);
-                }} maxLength={120} placeholder="Operator display name" className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none focus:border-white/20" />
-              </label>
+
             </div>
 
             <label className="mt-3 block space-y-1.5 text-[10px] text-zinc-500">
@@ -720,7 +685,7 @@ export function GameLineageReview() {
 
             {bulkOutcome ? (
               <p className="mt-3 text-[10px] text-emerald-300/80">
-                Saved batch {bulkOutcome.batchId}: {bulkOutcome.created} pending, {bulkOutcome.duplicates} duplicates, {bulkOutcome.invalid} invalid. Submitted by: {bulkOutcome.submittedByLabel} (self-declared).
+                Saved batch {bulkOutcome.batchId}: {bulkOutcome.created} pending, {bulkOutcome.duplicates} duplicates, {bulkOutcome.invalid} invalid. Submitted by: {bulkOutcome.submittedByLabel} (GitHub account).
               </p>
             ) : null}
             <p className="mt-3 text-[10px] leading-relaxed text-zinc-600">
@@ -738,10 +703,7 @@ export function GameLineageReview() {
                 </h2>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <label className="flex items-center gap-2 text-[10px] text-zinc-500">
-                  Reviewer label (self-declared)
-                  <input value={reviewerLabel} onChange={(event) => setReviewerLabel(event.target.value)} maxLength={120} placeholder="Reviewer display name" className="h-8 w-40 rounded-lg border border-white/[0.08] bg-[#08080b] px-2.5 text-[10px] text-zinc-300 outline-none focus:border-white/20" />
-                </label>
+
                 <label className="flex items-center gap-2 text-[10px] text-zinc-500">
                 Status
                 <select
@@ -749,7 +711,7 @@ export function GameLineageReview() {
                   onChange={(event) => {
                     const nextStatus = event.target.value as QueueStatus;
                     setQueueStatus(nextStatus);
-                    void load(token, nextStatus);
+                    void load(nextStatus);
                   }}
                   className="h-8 rounded-lg border border-white/[0.08] bg-[#08080b] px-2.5 text-[10px] text-zinc-300 outline-none focus:border-white/20"
                 >
@@ -801,7 +763,7 @@ export function GameLineageReview() {
                           <span className="text-[10px] text-amber-300/70">Approval disabled until source policy and evidence rights are approved.</span>
                         ) : <span className="text-[10px] text-emerald-300/70">Source and evidence are eligible for publication.</span>}
                         <div className="flex gap-2">
-                          <button type="button" disabled={busyId === item.id || !reviewerLabel.trim()} onClick={() => void decide(item, "rejected")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-500/20 px-3 text-[10px] text-red-300/80 hover:bg-red-500/[0.06] disabled:opacity-40">
+                          <button type="button" disabled={busyId === item.id || false} onClick={() => void decide(item, "rejected")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-500/20 px-3 text-[10px] text-red-300/80 hover:bg-red-500/[0.06] disabled:opacity-40">
                             {busyId === item.id ? <LoaderCircle className="size-3 animate-spin" /> : <XCircle className="size-3" />} Reject
                           </button>
                           <button type="button" disabled={busyId === item.id || !eligible || !reviewerLabel.trim()} onClick={() => void decide(item, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.05] px-3 text-[10px] text-emerald-200/90 hover:bg-emerald-500/[0.1] disabled:opacity-40">
