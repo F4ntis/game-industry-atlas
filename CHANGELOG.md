@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.9.5] - 2026-12-30
+
+### Added
+- Dynamic organization and game profile routes with directory links.
+- Organization profiles with legal/parent context, approved field evidence, safe public locations, corporate links and game credits.
+- Game profiles with aliases, genres, developers/publishers, releases and franchise membership.
+- Profile query services and transactional PostgreSQL smoke coverage for slug/role lookup and evidence-gated fields.
+- Entity profile implementation and privacy/evidence documentation.
+
+### Security and data quality
+- Street addresses and exact coordinates are never returned by public organization profiles.
+- Description, website and selected date fields are hidden unless approved field evidence and source redistribution rights are present.
+
 ## [0.9.4] - 2026-12-30
 
 ### Added
