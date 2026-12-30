@@ -164,6 +164,8 @@ def main() -> int:
             icons = pwa_manifest.get("icons", [])
             if not any(icon.get("src") == "./assets/app-icon.svg" and icon.get("sizes") == "any" for icon in icons):
                 fail("site/manifest.webmanifest: scalable application icon is missing")
+            if not any(icon.get("src") == "./assets/logo.webp" and icon.get("type") == "image/webp" for icon in icons):
+                fail("site/manifest.webmanifest: original project logo is missing from installed app icons")
             if not app_icon.is_file():
                 fail("site/manifest.webmanifest: application icon file does not exist")
         except (json.JSONDecodeError, AttributeError) as exc:
