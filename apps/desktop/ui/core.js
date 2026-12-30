@@ -47,3 +47,19 @@ export function safeExternalUrl(value) {
     return null;
   }
 }
+
+export function buildCatalogueParams(kind,query="",page=1,filters={}) {
+  const params=new URLSearchParams({kind,page:String(page),pageSize:"25"});
+  const normalizedQuery=String(query??"").trim();
+  if (normalizedQuery) params.set("q",normalizedQuery);
+  const country=String(filters.country??"").trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(country)) params.set("country",country);
+  if (kind==="games") {
+    const status=String(filters.status??"");
+    const statuses=new Set(["rumoured","announced","in_development","early_access","released","cancelled","unknown"]);
+    if (statuses.has(status)) params.set("status",status);
+    const platform=String(filters.platform??"").trim();
+    if (/^[a-z0-9][a-z0-9._-]{1,79}$/.test(platform)) params.set("platform",platform);
+  }
+  return params;
+}
