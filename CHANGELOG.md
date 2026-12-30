@@ -12,6 +12,10 @@
 - Removed the static Pages workspace from the Windows desktop build and release workflow.
 - Clarified the independent static website and backend-connected desktop product boundaries.
 
+- Added verified game and organisation profiles with evidence links, credits, release history, locations and relationships.
+- Added live development-status, platform and country filters to the desktop catalogue, with platform options loaded from active database records.
+- Added a server-side GG.deals official-retail price lookup that excludes keyshop data.
+
 ## [0.9.25] - 2026-12-30
 
 ### Changed
