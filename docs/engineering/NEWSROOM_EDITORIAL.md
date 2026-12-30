@@ -10,7 +10,7 @@ Public newsroom and game-update views remain read-only. Only published records t
 
 Migration: `008_news_editorial_events.sql`.
 
-The workflow uses the existing `gia.news_items`, `gia.evidence_records`, `gia.data_sources`, `gia.news_entity_relations` and `gia.games` records. It adds `gia.news_editorial_events`, an append-only transition log containing the item, action, previous and next status, evidence record, optional reviewer note, actor kind and timestamp.
+The workflow uses the existing `gia.news_items`, `gia.evidence_records`, `gia.data_sources`, `gia.news_entity_relations` and `gia.games` records. It adds `gia.news_editorial_events`, an editorial transition log containing the item, action, previous and next status, evidence record, optional reviewer note, actor kind and timestamp.
 
 Every newsroom item must reference an evidence record belonging to its source. Its canonical URL is derived from that evidence URL; only HTTP(S) URLs are accepted and URL credentials are removed. A related game is optional and must already exist in the canonical game directory.
 
