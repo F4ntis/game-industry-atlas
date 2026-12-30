@@ -84,7 +84,7 @@ try {
     [legalEntityId],
   );
 
-  const { stageImportCandidatesOnClient } = await import("../src/import-candidates.ts");
+  const { stageImportCandidatesOnClient, listImportCandidates, reviewImportCandidate } = await import("../src/import-candidates.ts");
   const wikidataCandidate = {
     sourceExternalId: "Q90000001",
     sourceUrl: "https://www.wikidata.org/entity/Q90000001",
@@ -106,11 +106,30 @@ try {
   assert.equal(candidateLookup.rows.length, 1);
   assert.equal(candidateLookup.rows[0].review_status, "pending");
 
-  await client.query(
-    "UPDATE gia.source_import_candidates SET review_status = 'approved', reviewed_at = now(), " +
-    "review_note = 'CI reviewer decision', resolved_organization_unit_id = $2 WHERE id = $1",
-    [candidateLookup.rows[0].id, studioId],
+  const inboxPage = await listImportCandidates(
+    { reviewStatus: "pending", query: "Synthetic Wikidata Candidate", page: 1, pageSize: 5 },
+    client,
   );
+  assert.equal(inboxPage.total, 1, "Review inbox search should find the staged candidate");
+  assert.equal(inboxPage.items[0]?.sourceExternalId, wikidataCandidate.sourceExternalId);
+  assert.equal(inboxPage.items[0]?.licenseName, "CC0 1.0");
+  const reviewResult = await reviewImportCandidate(
+    candidateLookup.rows[0].id,
+    {
+      reviewStatus: "approved",
+      reviewNote: "CI reviewer decision",
+      resolvedOrganizationUnitId: studioId,
+    },
+    client,
+  );
+  assert.ok(reviewResult, "A pending candidate should accept one review decision");
+  assert.equal(reviewResult.reviewStatus, "approved");
+  assert.equal(reviewResult.resolvedOrganizationUnitId, studioId);
+  const pendingInboxAfterDecision = await listImportCandidates(
+    { reviewStatus: "pending", query: "Synthetic Wikidata Candidate" },
+    client,
+  );
+  assert.equal(pendingInboxAfterDecision.total, 0, "Reviewed candidates must leave the pending inbox");
 
   const refreshedSourceCandidate = {
     ...wikidataCandidate,
@@ -157,6 +176,17 @@ try {
   );
   assert.equal(pendingLookup.rows[0].canonical_name, "Synthetic Pending Candidate Updated");
   assert.equal(pendingLookup.rows[0].review_status, "pending");
+  const rejectedResult = await reviewImportCandidate(
+    pendingLookup.rows[0].id,
+    { reviewStatus: "rejected", reviewNote: "Synthetic CI rejection test" },
+    client,
+  );
+  assert.equal(rejectedResult?.reviewStatus, "rejected");
+  assert.equal(
+    await reviewImportCandidate(pendingLookup.rows[0].id, { reviewStatus: "approved" }, client),
+    null,
+    "A reviewed candidate must not accept a second decision",
+  );
 
   await client.query(
     "INSERT INTO gia.organization_roles (organization_unit_id, role, is_primary) VALUES ($1, 'developer', true)",
