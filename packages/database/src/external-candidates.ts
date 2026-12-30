@@ -812,7 +812,7 @@ export async function linkExternalEntityCandidateOnClient(
     "resolved_organization_unit_id = CASE WHEN entity_kind = 'organization_unit' THEN $2::uuid ELSE NULL END, " +
     "canonical_link_evidence_record_id = $3::uuid, canonical_linked_by_label = $4, canonical_linked_at = now(), " +
     "updated_at = now() WHERE id = $1::uuid AND canonical_linked_at IS NULL " +
-    "RETURNING canonical_linked_at",
+    "RETURNING canonical_linked_at AS linked_at",
     [input.candidateId, input.canonicalEntityId, input.evidenceRecordId, reviewerLabel],
   );
   if (!linked.rows[0]) {
