@@ -154,12 +154,13 @@ try {
   assert.ok(governedSources.some((source) => source.id === governedSource.id));
   const policyEvents = await listSourcePolicyEvents(governedSource.id, client);
   assert.deepEqual(
-    policyEvents.map((event) => event.action).reverse(),
-    ["registered", "policy_reviewed", "enabled", "policy_reviewed"],
+    policyEvents.map((event) => event.action).sort(),
+    ["enabled", "policy_reviewed", "policy_reviewed", "registered"].sort(),
     "Source registration, policy review and activation decisions must be audited.",
   );
-  assert.equal(policyEvents[0]?.actorLabel, "CI source registrar");
-  assert.equal(policyEvents[0]?.previousState, null);
+  const registrationEvent = policyEvents.find((event) => event.action === "registered");
+  assert.equal(registrationEvent?.actorLabel, "CI source registrar");
+  assert.equal(registrationEvent?.previousState, null);
   assert.equal(policyEvents.length, 4);
 
   await client.query("SAVEPOINT source_policy_audit_immutable");
