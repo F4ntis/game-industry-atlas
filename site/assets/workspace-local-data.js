@@ -268,32 +268,7 @@
     if (!directory) return;
     if (directory.dataset.localToolsReady === "true") return;
     directory.dataset.localToolsReady = "true";
-    const toolbar = directory.querySelector(".directory-local-tools");
-    if (toolbar) {
-      toolbar.querySelector("[data-local-add]")?.addEventListener("click", () => openRecordDialog(section));
-      toolbar.querySelector("[data-local-import]")?.addEventListener("click", () => importInput.click());
-      toolbar.querySelector("[data-local-export]")?.addEventListener("click", exportLocalData);
-    }
-    directory.querySelectorAll("[data-local-add]").forEach((button) => {
-      button.addEventListener("click", () => openRecordDialog(section));
-    });
-    directory.querySelectorAll("[data-local-edit]").forEach((button) => {
-      button.addEventListener("click", () => {
-        const record = localTools()?.getLocalRecords(button.dataset.localSection || section)
-          .find((item) => item.id === button.dataset.localEdit);
-        if (record) openRecordDialog(button.dataset.localSection || section, record);
-      });
-    });
-    directory.querySelectorAll("[data-local-delete]").forEach((button) => {
-      button.addEventListener("click", () => {
-        const id = button.dataset.localDelete;
-        const targetSection = button.dataset.localSection || section;
-        if (!window.confirm("Delete this record from this device?")) return;
-        const result = localTools()?.deleteRecord(targetSection, id);
-        if (result?.ok) showMessage("Local record deleted.", "success");
-        else showMessage(result?.error || "The record could not be deleted.", "error");
-      });
-    });
+    // Actions are handled by one delegated listener below.
   }
 
   const importInput = document.createElement("input");
@@ -312,9 +287,36 @@
   addToolsToPage();
 
   document.addEventListener("click", (event) => {
-    if (event.target.closest("[data-local-import]")) importInput.click();
-    if (event.target.closest("[data-local-export]")) exportLocalData();
-    const addButton = event.target.closest("[data-local-add]");
-    if (addButton && !addButton.closest(".directory-panel")) openRecordDialog(addButton.dataset.localAdd || currentSection());
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (target.closest("[data-local-import]")) {
+      importInput.click();
+      return;
+    }
+    if (target.closest("[data-local-export]")) {
+      exportLocalData();
+      return;
+    }
+    const addButton = target.closest("[data-local-add]");
+    if (addButton) {
+      openRecordDialog(addButton.dataset.localAdd || currentSection());
+      return;
+    }
+    const editButton = target.closest("[data-local-edit]");
+    if (editButton) {
+      const section = editButton.dataset.localSection || currentSection();
+      const record = localTools()?.getLocalRecords(section).find((item) => item.id === editButton.dataset.localEdit);
+      if (record) openRecordDialog(section, record);
+      return;
+    }
+    const deleteButton = target.closest("[data-local-delete]");
+    if (deleteButton) {
+      const id = deleteButton.dataset.localDelete;
+      const section = deleteButton.dataset.localSection || currentSection();
+      if (!window.confirm("Delete this record from this device?")) return;
+      const result = localTools()?.deleteRecord(section, id);
+      if (result?.ok) showMessage("Local record deleted.", "success");
+      else showMessage(result?.error || "The record could not be deleted.", "error");
+    }
   });
 })();
