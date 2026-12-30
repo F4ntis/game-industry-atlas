@@ -16,7 +16,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data: https:",
-  `connect-src 'self' ${mapStyleOrigin} https://*.openfreemap.org`,
+  `connect-src 'self' ipc: http://ipc.localhost ${mapStyleOrigin} https://*.openfreemap.org`,
   "worker-src 'self' blob:",
 ].join("; ");
 

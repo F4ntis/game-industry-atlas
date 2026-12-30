@@ -317,6 +317,8 @@ for (const token of [
   "frame-ancestors 'none'",
   "object-src 'none'",
   "connect-src 'self'",
+  "ipc:",
+  "http://ipc.localhost",
   "worker-src 'self' blob:",
 ]) {
   if (!nextConfigText.includes(token)) {
