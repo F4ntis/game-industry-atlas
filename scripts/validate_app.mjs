@@ -37,6 +37,8 @@ const requiredWebFiles = [
   "app/api/organizations/route.ts",
   "app/api/review-candidates/route.ts",
   "app/api/data-sources/route.ts",
+  "app/api/countries/route.ts",
+  "app/api/cities/route.ts",
   "app/api/data-activity/route.ts",
   "app/api/games/route.ts",
   "app/api/map/locations/route.ts",
@@ -228,6 +230,7 @@ console.log("Wikidata discovery connector and candidate inbox: validated");
 console.log("Read-only directory API routes: 2");
 console.log("Token-protected source review API and dashboard inbox: validated");
 console.log("Read-only data source registry and ingestion activity APIs: validated");
+console.log("Country and city directory APIs: validated");
 console.log("Map location API and MapLibre component: validated");
 console.log("TypeScript / TSX files parsed: " + parsedSourceFiles);
 console.log("Logo SHA-256: " + crypto.createHash("sha256").update(fs.readFileSync(logoPath)).digest("hex"));
