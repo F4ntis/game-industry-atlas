@@ -659,6 +659,19 @@ try {
     "'Synthetic newsroom article evidence for editorial workflow smoke tests') RETURNING id",
     [newsroomSourceId],
   );
+
+  const blockedNewsSourceId = await insertId(
+    "INSERT INTO gia.data_sources (source_key, display_name, source_category, access_model, " +
+    "redistribution_status, raw_retention_mode, license_name, enabled) " +
+    "VALUES ('ci-newsroom-blocked', 'CI Blocked Newsroom Source', 'manual', 'manual_review', " +
+    "'allowed', 'none', 'CC0 1.0', false) RETURNING id",
+  );
+  const blockedNewsEvidenceId = await insertId(
+    "INSERT INTO gia.evidence_records (source_id, evidence_url, evidence_kind, rights_status, factual_note) " +
+    "VALUES ($1, 'https://example.invalid/blocked-news-evidence', 'manual_review', 'allowed', " +
+    "'Synthetic evidence linked to a disabled, unreviewed newsroom source') RETURNING id",
+    [blockedNewsSourceId],
+  );
   const {
     createPendingNewsItemOnClient,
     reviewNewsItemOnClient,
@@ -680,7 +693,7 @@ try {
   assert.equal(pendingNewsDraft.canonicalUrl, "https://example.invalid/synthetic-news-evidence");
 
   const blockedNewsDraft = await createPendingNewsItemOnClient(client, {
-    evidenceRecordId: evidenceId,
+    evidenceRecordId: blockedNewsEvidenceId,
     headline: "Synthetic blocked newsroom draft",
   });
   await assert.rejects(
