@@ -178,7 +178,7 @@ def main() -> int:
 
     if service_worker.exists():
         worker_text = service_worker.read_text(encoding="utf-8")
-        for token in ('request.method !== "GET"', 'url.pathname.includes("/api/")', 'request.credentials === "include"', 'data/snapshot.json', 'assets/workspace-refinement.css', 'assets/workspace-enhancements.js'):
+        for token in ('request.method !== "GET"', 'url.pathname.includes("/api/")', 'request.credentials === "include"', 'data/snapshot.json', 'assets/workspace-refinement.css', 'assets/workspace-enhancements.js', 'assets/workspace-local-data.js'):
             if token not in worker_text:
                 fail(f"site/service-worker.js: safe offline caching rule is missing: {token}")
         if "https://tiles.openfreemap.org" in worker_text or "maplibre" in worker_text.lower():
@@ -257,7 +257,7 @@ def main() -> int:
     print("Static workspace validation PASSED")
     print("Pages: dashboard, project overview and 404")
     print("Navigation: 18 modules, hash routes, mobile menu and Ctrl/Cmd+K search")
-    print("Directory tools: published-record search, sortable tables and filtered CSV export")
+    print("Directory tools: local CRUD, record search, filters, sorting, CSV and JSON portability")
     print("Map: MapLibre GL JS 6.23.1 with static, review-gated GeoJSON snapshot")
     print("Data: schema-checked JSON snapshot with explicit preview mode")
     print("CSS: responsive breakpoints and reduced-motion support")
