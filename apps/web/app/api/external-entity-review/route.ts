@@ -1,4 +1,3 @@
-import { isDatabaseConfigured } from "@gia/database";
 import {
   ExternalEntityCandidateError,
   listExternalEntityCandidates,
