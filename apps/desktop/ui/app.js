@@ -6,7 +6,7 @@ const navButtons = [...document.querySelectorAll("[data-view]")];
 const state = {
   view:"overview", backendUrl:readStoredUrl(), health:null, connectionError:null,
   games:{items:[],pagination:null}, developers:{items:[],pagination:null}, publishers:{items:[],pagination:null},
-  query:"", page:1, filters:{status:"",country:"",platform:""}
+  platforms:[], query:"", page:1, filters:{status:"",country:"",platform:""}
 };
 
 function readStoredUrl() {
@@ -115,10 +115,16 @@ function directoryView(kind) {
   const statusControl=kind==="games"
     ? '<label class="filter-field"><span>Development status</span><select class="input" name="status"><option value="">All statuses</option>'+statusOptions+'</select></label>'
     : "";
+  const platformOptions=state.platforms.map(platform=>'<option value="'+escapeHtml(platform.platformKey)+'"'+
+    (state.filters.platform===platform.platformKey?" selected":"")+'>'+escapeHtml(platform.displayName)+
+    ' · '+escapeHtml(platform.platformFamily)+'</option>').join("");
+  const platformControl=kind==="games"
+    ? '<label class="filter-field"><span>Platform</span><select class="input" name="platform"><option value="">All platforms</option>'+platformOptions+'</select></label>'
+    : "";
   const filterForm='<form class="directory-filters" id="directory-search"><div class="directory-search-row">'+
     '<input class="input search-main" name="q" value="'+escapeHtml(state.query)+'" maxlength="100" placeholder="Search '+config.title.toLowerCase()+'" aria-label="Search '+config.title+'">'+
     '<button class="button primary" type="submit">Apply filters</button></div><div class="directory-filter-row">'+statusControl+
-    '<label class="filter-field"><span>Country code</span><input class="input" name="country" value="'+escapeHtml(state.filters.country)+'" maxlength="2" placeholder="PL" aria-label="Filter by ISO country code"></label>'+
+    platformControl+'<label class="filter-field"><span>Country code</span><input class="input" name="country" value="'+escapeHtml(state.filters.country)+'" maxlength="2" placeholder="PL" aria-label="Filter by ISO country code"></label>'+
     '<button class="button subtle filter-reset" type="button" data-action="reset-filters">Reset</button></div></form>';
   return heading(config.eyebrow,config.title,config.description)+
     '<div class="toolbar"><div class="directory-filter-wrap">'+filterForm+'</div><span class="tag">'+config.label+'</span></div>'+
@@ -234,8 +240,12 @@ async function loadOverviewData() {
   if (!state.backendUrl) return;
   const kinds=["games","developers","publishers"];
   const allRecords={status:"",country:"",platform:""};
-  const results=await Promise.all(kinds.map(kind=>fetchCatalogue(kind,"",1,allRecords).catch(()=>null)));
+  const [results,platformResponse]=await Promise.all([
+    Promise.all(kinds.map(kind=>fetchCatalogue(kind,"",1,allRecords).catch(()=>null))),
+    apiRequest("/api/desktop/platforms").catch(()=>({data:[]}))
+  ]);
   for (let i=0;i<kinds.length;i++) if (results[i]) state[kinds[i]]=results[i];
+  state.platforms=Array.isArray(platformResponse.data)?platformResponse.data:[];
 }
 async function loadDirectory(kind,page=state.page) {
   const panel=document.getElementById("directory-panel");
