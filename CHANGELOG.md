@@ -10,6 +10,8 @@
 - Added PostgreSQL-backed global and per-client usage reservations for GG.deals requests, with HMAC-hashed client identities and HTTP 429 retry guidance.
 - Added verified game and organisation profiles with evidence links, credits, release history, locations and relationships.
 - Added live development-status, platform and country filters to the desktop catalogue, with platform options loaded from active database records.
+- Added multi-game official-retail price comparison for up to 10 selected titles in one provider request, retaining selections across catalogue pages.
+- Added guards against stale API responses and retry actions for failed catalogue, profile and price requests.
 
 ### Changed
 - Added a server-side GG.deals official-retail price lookup that excludes keyshop data.
