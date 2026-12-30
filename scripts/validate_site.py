@@ -238,6 +238,11 @@ def main() -> int:
         for token in ("searchSets", "data-gia-sort", "data-gia-export", "createObjectURL", "URLSearchParams"):
             if token not in enhancement_text:
                 fail(f"site/assets/workspace-enhancements.js: expected client-side tool is missing: {token}")
+    if app_js.exists():
+        app_text = app_js.read_text(encoding="utf-8")
+        for token in ("LOCAL_WORKSPACE_KEY", "localStorage", "createLocalRecord", "updateLocalRecord", "deleteLocalRecord", "importLocalData", "exportLocalData"):
+            if token not in app_text:
+                fail(f"site/assets/app.js: expected local data operation is missing: {token}")
     if local_workspace_js.exists():
         local_text = local_workspace_js.read_text(encoding="utf-8")
         for token in ("data-local-add", "data-local-edit", "data-local-delete", "importData", "exportData", "local-record-dialog"):
