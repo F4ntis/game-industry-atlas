@@ -233,7 +233,7 @@ if (webPackage.dependencies?.next !== "16.5.2") errors.push("Next.js must remain
 if (webPackage.dependencies?.react !== "19.3.1" || webPackage.dependencies?.["react-dom"] !== "19.3.1") {
   errors.push("React and react-dom versions must be pinned and aligned");
 }
-if (webPackage.dependencies?.["@gia/database"] !== "0.1.0") errors.push("Web workspace must depend on @gia/database 0.1.0");
+if (webPackage.dependencies?.["@gia/database"] !== "1.0.0") errors.push("Web workspace must depend on @gia/database 0.1.0");
 if (webPackage.dependencies?.["maplibre-gl"] !== "6.23.1") {
   errors.push("MapLibre GL JS must remain pinned to the audited 6.23.1 release");
 }
@@ -258,7 +258,7 @@ if (!databasePackage.exports?.["./external-candidates"]?.types || !databasePacka
 if (!databasePackage.exports?.["./external-publication"]?.types || !databasePackage.exports?.["./external-publication"]?.default) {
   errors.push("Database external-publication subpath exports are missing");
 }
-if (workerPackage.name !== "@gia/worker" || workerPackage.dependencies?.["@gia/database"] !== "0.1.0") {
+if (workerPackage.name !== "@gia/worker" || workerPackage.dependencies?.["@gia/database"] !== "1.0.0") {
   errors.push("Worker workspace package name or database dependency is incorrect");
 }
 if (!workerPackage.scripts?.typecheck || !workerPackage.scripts?.test || !workerPackage.scripts?.["wikidata:stage"]) {
