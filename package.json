@@ -28,9 +28,10 @@
     "official-sites:stage": "npm run official-sites:stage --workspace @gia/worker --",
     "official-sites:test": "node --experimental-strip-types --test ./apps/worker/test/official-sites.test.mjs",
     "desktop:dev": "npm run dev --workspace @gia/desktop",
-    "desktop:build": "npm run build --workspace @gia/desktop",
+    "desktop:build": "node scripts/configure-desktop-target.mjs --release && npm run tauri --workspace @gia/desktop -- build",
     "snapshot:export": "node --experimental-strip-types scripts/export-public-snapshot.mjs",
-    "updater:bundle": "node scripts/build-desktop-updater.mjs"
+    "updater:bundle": "node scripts/build-desktop-updater.mjs",
+    "desktop:build:preview": "node scripts/configure-desktop-target.mjs --preview && npm run tauri --workspace @gia/desktop -- build"
   },
   "engines": {
     "node": ">=22.18.0"

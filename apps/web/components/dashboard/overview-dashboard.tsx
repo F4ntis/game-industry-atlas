@@ -7,7 +7,6 @@ import {
   Database,
   Gamepad2,
   Globe2,
-  Radio,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -88,11 +87,11 @@ export function OverviewDashboard({
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/[0.07] bg-[#111114] px-3 text-[10px] text-zinc-500">
             <CalendarClock className="size-3.5" />
-            <span>Data workspace preview</span>
+            <span>Server-backed workspace</span>
           </div>
-          <div className="inline-flex h-9 items-center gap-2 rounded-lg border border-amber-500/15 bg-amber-500/[0.06] px-3 text-[10px] font-medium text-amber-300/80">
-            <Radio className="size-3.5" />
-            No live data
+          <div className={"inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-[10px] font-medium " + (metrics ? "border-emerald-500/15 bg-emerald-500/[0.06] text-emerald-300/80" : "border-amber-500/15 bg-amber-500/[0.06] text-amber-300/80")}>
+            <span className={"size-1.5 rounded-full " + (metrics ? "bg-emerald-400" : "bg-amber-400")} />
+            {metrics ? "Live database data" : "Database not connected"}
           </div>
         </div>
       </section>
@@ -202,7 +201,7 @@ export function OverviewDashboard({
 
       <div className="flex flex-col gap-2 border-t border-white/[0.06] pt-4 text-[9px] text-zinc-700 sm:flex-row sm:items-center sm:justify-between">
         <span>GAME INDUSTRY ATLAS · OPEN INDUSTRY INTELLIGENCE</span>
-        <span>Verified records only · preview build</span>
+        <span>Verified records only · server-backed data</span>
       </div>
     </div>
   );

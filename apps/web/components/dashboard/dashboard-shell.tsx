@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Bell, LogIn, Menu, Radio, ShieldCheck, UserRound } from "lucide-react";
+import { LogIn, Menu, ShieldCheck, UserRound } from "lucide-react";
 import { signOut } from "next-auth/react";
 import type { Session } from "next-auth";
 import { CommandSearch } from "@/components/dashboard/command-search";
 import { Sidebar } from "@/components/dashboard/sidebar";
+import { RuntimeStatus } from "@/components/dashboard/runtime-status";
 
 export function DashboardShell({ children, session }: { children: ReactNode; session: Session | null }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -29,19 +30,14 @@ export function DashboardShell({ children, session }: { children: ReactNode; ses
             <CommandSearch />
           </div>
           <div className="ml-auto flex items-center gap-2 sm:ml-0">
-            <div className="hidden h-9 items-center gap-2 rounded-lg border border-white/[0.07] bg-[#111114] px-3 text-[10px] text-zinc-500 md:flex">
-              <Radio className="size-3.5 text-amber-400" />
-              <span>Demo · no live sources</span>
-            </div>
+            <RuntimeStatus />
             <button
+              id="desktop-update-check"
               type="button"
-              disabled
-              className="relative flex size-9 items-center justify-center rounded-lg border border-white/[0.07] bg-[#111114] text-zinc-700 opacity-70"
-              aria-label="Notifications unavailable in preview"
-              title="Notifications will be available in a later milestone"
+              hidden
+              className="h-9 rounded-lg border border-white/[0.08] bg-[#111114] px-3 text-[10px] font-medium text-zinc-300 transition hover:border-red-500/30 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <Bell className="size-4" />
-              <span className="absolute right-2 top-2 size-1 rounded-full bg-zinc-700" />
+              Check for updates
             </button>
             {session?.user?.githubUserId ? (
               <div className="ml-1 flex items-center gap-2">
