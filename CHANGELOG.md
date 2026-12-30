@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.9.3] - 2026-12-30
+
+### Added
+- PostgreSQL-backed release calendar, awards/recognition, storefront, financial, public-company, newsroom, game-update and monthly report query services.
+- Dashboard search, pagination and status filters for release, award, financial and market views.
+- Public awards and storefront records now require source-backed, rights-cleared evidence.
+- Financial values retain actual/estimate/forecast/range/not-disclosed distinctions and original currencies.
+- Market observations retain provider feed-timing labels; no value is labelled live by default.
+- Newsroom and game updates expose only published, rights-cleared items; report archive exposes only published reports.
+- Transactional PostGIS smoke coverage for each new industry read model.
+
+### Changed
+- Date-only PostgreSQL columns are normalized without assuming the Node PostgreSQL driver returns JavaScript Date objects.
+- Repository status and documentation now distinguish database-backed read views from future source-collector work.
+
 ## [0.9.0] - 2026-12-30
 
 ### Added
