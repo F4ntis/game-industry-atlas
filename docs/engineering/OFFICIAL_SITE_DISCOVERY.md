@@ -57,7 +57,7 @@ The protected page `/official-page-review` provides pending, accepted and reject
 - Review decisions are one-time. A changed page hash creates a new pending snapshot and does not inherit approval from the previous version.
 - Re-observing an accepted or rejected snapshot preserves its existing decision.
 - The same page snapshot cannot be reassigned to a different canonical entity through a later run.
-- Acceptance does not update the canonical title, description, website, dates, credits, relations or any other entity field. A separate canonical editing/publication operation still requires field-by-field evidence and independent review.
+- Acceptance does not update the canonical title, description, website, dates, credits, relations or any other entity field. For the limited title, description and official-website text fields, an accepted page can now be sent to a separate [field proposal workflow](OFFICIAL_FIELD_PROPOSALS.md); submission, independent approval and application are distinct audited actions. Dates, credits, platform/release relations and other fields are not inferred.
 
 Review labels are self-declared; the shared `GIA_REVIEW_TOKEN` is not authenticated reviewer identity or role-based access control.
 
