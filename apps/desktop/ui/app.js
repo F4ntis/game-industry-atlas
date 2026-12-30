@@ -226,14 +226,15 @@ async function checkConnection() {
   }
 }
 
-async function fetchCatalogue(kind,query,page=1) {
-  const params=buildCatalogueParams(kind,query,page,state.filters);
+async function fetchCatalogue(kind,query,page=1,filters=state.filters) {
+  const params=buildCatalogueParams(kind,query,page,filters);
   return apiRequest("/api/desktop/catalogue?"+params.toString());
 }
 async function loadOverviewData() {
   if (!state.backendUrl) return;
   const kinds=["games","developers","publishers"];
-  const results=await Promise.all(kinds.map(kind=>fetchCatalogue(kind,"",1).catch(()=>null)));
+  const allRecords={status:"",country:"",platform:""};
+  const results=await Promise.all(kinds.map(kind=>fetchCatalogue(kind,"",1,allRecords).catch(()=>null)));
   for (let i=0;i<kinds.length;i++) if (results[i]) state[kinds[i]]=results[i];
 }
 async function loadDirectory(kind,page=state.page) {
@@ -244,6 +245,9 @@ async function loadDirectory(kind,page=state.page) {
     return;
   }
   panel.innerHTML='<div class="loading-state"><span class="loader"></span><p>Loading catalogue records</p></div>';
+  const profileTarget=document.getElementById("profile-result");
+  if (profileTarget) profileTarget.innerHTML="";
+  document.querySelectorAll("[data-profile-id]").forEach(node=>node.classList.remove("selected"));
   try {
     const lookupKind=kind==="prices"?"games":kind;
     state.page=Math.max(1,Math.trunc(Number(page)||1));
