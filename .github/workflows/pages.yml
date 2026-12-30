@@ -51,6 +51,7 @@ jobs:
         run: |
           node --check site/assets/app.js
           node --check site/assets/workspace-enhancements.js
+          node --check site/assets/workspace-local-data.js
           node --check site/assets/pwa.js
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
