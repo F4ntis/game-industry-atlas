@@ -23,15 +23,21 @@
     "./profiles": {
       "types": "./src/profiles.ts",
       "default": "./src/profiles.ts"
+    },
+    "./country-reference": {
+      "types": "./src/country-reference.ts",
+      "default": "./src/country-reference.ts"
     }
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "migrate": "node ./scripts/migrate.mjs",
     "migration-status": "node ./scripts/migrate.mjs --status",
-    "smoke-test": "node --experimental-strip-types ./scripts/smoke-test.mjs"
+    "smoke-test": "node --experimental-strip-types ./scripts/smoke-test.mjs",
+    "seed:countries": "node --experimental-strip-types ./scripts/seed-countries.mjs"
   },
   "dependencies": {
+    "countries-list": "3.4.1",
     "pg": "8.23.1"
   },
   "devDependencies": {

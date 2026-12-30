@@ -15,6 +15,7 @@
     "db:migrate": "npm run migrate --workspace @gia/database",
     "db:status": "npm run migration-status --workspace @gia/database",
     "db:test": "npm run smoke-test --workspace @gia/database",
+    "db:seed:countries": "npm run seed:countries --workspace @gia/database",
     "validate:docs": "python3 scripts/validate_docs.py",
     "validate:app": "node scripts/validate_app.mjs",
     "wikidata:preview": "npm run wikidata:preview --workspace @gia/worker --",
