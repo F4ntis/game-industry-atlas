@@ -311,10 +311,16 @@ function settingsView() {
     (state.healthStatusCode?" · HTTP "+state.healthStatusCode:"");
   const databaseDetail=diagnostics.databaseStatus==="connected"
     ? [state.health?.database?.postgresVersion,state.health?.database?.postgisVersion].filter(Boolean).join(" · ")||"PostgreSQL and PostGIS are responding."
-    : "PostgreSQL and PostGIS status reported by the backend.";
+    : diagnostics.databaseStatus==="unavailable"
+      ? "The backend responded but could not connect to PostgreSQL."
+      : diagnostics.databaseStatus==="not_configured"
+        ? "DATABASE_URL is not configured in the backend environment."
+        : "Connect to the backend to retrieve database status.";
   const providerDetail=diagnostics.ggDealsStatus==="configured"
     ? "The server reports the GG.deals provider key is present. The key is not shared with this client."
-    : "Configure GG_DEALS_API_KEY in the backend hosting environment.";
+    : diagnostics.ggDealsStatus==="not_configured"
+      ? "GG_DEALS_API_KEY is missing from the backend environment."
+      : "Provider status is unknown until the backend health endpoint responds.";
   const checkedAt=state.healthCheckedAt
     ? new Date(state.healthCheckedAt).toLocaleString()
     : "Never";
