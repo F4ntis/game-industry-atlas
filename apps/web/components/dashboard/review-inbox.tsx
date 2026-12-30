@@ -140,6 +140,10 @@ export function ReviewInbox() {
     setCandidates([]);
     setPagination({ page: 1, pageSize: 20, total: 0, totalPages: 0 });
     setNotes({});
+    setOrganizationQueries({});
+    setOrganizationResults({});
+    setSelectedOrganizations({});
+    setSearchingOrganizationId(null);
     setError(null);
     setNotice(null);
   }
@@ -152,6 +156,12 @@ export function ReviewInbox() {
     }
     setSearchingOrganizationId(candidate.id);
     setError(null);
+    setOrganizationResults((current) => ({ ...current, [candidate.id]: [] }));
+    setSelectedOrganizations((current) => {
+      const next = { ...current };
+      delete next[candidate.id];
+      return next;
+    });
     try {
       const results = await Promise.all(candidate.candidateRoles.map(async (role) => {
         const params = new URLSearchParams({ role, q: query, page: "1", pageSize: "10" });
