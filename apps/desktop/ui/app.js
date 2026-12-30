@@ -291,13 +291,45 @@ function pricesView() {
 function settingsItem(title,detail) {
   return '<div><strong>'+escapeHtml(title)+'</strong><span>'+escapeHtml(detail)+'</span></div>';
 }
+function diagnosticItem(title,status,detail) {
+  const labels={
+    connected:"Connected",configured:"Configured",not_configured:"Not configured",
+    unavailable:"Unavailable",degraded:"Degraded",unknown:"Not checked"
+  };
+  const color=status==="connected"||status==="configured"?"online":
+    status==="unavailable"||status==="degraded"?"offline":
+    status==="not_configured"?"warning":"unknown";
+  return '<div class="diagnostic-row"><div><strong>'+escapeHtml(title)+'</strong><small>'+escapeHtml(detail)+'</small></div><span class="diagnostic-state '+color+'">'+escapeHtml(labels[status]||"Unknown")+'</span></div>';
+}
 function settingsView() {
+  const diagnostics=buildBackendDiagnostics(state.health);
+  const apiStatus=!state.backendUrl?"not_configured":
+    state.health?diagnostics.apiStatus:
+    state.connectionError?"unavailable":"unknown";
+  const apiDetail=state.backendUrl||"No backend address has been saved.";
+  const databaseDetail=diagnostics.databaseStatus==="connected"
+    ? [state.health?.database?.postgresVersion,state.health?.database?.postgisVersion].filter(Boolean).join(" · ")||"PostgreSQL and PostGIS are responding."
+    : "PostgreSQL and PostGIS status reported by the backend.";
+  const providerDetail=diagnostics.ggDealsStatus==="configured"
+    ? "The server reports the GG.deals provider key is present. The key is not shared with this client."
+    : "Configure GG_DEALS_API_KEY in the backend hosting environment.";
+  const checkedAt=state.healthCheckedAt
+    ? new Date(state.healthCheckedAt).toLocaleString()
+    : "Never";
+  const latency=state.healthLatencyMs===null?"Not measured":state.healthLatencyMs+" ms";
   return heading("SYSTEM","Connection settings","Connect this desktop client to your separately hosted GIA backend. The API address is stored locally on this device.")+
     '<div class="settings-layout"><section class="settings-card"><h2>Backend API</h2><p>Use the HTTPS base URL of the deployed GIA Next.js backend, for example <code>https://api.example.com</code>. For local development, use <code>http://localhost:3000</code>.</p>'+
     '<form id="settings-form"><label class="input-label" for="backend-url">API base URL</label><input class="input" id="backend-url" name="backendUrl" type="url" autocomplete="url" spellcheck="false" placeholder="https://api.example.com" value="'+escapeHtml(state.backendUrl)+'">'+
     '<p class="field-help">Do not paste provider API keys, passwords or other secrets here. The GG.deals key belongs only in the backend hosting environment.</p>'+
     '<div class="settings-actions"><button class="button primary" type="submit">Save and connect</button><button class="button subtle" type="button" data-action="test-connection">Test connection</button><button class="button subtle" type="button" data-action="disconnect">Disconnect</button></div></form><div id="settings-message" style="margin-top:14px"></div></section>'+
-    '<section class="settings-card"><h2>Connection requirements</h2><div class="settings-list">'+
+    '<section class="settings-card"><div class="diagnostics-heading"><div><h2>Backend diagnostics</h2><p>Independent checks for the API, database and price provider.</p></div><button class="button subtle" type="button" data-action="run-diagnostics"'+(state.healthChecking?" disabled":"")+'>'+(state.healthChecking?"Checking…":"Run diagnostics")+'</button></div>'+
+      '<div class="diagnostics-list">'+
+        diagnosticItem("GIA API",apiStatus,apiDetail)+
+        diagnosticItem("PostgreSQL / PostGIS",diagnostics.databaseStatus,databaseDetail)+
+        diagnosticItem("GG.deals provider",diagnostics.ggDealsStatus,providerDetail)+
+      '</div><div class="diagnostics-meta"><div><span>Last checked</span><strong>'+escapeHtml(checkedAt)+'</strong></div><div><span>Response time</span><strong>'+escapeHtml(latency)+'</strong></div></div>'+
+      (state.connectionError?'<div class="notice error diagnostics-error">'+escapeHtml(state.connectionError)+'</div>':'')+
+    '</section><section class="settings-card requirements-card"><h2>Connection requirements</h2><div class="settings-list">'+
       settingsItem("Separate backend","The desktop product does not read the GitHub Pages snapshot or ship a private database.")+
       settingsItem("HTTPS and CORS","The backend must allow the Tauri desktop origins. Configure DESKTOP_ALLOWED_ORIGINS if your deployment uses a custom origin.")+
       settingsItem("Provider credentials","GG_DEALS_API_KEY must be configured on the server. It is never included in the desktop bundle or browser storage.")+
