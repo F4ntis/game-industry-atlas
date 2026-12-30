@@ -1,0 +1,48 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "GAME INDUSTRY ATLAS",
+  "version": "0.1.0",
+  "identifier": "com.f4ntis.gameindustryatlas",
+  "build": {
+    "frontendDist": "../../../site"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "GAME INDUSTRY ATLAS",
+        "width": 1500,
+        "height": 960,
+        "minWidth": 980,
+        "minHeight": 680,
+        "center": true,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' tauri: asset:; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; connect-src ipc: http://ipc.localhost https:; img-src 'self' asset: http://asset.localhost https: data: blob:; font-src 'self' data: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self';"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "category": "Business",
+    "shortDescription": "Explore the global video game industry.",
+    "longDescription": "A source-first atlas for exploring game studios, publishers, games, geography and industry intelligence.",
+    "publisher": "F4ntis",
+    "copyright": "GAME INDUSTRY ATLAS",
+    "icon": ["icons/icon.ico"],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "languages": ["English", "Polish"],
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
+      }
+    }
+  }
+}
