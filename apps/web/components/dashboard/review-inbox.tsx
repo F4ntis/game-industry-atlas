@@ -46,6 +46,9 @@ type Candidate = {
   publishedAt: string | null;
 };
 
+type OrganizationOption = { id: string; displayName: string; roles: string[]; slug: string | null; unitType: string; operatingStatus: string };
+type OrganizationSearchResponse = { data?: OrganizationOption[]; message?: string };
+
 type ApiResponse = {
   data?: Candidate[];
   pagination?: { page: number; pageSize: number; total: number; totalPages: number };
@@ -86,6 +89,10 @@ export function ReviewInbox() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [organizationQueries, setOrganizationQueries] = useState<Record<string, string>>({});
+  const [organizationResults, setOrganizationResults] = useState<Record<string, OrganizationOption[]>>({});
+  const [selectedOrganizations, setSelectedOrganizations] = useState<Record<string, OrganizationOption>>({});
+  const [searchingOrganizationId, setSearchingOrganizationId] = useState<string | null>(null);
 
   const loadCandidates = useCallback(async (activeToken: string, activeStatus: ReviewStatus, search: string, page = 1) => {
     setLoading(true);
@@ -137,6 +144,32 @@ export function ReviewInbox() {
     setNotice(null);
   }
 
+  async function searchExistingOrganizations(candidate: Candidate) {
+    const query = organizationQueries[candidate.id]?.trim() ?? "";
+    if (query.length < 2) {
+      setError("Enter at least two characters to search existing organizations.");
+      return;
+    }
+    setSearchingOrganizationId(candidate.id);
+    setError(null);
+    try {
+      const results = await Promise.all(candidate.candidateRoles.map(async (role) => {
+        const params = new URLSearchParams({ role, q: query, page: "1", pageSize: "10" });
+        const response = await fetch("/api/organizations?" + params.toString(), { cache: "no-store" });
+        const payload = await response.json() as OrganizationSearchResponse;
+        if (!response.ok) throw new Error(payload.message ?? "The organization directory could not be searched.");
+        return payload.data ?? [];
+      }));
+      const unique = new Map<string, OrganizationOption>();
+      for (const result of results) for (const organization of result) unique.set(organization.id, organization);
+      setOrganizationResults((current) => ({ ...current, [candidate.id]: [...unique.values()] }));
+    } catch (searchError) {
+      setError(searchError instanceof Error ? searchError.message : "The organization directory could not be searched.");
+    } finally {
+      setSearchingOrganizationId(null);
+    }
+  }
+
   async function decide(candidateId: string, reviewStatus: Decision) {
     const note = notes[candidateId]?.trim() ?? "";
     setBusyId(candidateId);
@@ -149,11 +182,26 @@ export function ReviewInbox() {
           "Content-Type": "application/json",
           Authorization: "Bearer " + token,
         },
-        body: JSON.stringify({ candidateId, reviewStatus, reviewNote: note || null }),
+        body: JSON.stringify({
+          candidateId,
+          reviewStatus,
+          reviewNote: note || null,
+          resolvedOrganizationUnitId: selectedOrganizations[candidateId]?.id ?? null,
+        }),
       });
       const payload = await response.json() as { data?: Candidate; message?: string };
       if (!response.ok) throw new Error(payload.message ?? "The review decision could not be saved.");
       setNotice("Review decision saved. The candidate remains outside the public directory.");
+      setSelectedOrganizations((current) => {
+        const next = { ...current };
+        delete next[candidateId];
+        return next;
+      });
+      setOrganizationResults((current) => {
+        const next = { ...current };
+        delete next[candidateId];
+        return next;
+      });
       setNotes((current) => {
         const next = { ...current };
         delete next[candidateId];
@@ -337,6 +385,47 @@ export function ReviewInbox() {
                     <div className="mt-4 border-t border-white/[0.06] pt-4">
                       <label htmlFor={"note-" + candidate.id} className="mb-1.5 block text-[9px] font-semibold tracking-wide text-zinc-600">REVIEW NOTE (OPTIONAL)</label>
                       <textarea id={"note-" + candidate.id} value={notes[candidate.id] ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [candidate.id]: event.target.value }))} maxLength={1000} rows={2} placeholder="Record what you checked or why this candidate should not be published…" className="w-full resize-y rounded-lg border border-white/[0.07] bg-[#09090b] px-3 py-2 text-[10px] leading-relaxed text-zinc-300 outline-none placeholder:text-zinc-700 focus:border-white/20" />
+                      <div className="mt-4 rounded-lg border border-white/[0.06] bg-[#0b0b0e] p-3">
+                        <div className="text-[9px] font-semibold tracking-wide text-zinc-500">LINK TO AN EXISTING ORGANIZATION (OPTIONAL)</div>
+                        <p className="mt-1 text-[9px] leading-relaxed text-zinc-600">Search by name before approving to avoid creating a duplicate studio or publisher record.</p>
+                        <div className="mt-2 flex gap-2">
+                          <input
+                            value={organizationQueries[candidate.id] ?? ""}
+                            onChange={(event) => setOrganizationQueries((current) => ({ ...current, [candidate.id]: event.target.value }))}
+                            onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchExistingOrganizations(candidate); } }}
+                            maxLength={100}
+                            placeholder="Organization name…"
+                            aria-label={"Search existing organization for " + candidate.canonicalName}
+                            className="h-8 min-w-0 flex-1 rounded-md border border-white/[0.07] bg-[#09090b] px-2.5 text-[10px] text-zinc-300 outline-none placeholder:text-zinc-700 focus:border-white/20"
+                          />
+                          <button type="button" disabled={searchingOrganizationId === candidate.id} onClick={() => void searchExistingOrganizations(candidate)} className="h-8 rounded-md border border-white/[0.08] px-3 text-[9px] text-zinc-300 hover:bg-white/[0.04] disabled:opacity-40">
+                            {searchingOrganizationId === candidate.id ? "Searching…" : "Search"}
+                          </button>
+                        </div>
+                        {selectedOrganizations[candidate.id] ? (
+                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-500/15 bg-emerald-500/[0.04] px-2.5 py-2">
+                            <span className="text-[10px] text-emerald-200/90">Selected: {selectedOrganizations[candidate.id].displayName}</span>
+                            <button type="button" onClick={() => setSelectedOrganizations((current) => {
+                              const next = { ...current }; delete next[candidate.id]; return next;
+                            })} className="text-[9px] text-zinc-500 underline underline-offset-2 hover:text-white">Clear selection</button>
+                          </div>
+                        ) : null}
+                        {(organizationResults[candidate.id] ?? []).length ? (
+                          <div className="mt-2 space-y-1">
+                            {(organizationResults[candidate.id] ?? []).map((organization) => (
+                              <button key={organization.id} type="button" onClick={() => setSelectedOrganizations((current) => ({ ...current, [candidate.id]: organization }))} className={"flex w-full items-center justify-between gap-3 rounded-md border px-2.5 py-2 text-left transition " + (selectedOrganizations[candidate.id]?.id === organization.id ? "border-emerald-500/25 bg-emerald-500/[0.06]" : "border-white/[0.05] bg-white/[0.015] hover:bg-white/[0.04]")}>
+                                <span className="min-w-0">
+                                  <span className="block truncate text-[10px] text-zinc-200">{organization.displayName}</span>
+                                  <span className="mt-0.5 block text-[8px] text-zinc-600">{organization.roles.join(" · ")} · {organization.unitType.replaceAll("_", " ")} · {organization.operatingStatus.replaceAll("_", " ")}</span>
+                                </span>
+                                <span className="shrink-0 text-[8px] text-zinc-500">{selectedOrganizations[candidate.id]?.id === organization.id ? "Selected" : "Select"}</span>
+                              </button>
+                            ))}
+                          </div>
+                        ) : organizationResults[candidate.id] ? (
+                          <p className="mt-2 text-[9px] text-zinc-600">No matching organization was found in the candidate&apos;s current roles.</p>
+                        ) : null}
+                      </div>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <button type="button" disabled={busyId === candidate.id} onClick={() => void decide(candidate.id, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] px-3 text-[10px] font-medium text-emerald-300/80 hover:bg-emerald-500/[0.1] disabled:opacity-50">
                           <Check className="size-3.5" /> Approve review
