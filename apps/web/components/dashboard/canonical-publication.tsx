@@ -215,7 +215,6 @@ export function CanonicalPublication() {
 
   function disconnect() {
     setConnected(false);
-    setToken("");
     setCandidates([]);
     setDrafts([]);
     setSelectedCandidate(null);
@@ -823,7 +822,7 @@ export function CanonicalPublication() {
                         </div>
                         <div className="flex flex-wrap justify-end gap-2">
                           <button type="button" disabled={busy} onClick={() => void reviewDraft(draft, "rejected")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-500/20 px-3 text-[10px] text-red-200/80 disabled:opacity-40"><XCircle className="size-3" /> Reject draft</button>
-                          <button type="button" disabled={busy || !reviewerLabel.trim()} onClick={() => void reviewDraft(draft, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.05] px-3 text-[10px] text-emerald-200/80 disabled:opacity-40"><ShieldCheck className="size-3" /> Approve draft</button>
+                          <button type="button" disabled={busy} onClick={() => void reviewDraft(draft, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.05] px-3 text-[10px] text-emerald-200/80 disabled:opacity-40"><ShieldCheck className="size-3" /> Approve draft</button>
                         </div>
                       </div>
                     ) : null}
