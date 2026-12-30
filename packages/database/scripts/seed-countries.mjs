@@ -21,7 +21,10 @@ function getInstalledDatasetVersion() {
     const packageFile = path.join(current, "package.json");
     if (existsSync(packageFile)) {
       const metadata = JSON.parse(readFileSync(packageFile, "utf8"));
-      if (metadata.name === "countries-list") return String(metadata.version);
+      if (
+        (metadata.name === "countries-list" || metadata.name === "countries") &&
+        typeof metadata.version === "string"
+      ) return metadata.version;
     }
     const parent = path.dirname(current);
     if (parent === current) break;
