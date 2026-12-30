@@ -4,7 +4,7 @@
 
 ### Added
 - Protected newsroom editorial workspace for evidence-linked drafts, manual approval, publication, rejection and withdrawal.
-- Transactional rights re-checks for approval/publication and an append-only editorial event history.
+- Transactional rights re-checks for approval/publication and an editorial event history.
 - API and dashboard documentation for the newsroom workflow, including shared-token security boundaries.
 
 ### Fixed
