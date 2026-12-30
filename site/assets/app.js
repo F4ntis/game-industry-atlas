@@ -611,12 +611,12 @@
     const sourcesActive = (snapshot.sources || []).filter((source) => source.status === "active").length;
     return `
       <div class="page-stack">
-        ${pageHeader("GLOBAL GAMING INDUSTRY", "Industry overview", "A connected view of the companies, games, markets and people behind the global gaming industry.", '<span class="chip"><span class="chip-dot"></span> Static data snapshot</span><span class="chip warning"><span class="chip-dot"></span> No live API</span>')}
+        ${pageHeader("GLOBAL GAMING INDUSTRY", "Industry overview", "A connected view of the companies, games, markets and people behind the global gaming industry.", '<span class="chip"><span class="chip-dot"></span> Snapshot + local data</span><span class="chip warning"><span class="chip-dot"></span> No live API</span>')}
         <section class="metrics-grid">
-          ${metric("COMPANIES INDEXED", organizations ? organizations.toLocaleString("en-US") : "—", organizations ? "Records in static snapshot" : "Awaiting verified records", "building")}
-          ${metric("GAMES IN LIBRARY", games ? games.toLocaleString("en-US") : "—", games ? "Records in static snapshot" : "Catalogue import not active", "games")}
-          ${metric("COUNTRIES COVERED", countries ? countries.toLocaleString("en-US") : "—", countries ? "Reference records loaded" : "Geography data not loaded", "countries")}
-          ${metric("ACTIVE SOURCES", String(sourcesActive), sourcesActive ? "Enabled source connectors" : "No scheduled sources", "sources")}
+          ${metric("COMPANIES IN WORKSPACE", organizations ? organizations.toLocaleString("en-US") : "—", organizations ? "Published and local entries" : "Add a local record to begin", "building")}
+          ${metric("GAMES IN WORKSPACE", games ? games.toLocaleString("en-US") : "—", games ? "Published and local entries" : "Add a local game record to begin", "games")}
+          ${metric("COUNTRIES IN WORKSPACE", countries ? countries.toLocaleString("en-US") : "—", countries ? "Published and local entries" : "Add a country record to begin", "countries")}
+          ${metric("SOURCES LISTED", String((snapshot.sources || []).length), "Published and local registry entries", "sources")}
         </section>
 
         <section class="content-grid">
@@ -787,7 +787,7 @@
         </section>
         ${mapMarkup}
         ${supportsFilters ? '<div class="directory-head"><div><div class="directory-title">Directory filters</div><div class="directory-count">Search and filter records from this device and the published snapshot.</div></div>' + filterMarkup + '</div>' : ""}
-        ${slug === "data-sources" ? '<div class="notice-panel">' + icon("info") + '<span>Source status reflects the snapshot file only. A source must pass its policy and rights review before being enabled for ingestion or public display.</span></div>' : ""}
+        ${slug === "data-sources" ? '<div class="notice-panel">' + icon("info") + '<span>This registry combines published source metadata with entries saved locally on this device. A local status label does not activate a connector or approve provider rights.</span></div>' : ""}
         ${slug === "explore" ? "" : tableMarkup(config, filtered, slug)}
       </div>`;
   }
