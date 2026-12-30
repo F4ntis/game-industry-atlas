@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.9.13] - 2026-12-30
+
+### Added
+- Protected JSON bulk import for up to 250 evidence-backed game-lineage rows, with server-side preview, duplicate/invalid detection and transactional pending-only commit.
+- Per-batch and per-row import audit records, plus self-declared submitter and reviewer labels with an explicit identity limitation.
+- Integration coverage for dry-run validation, duplicates, invalid self-relations, batch metadata and reviewer attribution.
+
+### Fixed
+- Extended migration and application validators for the ninth database migration.
+
 ## [0.9.12] - 2026-12-30
 
 ### Added
