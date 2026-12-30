@@ -362,6 +362,10 @@ async function checkConnection() {
   const requestId=requestGates.connection.next();
   const backendUrl=state.backendUrl;
   state.healthChecking=true;
+  state.health=null;
+  state.connectionError=null;
+  state.healthLatencyMs=null;
+  setConnectionStatus("warning","Checking backend","Requesting health status");
   const startedAt=performance.now();
   if (!backendUrl) {
     state.health=null;
@@ -674,6 +678,8 @@ document.addEventListener("click",async event=>{
     }
     if (action.dataset.action==="disconnect") {
       state.backendUrl=""; state.health=null; state.connectionError=null;
+      state.healthCheckedAt=null; state.healthLatencyMs=null; state.healthChecking=false;
+      requestGates.connection.invalidate();
       try { localStorage.removeItem(STORAGE_KEY); } catch {}
       setConnectionStatus("offline","Not connected","Configure API address");
       setView("overview");
@@ -681,10 +687,13 @@ document.addEventListener("click",async event=>{
     if (action.dataset.action==="run-diagnostics") {
       try {
         state.backendUrl=normalizeBackendUrl(document.getElementById("backend-url")?.value);
+        render();
         await checkConnection();
       } catch(error) {
         state.health=null;
         state.connectionError=error.message||"Invalid backend address.";
+        state.healthCheckedAt=new Date().toISOString();
+        state.healthLatencyMs=null;
         setConnectionStatus("offline","Connection failed","Check backend settings");
       }
       render();
@@ -692,6 +701,7 @@ document.addEventListener("click",async event=>{
     if (action.dataset.action==="test-connection") {
       try {
         state.backendUrl=normalizeBackendUrl(document.getElementById("backend-url")?.value);
+        render();
         const ok=await checkConnection();
         render();
         const target=document.getElementById("settings-message");
