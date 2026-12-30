@@ -30,6 +30,7 @@
 - [x] Dashboard review inbox with source claims, rights metadata, notes, filtering, pagination and one-time pending-candidate decisions.
 - [x] Integration tests for pending-candidate discovery, review decisions, preservation and duplicate decision rejection.
 - [x] PostgreSQL-backed data-source registry and ingestion activity query services.
+- [x] Protected source-governance workspace and API for disabled-by-default provider registration, human policy review, separate activation/deactivation and append-only decision history.
 - [x] Read-only data-source and ingestion-activity API routes with bounded query validation.
 - [x] Dashboard source health summary, source registry table and ingestion run history.
 - [x] Database integration coverage for operational source and ingestion read models.
