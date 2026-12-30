@@ -1,4 +1,4 @@
-import { buildCatalogueParams, buildPriceLookupParams, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, safeExternalUrl, safeGgDealsUrl } from "./core.js";
+import { buildCatalogueParams, buildCsv, buildPriceLookupParams, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, safeExternalUrl, safeGgDealsUrl } from "./core.js";
 
 const STORAGE_KEY = "gia.desktop.backendUrl";
 const PRICE_REGIONS = [
@@ -19,7 +19,7 @@ const navButtons = [...document.querySelectorAll("[data-view]")];
 const state = {
   view:"overview", backendUrl:readStoredUrl(), health:null, connectionError:null,
   games:{items:[],pagination:null}, developers:{items:[],pagination:null}, publishers:{items:[],pagination:null},
-  platforms:[], selectedPriceGames:[], priceRegion:"pl", query:"", page:1, filters:{status:"",country:"",platform:""}
+  platforms:[], selectedPriceGames:[], priceComparison:null, priceRegion:"pl", query:"", page:1, filters:{status:"",country:"",platform:""}
 };
 
 function readStoredUrl() {
@@ -180,9 +180,40 @@ function renderPriceComparison(selected,response,region) {
   }).join("");
   const found=results.length;
   const market=priceRegionLabel(region);
-  return '<section class="price-comparison"><div class="price-comparison-heading"><div><p class="eyebrow">GG.DEALS / '+escapeHtml(market.toUpperCase())+'</p><h2>Official-retail price comparison</h2><p>'+found+' of '+selected.length+' selected games returned price records. A missing result is not treated as a zero price.</p></div><span class="tag">AGGREGATED RETAIL</span></div>'+
+  return '<section class="price-comparison"><div class="price-comparison-heading"><div><p class="eyebrow">GG.DEALS / '+escapeHtml(market.toUpperCase())+'</p><h2>Official-retail price comparison</h2><p>'+found+' of '+selected.length+' selected games returned price records. A missing result is not treated as a zero price.</p></div><div class="price-comparison-header-actions"><span class="tag">AGGREGATED RETAIL</span><button class="button subtle" type="button" data-action="export-price-comparison">Export CSV</button></div></div>'+
     '<div class="table-wrap"><table class="data-table"><thead><tr><th>Game</th><th>Availability</th><th>Current lowest retail</th><th>Historical retail low</th><th>Source</th></tr></thead><tbody>'+
     rows+'</tbody></table></div><p class="price-comparison-note">Prices represent GG.deals’ aggregated lowest official-retail offer for '+escapeHtml(market)+'. They do not identify separate Steam, GOG or Epic prices, and keyshop offers are excluded.</p></section>';
+}
+
+function exportPriceComparison() {
+  const comparison=state.priceComparison;
+  if (!comparison) return;
+  const byGameId=new Map((comparison.response.data||[]).map(item=>[item.gameId,item]));
+  const market=priceRegionLabel(comparison.region);
+  const rows=[
+    ["Game","Availability","Current lowest official retail","Historical official retail low","Currency","Market","Source"],
+    ...comparison.selected.map(game=>{
+      const item=byGameId.get(game.id);
+      if (!item) return [game.title,"No price data","","","",market,""];
+      return [
+        item.title||game.title,"Official retail",
+        item.currentRetailPrice??"",item.historicalRetailPrice??"",
+        item.currency||"",market,safeGgDealsUrl(item.ggDealsUrl)||""
+      ];
+    })
+  ];
+  const csv=buildCsv(rows);
+  if (!csv) return;
+  const blob=new Blob([String.fromCharCode(0xFEFF),csv],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+  link.href=url;
+  link.download="gia-price-comparison-"+comparison.region+"-"+new Date().toISOString().slice(0,10)+".csv";
+  link.hidden=true;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
 async function compareSelectedPrices() {
@@ -190,6 +221,7 @@ async function compareSelectedPrices() {
   const target=document.getElementById("price-result");
   const button=document.getElementById("compare-selected-prices");
   if (!target || !selected.length) return;
+  state.priceComparison=null;
   const requestId=requestGates.price.next();
   const requestedView=state.view;
   if (button) button.disabled=true;
@@ -198,6 +230,7 @@ async function compareSelectedPrices() {
     const params=buildPriceLookupParams(selected.map(game=>game.id),state.priceRegion);
     const response=await apiRequest("/api/desktop/prices?"+params.toString());
     if (!requestGates.price.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
+    state.priceComparison={selected,response,region:state.priceRegion};
     target.innerHTML=renderPriceComparison(selected,response,state.priceRegion);
   } catch(error) {
     if (!requestGates.price.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
@@ -500,6 +533,7 @@ async function showProfile(kind,identifier,button) {
 async function showPrice(gameId,title,button) {
   const target=document.getElementById("price-result");
   if (!target) return;
+  state.priceComparison=null;
   const requestId=requestGates.price.next();
   const requestedView=state.view;
   if (button) button.disabled=true;
@@ -529,6 +563,7 @@ async function showPrice(gameId,title,button) {
 function setView(view) {
   if (!["overview","games","developers","publishers","prices","settings"].includes(view)) return;
   state.selectedPriceGames=[];
+  state.priceComparison=null;
   requestGates.directory.invalidate();
   requestGates.profile.invalidate();
   requestGates.price.invalidate();
@@ -574,8 +609,10 @@ document.addEventListener("click",async event=>{
     if (action.dataset.action==="settings") setView("settings");
     if (action.dataset.action==="retry-directory") loadDirectory(state.view==="prices"?"prices":state.view, state.page);
     if (action.dataset.action==="retry-price-comparison") compareSelectedPrices();
+    if (action.dataset.action==="export-price-comparison") exportPriceComparison();
     if (action.dataset.action==="clear-price-selection") {
       state.selectedPriceGames=[];
+      state.priceComparison=null;
       requestGates.price.invalidate();
       const result=document.getElementById("price-result");
       if (result) result.innerHTML="";
@@ -618,6 +655,7 @@ document.addEventListener("change",event=>{
   if (regionSelect) {
     if (PRICE_REGIONS.some(([code])=>code===regionSelect.value)) {
       state.priceRegion=regionSelect.value;
+      state.priceComparison=null;
       requestGates.price.invalidate();
       const result=document.getElementById("price-result");
       if (result) result.innerHTML="";
@@ -640,6 +678,7 @@ document.addEventListener("change",event=>{
   } else if (!checkbox.checked && existing>=0) {
     state.selectedPriceGames.splice(existing,1);
   }
+  state.priceComparison=null;
   requestGates.price.invalidate();
   const result=document.getElementById("price-result");
   if (result) result.innerHTML="";
@@ -654,6 +693,7 @@ document.addEventListener("submit",event=>{
     state.query=String(formData.get("q")||"").trim();
     if (state.view==="prices") {
       state.selectedPriceGames=[];
+      state.priceComparison=null;
       const result=document.getElementById("price-result");
       if (result) result.innerHTML="";
     }
