@@ -139,7 +139,11 @@
           ? [["ISO alpha-2", "isoAlpha2"], ["ISO alpha-3", "isoAlpha3"], ["Region", "regionName"]]
           : section === "cities"
             ? [["Country ISO code", "countryCode"], ["Administrative area", "regionName"], ["Latitude", "latitude"], ["Longitude", "longitude"]]
-            : [["Source URL", "sourceUrl"], ["Notes", "notes"]];
+            : section === "data-sources"
+              ? [["Connector category", "category"], ["Rights / licence", "rights"], ["Last sync", "lastSyncAt"], ["Health status", "status"]]
+              : section === "data-activity"
+                ? [["Started at", "startedAt"], ["Records seen", "recordsSeen"], ["Status", "status"]]
+                : [["Source URL", "sourceUrl"], ["Notes", "notes"]];
     extras.forEach(([label, name]) => metadataGrid.appendChild(makeInput(
       label, name, record?.[name] ?? "", name === "websiteUrl" || name === "sourceUrl" ? "https://…" : ""
     )));
@@ -211,6 +215,18 @@
         next.cityName = name;
         next.countryName = cells[1] === "Not disclosed" ? null : cells[1];
         next.countryCode = meta.countryCode || null;
+        next.latitude = meta.latitude ? Number(meta.latitude) : null;
+        next.longitude = meta.longitude ? Number(meta.longitude) : null;
+      } else if (section === "data-sources") {
+        next.category = meta.category || (cells[1] === "Not disclosed" ? null : cells[1]);
+        next.rights = meta.rights || (cells[2] === "Not disclosed" ? null : cells[2]);
+        next.lastSyncAt = meta.lastSyncAt || (cells[3] === "Not disclosed" ? null : cells[3]);
+        next.status = meta.status ? meta.status.toLowerCase().replaceAll(" ", "_") : (cells[4] === "Not disclosed" ? "not_configured" : cells[4].toLowerCase().replaceAll(" ", "_"));
+      } else if (section === "data-activity") {
+        next.source = cells[1] === "Not disclosed" ? name : cells[1];
+        next.startedAt = meta.startedAt || (cells[2] === "Not disclosed" ? null : cells[2]);
+        next.recordsSeen = meta.recordsSeen ? Number(meta.recordsSeen) : (Number(cells[3]) || 0);
+        next.status = meta.status ? meta.status.toLowerCase().replaceAll(" ", "_") : (cells[4] === "Not disclosed" ? "queued" : cells[4].toLowerCase().replaceAll(" ", "_"));
       }
 
       const result = record
