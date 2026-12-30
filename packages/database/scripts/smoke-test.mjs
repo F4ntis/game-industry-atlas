@@ -401,7 +401,7 @@ try {
   const financials = await listFinancialObservations({ query: "revenue" }, client);
   assert.equal(financials.total, 1, "Financial observations should require allowed evidence and redistribution");
   assert.equal(financials.items[0]?.entityName, "Synthetic Test Legal Entity Ltd");
-  assert.equal(financials.items[0]?.valueNumeric, "100000");
+  assert.equal(financials.items[0]?.valueNumeric, "100000.000000");
   assert.equal(financials.items[0]?.currencyCode, "USD");
 
   const marketSecurities = await listMarketSecurities({ query: "GIA" }, client);
