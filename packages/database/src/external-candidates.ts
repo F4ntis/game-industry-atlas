@@ -29,6 +29,7 @@ export class ExternalEntityCandidateError extends Error {
 
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 const EXTERNAL_ID_PATTERN = /^[1-9][0-9]{0,15}$/;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function validateCandidate(candidate: ExternalEntityCandidateInput) {
   if (!["game", "organization_unit"].includes(candidate.entityKind)) {
