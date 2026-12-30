@@ -101,6 +101,9 @@ Local records are stored in the browser or desktop WebView storage. They are **n
 
 ## Current availability and scope
 
+The repository is versioned **1.0.0**. Production and release activation gates are listed in the [1.0.0 release checklist](docs/engineering/RELEASE_1_0_CHECKLIST.md); the published Windows binary and public data publisher do not become 1.0.0 automatically when the source manifests are bumped.
+
+
 The following distinction is important: the repository contains server-side application and data-management foundations, but the public GitHub Pages and Windows builds are static clients.
 
 | Component | Current state |
