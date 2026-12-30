@@ -40,7 +40,7 @@
       "types": "./src/external-candidates.ts",
       "default": "./src/external-candidates.ts"
     },
-    "./external-publication": {
+    "./source-governance": {\n      "types": "./src/source-governance.ts",\n      "default": "./src/source-governance.ts"\n    },\n    "./external-publication": {
       "types": "./src/external-publication.ts",
       "default": "./src/external-publication.ts"
     }
