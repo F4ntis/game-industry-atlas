@@ -536,6 +536,25 @@ try {
     "The candidate's own IGDB evidence must not be sufficient to link it to a canonical entity.",
   );
 
+  await client.query(
+    "UPDATE gia.data_sources SET enabled = false WHERE id = $1::uuid",
+    [igdbSourceId],
+  );
+  await assert.rejects(
+    () => linkExternalEntityCandidateOnClient(client, {
+      candidateId: igdbCandidateId,
+      canonicalEntityId: gameId,
+      evidenceRecordId: gameLinkEvidenceId,
+      reviewerLabel: "CI disabled source linker",
+    }),
+    (error) => error?.code === "candidate_source_blocked",
+    "Canonical linking must stop if the candidate's provider source is disabled.",
+  );
+  await client.query(
+    "UPDATE gia.data_sources SET enabled = true WHERE id = $1::uuid",
+    [igdbSourceId],
+  );
+
   const reviewedGameLink = await linkExternalEntityCandidateOnClient(client, {
     candidateId: igdbCandidateId,
     canonicalEntityId: gameId,
