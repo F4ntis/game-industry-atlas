@@ -27,6 +27,17 @@ type ReviewItem = {
   sourcePolicyReviewed: boolean;
 };
 
+type GameOption = { id: string; title: string; slug: string | null };
+type EvidenceOption = {
+  id: string;
+  evidenceUrl: string;
+  rightsStatus: string;
+  sourceName: string;
+  sourceEnabled: boolean;
+  redistributionStatus: string;
+  sourcePolicyReviewed: boolean;
+};
+
 type ApiPayload<T> = { data?: T; message?: string };
 
 const RELATION_OPTIONS: { value: RelationKind; label: string }[] = [
@@ -61,6 +72,16 @@ export function GameLineageReview() {
   const [evidenceRecordId, setEvidenceRecordId] = useState("");
   const [relationKind, setRelationKind] = useState<RelationKind>("sequel");
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  const [sourceGameQuery, setSourceGameQuery] = useState("");
+  const [targetGameQuery, setTargetGameQuery] = useState("");
+  const [sourceGameResults, setSourceGameResults] = useState<GameOption[]>([]);
+  const [targetGameResults, setTargetGameResults] = useState<GameOption[]>([]);
+  const [selectedSourceGame, setSelectedSourceGame] = useState<GameOption | null>(null);
+  const [selectedTargetGame, setSelectedTargetGame] = useState<GameOption | null>(null);
+  const [evidenceQuery, setEvidenceQuery] = useState("");
+  const [evidenceResults, setEvidenceResults] = useState<EvidenceOption[]>([]);
+  const [selectedEvidence, setSelectedEvidence] = useState<EvidenceOption | null>(null);
+  const [lookupBusy, setLookupBusy] = useState<string | null>(null);
 
   async function load(nextToken = token) {
     if (!nextToken) return;
@@ -97,14 +118,75 @@ export function GameLineageReview() {
     setToken("");
     setItems([]);
     setReviewNotes({});
+    setSourceGameQuery("");
+    setTargetGameQuery("");
+    setSourceGameResults([]);
+    setTargetGameResults([]);
+    setSelectedSourceGame(null);
+    setSelectedTargetGame(null);
+    setEvidenceQuery("");
+    setEvidenceResults([]);
+    setSelectedEvidence(null);
+    setSourceGameId("");
+    setTargetGameId("");
+    setEvidenceRecordId("");
     setError(null);
     setNotice(null);
+  }
+
+  async function searchGames(side: "source" | "target") {
+    const query = (side === "source" ? sourceGameQuery : targetGameQuery).trim();
+    if (query.length < 2) {
+      setError("Enter at least two characters to search games.");
+      return;
+    }
+    setLookupBusy(side);
+    setError(null);
+    try {
+      const params = new URLSearchParams({ lookup: "games", q: query });
+      const response = await fetch("/api/game-lineage?" + params.toString(), {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store",
+      });
+      const payload = await response.json() as ApiPayload<GameOption[]>;
+      if (!response.ok) throw new Error(payload.message ?? "The game directory could not be searched.");
+      if (side === "source") setSourceGameResults(payload.data ?? []);
+      else setTargetGameResults(payload.data ?? []);
+    } catch (searchError) {
+      setError(searchError instanceof Error ? searchError.message : "The game directory could not be searched.");
+    } finally {
+      setLookupBusy(null);
+    }
+  }
+
+  async function searchEvidence() {
+    const query = evidenceQuery.trim();
+    if (query.length < 2) {
+      setError("Enter at least two characters to search evidence.");
+      return;
+    }
+    setLookupBusy("evidence");
+    setError(null);
+    try {
+      const params = new URLSearchParams({ lookup: "evidence", q: query });
+      const response = await fetch("/api/game-lineage?" + params.toString(), {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store",
+      });
+      const payload = await response.json() as ApiPayload<EvidenceOption[]>;
+      if (!response.ok) throw new Error(payload.message ?? "Evidence records could not be searched.");
+      setEvidenceResults(payload.data ?? []);
+    } catch (searchError) {
+      setError(searchError instanceof Error ? searchError.message : "Evidence records could not be searched.");
+    } finally {
+      setLookupBusy(null);
+    }
   }
 
   async function createRelation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (![sourceGameId, targetGameId, evidenceRecordId].every((value) => UUID_PATTERN.test(value.trim()))) {
-      setError("Source game, target game and evidence record must be valid UUIDs.");
+      setError("Select both games and an evidence record from the search results.");
       return;
     }
     if (sourceGameId.trim() === targetGameId.trim()) {
@@ -134,6 +216,15 @@ export function GameLineageReview() {
       setSourceGameId("");
       setTargetGameId("");
       setEvidenceRecordId("");
+      setSourceGameQuery("");
+      setTargetGameQuery("");
+      setEvidenceQuery("");
+      setSourceGameResults([]);
+      setTargetGameResults([]);
+      setEvidenceResults([]);
+      setSelectedSourceGame(null);
+      setSelectedTargetGame(null);
+      setSelectedEvidence(null);
       await load();
     } catch (createError) {
       setError(createError instanceof Error ? createError.message : "The game relationship could not be created.");
@@ -242,24 +333,104 @@ export function GameLineageReview() {
               </button>
             </div>
             <form onSubmit={createRelation} className="mt-4 grid gap-3 md:grid-cols-2">
-              <label className="space-y-1.5 text-[10px] text-zinc-500">
-                Source game UUID
-                <input value={sourceGameId} onChange={(event) => setSourceGameId(event.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#08080b] px-3 font-mono text-[10px] text-zinc-200 outline-none focus:border-white/20" />
-              </label>
-              <label className="space-y-1.5 text-[10px] text-zinc-500">
-                Target game UUID
-                <input value={targetGameId} onChange={(event) => setTargetGameId(event.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#08080b] px-3 font-mono text-[10px] text-zinc-200 outline-none focus:border-white/20" />
-              </label>
+              <div className="space-y-2 text-[10px] text-zinc-500">
+                <label htmlFor="source-game-search">Source game</label>
+                <div className="flex gap-2">
+                  <input id="source-game-search" value={sourceGameQuery} onChange={(event) => {
+                    setSourceGameQuery(event.target.value);
+                    setSelectedSourceGame(null);
+                    setSourceGameId("");
+                    setSourceGameResults([]);
+                  }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchGames("source"); } }} placeholder="Search title…" className="h-9 min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none focus:border-white/20" />
+                  <button type="button" onClick={() => void searchGames("source")} disabled={lookupBusy === "source"} className="h-9 rounded-lg border border-white/[0.1] px-3 text-[10px] text-zinc-300 disabled:opacity-40">{lookupBusy === "source" ? "…" : "Search"}</button>
+                </div>
+                {selectedSourceGame ? (
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.04] px-3 py-2 text-emerald-200/90">
+                    <span className="truncate">{selectedSourceGame.title}</span>
+                    <button type="button" onClick={() => { setSelectedSourceGame(null); setSourceGameId(""); }} className="text-[9px] text-zinc-500 underline">Clear</button>
+                  </div>
+                ) : sourceGameResults.length ? (
+                  <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-white/[0.06] bg-[#08080b] p-1">
+                    {sourceGameResults.map((game) => (
+                      <button key={game.id} type="button" onClick={() => {
+                        setSelectedSourceGame(game); setSourceGameId(game.id); setSourceGameQuery(game.title); setSourceGameResults([]);
+                      }} className="block w-full rounded-md px-2 py-2 text-left text-[10px] text-zinc-300 hover:bg-white/[0.05]">
+                        {game.title}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="space-y-2 text-[10px] text-zinc-500">
+                <label htmlFor="target-game-search">Target game</label>
+                <div className="flex gap-2">
+                  <input id="target-game-search" value={targetGameQuery} onChange={(event) => {
+                    setTargetGameQuery(event.target.value);
+                    setSelectedTargetGame(null);
+                    setTargetGameId("");
+                    setTargetGameResults([]);
+                  }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchGames("target"); } }} placeholder="Search title…" className="h-9 min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none focus:border-white/20" />
+                  <button type="button" onClick={() => void searchGames("target")} disabled={lookupBusy === "target"} className="h-9 rounded-lg border border-white/[0.1] px-3 text-[10px] text-zinc-300 disabled:opacity-40">{lookupBusy === "target" ? "…" : "Search"}</button>
+                </div>
+                {selectedTargetGame ? (
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.04] px-3 py-2 text-emerald-200/90">
+                    <span className="truncate">{selectedTargetGame.title}</span>
+                    <button type="button" onClick={() => { setSelectedTargetGame(null); setTargetGameId(""); }} className="text-[9px] text-zinc-500 underline">Clear</button>
+                  </div>
+                ) : targetGameResults.length ? (
+                  <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-white/[0.06] bg-[#08080b] p-1">
+                    {targetGameResults.map((game) => (
+                      <button key={game.id} type="button" onClick={() => {
+                        setSelectedTargetGame(game); setTargetGameId(game.id); setTargetGameQuery(game.title); setTargetGameResults([]);
+                      }} className="block w-full rounded-md px-2 py-2 text-left text-[10px] text-zinc-300 hover:bg-white/[0.05]">
+                        {game.title}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+
               <label className="space-y-1.5 text-[10px] text-zinc-500">
                 Relationship kind (describes target relative to source)
                 <select value={relationKind} onChange={(event) => setRelationKind(event.target.value as RelationKind)} className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none">
                   {RELATION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
               </label>
-              <label className="space-y-1.5 text-[10px] text-zinc-500">
-                Evidence record UUID
-                <input value={evidenceRecordId} onChange={(event) => setEvidenceRecordId(event.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#08080b] px-3 font-mono text-[10px] text-zinc-200 outline-none focus:border-white/20" />
-              </label>
+
+              <div className="space-y-2 text-[10px] text-zinc-500">
+                <label htmlFor="lineage-evidence-search">Evidence record</label>
+                <div className="flex gap-2">
+                  <input id="lineage-evidence-search" value={evidenceQuery} onChange={(event) => {
+                    setEvidenceQuery(event.target.value);
+                    setSelectedEvidence(null);
+                    setEvidenceRecordId("");
+                    setEvidenceResults([]);
+                  }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchEvidence(); } }} placeholder="Search evidence URL or source note…" className="h-9 min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none focus:border-white/20" />
+                  <button type="button" onClick={() => void searchEvidence()} disabled={lookupBusy === "evidence"} className="h-9 rounded-lg border border-white/[0.1] px-3 text-[10px] text-zinc-300 disabled:opacity-40">{lookupBusy === "evidence" ? "…" : "Search"}</button>
+                </div>
+                {selectedEvidence ? (
+                  <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.04] px-3 py-2 text-[10px] text-emerald-200/90">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate">{selectedEvidence.sourceName} · {selectedEvidence.rightsStatus}</span>
+                      <button type="button" onClick={() => { setSelectedEvidence(null); setEvidenceRecordId(""); }} className="text-[9px] text-zinc-500 underline">Clear</button>
+                    </div>
+                    <div className="mt-1 break-all text-[9px] text-zinc-500">{selectedEvidence.evidenceUrl}</div>
+                  </div>
+                ) : evidenceResults.length ? (
+                  <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-white/[0.06] bg-[#08080b] p-1">
+                    {evidenceResults.map((evidence) => (
+                      <button key={evidence.id} type="button" onClick={() => {
+                        setSelectedEvidence(evidence); setEvidenceRecordId(evidence.id); setEvidenceQuery(evidence.evidenceUrl); setEvidenceResults([]);
+                      }} className="block w-full rounded-md px-2 py-2 text-left hover:bg-white/[0.05]">
+                        <span className="block text-[10px] text-zinc-300">{evidence.sourceName} · {evidence.rightsStatus}</span>
+                        <span className="mt-0.5 block truncate text-[9px] text-zinc-600">{evidence.evidenceUrl}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+
               <div className="flex items-center justify-between gap-3 md:col-span-2">
                 <p className="text-[10px] text-zinc-600">Approval is a separate step and re-checks source/evidence redistribution rights.</p>
                 <button type="submit" disabled={busyId === "create"} className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/[0.12] bg-white/[0.04] px-3 text-xs text-white hover:bg-white/[0.08] disabled:opacity-40">
