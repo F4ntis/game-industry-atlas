@@ -31,6 +31,7 @@ Implemented:
 - read-only organization, game, country and city directories with search, ISO filtering and server-side pagination;
 - source-gated franchise graph, release calendar, awards archive, storefront terms, financial observations, listed securities, published newsroom, game updates and monthly report archive;
 - organization and game detail profiles linked from directory rows, with source evidence, credits, releases, franchises, approved sequel/prequel/remake/remaster lineage and city-level public locations;
+- protected game-lineage review page with game/evidence search, pending moderation and source-rights approval checks;
 - country/city reference statistics use the map's same evidence and redistribution gates for public locations;
 - PostgreSQL-backed source registry and ingestion activity dashboard, with read-only APIs and sensitive diagnostic fields excluded;
 - Industry intelligence query services keep measurement types, market-feed timing and source/licence requirements explicit;
@@ -44,7 +45,7 @@ Implemented:
 - separate transactional publication of approved candidates, with rights checks, Wikidata identifier linking, minimal canonical organization creation and an audit trail;
 - optional, source-approved ISO country reference import from a pinned MIT dataset, with versioned evidence, field provenance and safe repeat imports.
 
-Not yet implemented: game imports, official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, scheduled worker orchestration, full user accounts and role management, editorial publishing tools, automated monthly report generation and production backups.
+Not yet implemented: verified game imports, official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, additional connector scheduling, full user accounts and role management, reviewer identity/audit attribution, bulk game-lineage import, automated monthly report generation and production backups.
 
 ## Run locally
 
