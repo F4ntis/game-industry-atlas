@@ -69,7 +69,8 @@ The `.github/workflows/pages.yml` workflow:
 3. validates local references, dashboard routes, accessibility basics, CSS, snapshot JSON and sitemap;
 4. runs `node --check` on the browser application;
 5. uploads `site/` as a Pages artifact;
-6. deploys on pushes to `main`, never on pull requests.
+6. checks whether a Pages site is configured, warning and skipping deployment when it is not;
+7. deploys on pushes or manual workflow runs from `main` when Pages is enabled, never on pull requests.
 
 The workflow uses pinned official GitHub Pages Actions and least-privilege job permissions. Before deployment it checks the repository's Pages REST endpoint: an enabled site proceeds to configuration and deployment, a missing site (HTTP 404) produces a clear Actions warning and skips only the deploy steps, and other API failures still fail the job. The static-site build and artifact validation remain independent of whether Pages has been enabled.
 
