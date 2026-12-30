@@ -483,6 +483,13 @@ try {
   assert.ok(organizationProfile.roles.includes("developer"));
   assert.equal(organizationProfile.locations.length, 1, "Only public, rights-cleared, reviewed office locations should appear");
   assert.equal(organizationProfile.locations[0]?.cityName, "Synthetic Test City");
+  assert.equal("address" in (organizationProfile.locations[0] ?? {}), false, "Public profile must not expose street addresses");
+  assert.equal("coordinates" in (organizationProfile.locations[0] ?? {}), false, "Public profile must not expose exact coordinates");
+  assert.equal(
+    await getOrganizationProfile("synthetic-test-studio", "publisher", client),
+    null,
+    "Developer profile route must not expose an organization without the publisher role",
+  );
   assert.equal(organizationProfile.gameCredits.length, 1);
   assert.equal(organizationProfile.gameCredits[0]?.gameTitle, "Synthetic CI Game");
 
