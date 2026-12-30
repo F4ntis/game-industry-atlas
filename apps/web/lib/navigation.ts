@@ -18,6 +18,7 @@ import {
   Newspaper,
   Network,
   ShoppingBag,
+  ShieldCheck,
   Trophy,
   type LucideIcon,
 } from "lucide-react";
@@ -70,6 +71,7 @@ export const navigationGroups: NavigationGroup[] = [
     label: "SYSTEM",
     items: [
       { label: "Data sources", href: "/data-sources", icon: Database, description: "Connectors, provenance and freshness" },
+      { label: "Source governance", href: "/source-governance", icon: ShieldCheck, description: "Register sources and review rights before connector activation" },
       { label: "Data activity", href: "/data-activity", icon: Activity, description: "Imports, validation and review queue" },
       { label: "Review inbox", href: "/review-inbox", icon: ClipboardCheck, description: "Verify organization candidates before publication" },
       { label: "External entity review", href: "/external-entity-review", icon: ListChecks, description: "Moderate IGDB game and company research candidates" },
