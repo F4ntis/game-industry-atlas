@@ -79,8 +79,11 @@ function mergeOrganizations(developers, publishers) {
 }
 
 function sourceStatus(source) {
-  if (source.enabled && source.redistributionStatus === "allowed") return "active";
-  if (source.redistributionStatus !== "allowed") return "review_required";
+  const policyCleared = source.redistributionStatus === "allowed"
+    && Boolean(source.policyReviewedAt)
+    && (!source.attributionRequired || Boolean(source.attributionText?.trim()));
+  if (source.enabled && policyCleared) return "active";
+  if (!policyCleared) return "review_required";
   return "not_configured";
 }
 
@@ -115,7 +118,8 @@ async function buildSnapshot() {
   const publicSourceKeys = new Set(sourceRows
     .filter((source) => source.enabled
       && source.redistributionStatus === "allowed"
-      && Boolean(source.policyReviewedAt))
+      && Boolean(source.policyReviewedAt)
+      && (!source.attributionRequired || Boolean(source.attributionText?.trim())))
     .map((source) => source.sourceKey));
   const publicActivity = activityResult.items
     .filter((row) => publicSourceKeys.has(row.sourceKey))
