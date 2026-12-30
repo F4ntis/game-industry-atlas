@@ -608,7 +608,7 @@ export async function publishApprovedImportCandidateOnClient(
     "INSERT INTO gia.entity_change_events " +
     "(entity_kind, entity_id, change_kind, field_path, new_value, source_evidence_id, actor_kind) " +
     "VALUES ('organization_unit', $1::uuid, $2, $3, " +
-    "jsonb_build_object('candidateId', $4::uuid, 'sourceExternalId', $5, 'action', $6), $7::uuid, 'human')",
+    "jsonb_build_object('candidateId', $4::uuid, 'sourceExternalId', $5::text, 'action', $6), $7::uuid, 'human')",
     [
       organizationUnitId,
       action === "created" ? "created" : "relationship_added",
