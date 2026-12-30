@@ -37,9 +37,19 @@ try {
   );
   assert.deepEqual(
     migrations.rows.map((row) => row.migration_id),
-    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql", "010_igdb_discovery_candidates.sql", "011_external_entity_candidate_review_audit.sql", "012_external_entity_candidate_canonical_links.sql", "013_external_entity_candidate_canonical_publication.sql", "014_data_source_policy_governance.sql", "015_official_page_discovery.sql", "016_official_field_proposals.sql", "017_user_accounts_and_roles.sql", "018_news_editorial_actor_identity.sql", "019_wikidata_candidate_review_identity.sql"],
+    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql", "010_igdb_discovery_candidates.sql", "011_external_entity_candidate_review_audit.sql", "012_external_entity_candidate_canonical_links.sql", "013_external_entity_candidate_canonical_publication.sql", "014_data_source_policy_governance.sql", "015_official_page_discovery.sql", "016_official_field_proposals.sql", "017_user_accounts_and_roles.sql", "018_news_editorial_actor_identity.sql", "019_wikidata_candidate_review_identity.sql", "020_api_usage_buckets.sql"],
     "Core, source-import, official field proposal, user access, newsroom identity and Wikidata review identity migrations must be applied",
   );
+
+  const { reserveGgDealsUsage } = await import("../src/api-usage.ts");
+  const usageSubjectHash = "ab".repeat(32);
+  const firstUsageReservation = await reserveGgDealsUsage(6, usageSubjectHash, client);
+  const secondUsageReservation = await reserveGgDealsUsage(5, usageSubjectHash, client);
+  assert.equal(firstUsageReservation.allowed, true, "The client usage quota must allow its first reservation.");
+  assert.equal(firstUsageReservation.remaining.clientMinute, 4, "The first reservation must reduce the client minute quota.");
+  assert.equal(secondUsageReservation.allowed, false, "The client usage quota must reject reservations above its minute limit.");
+  assert.equal(secondUsageReservation.remaining.clientMinute, 0, "A rejected request must report no remaining client minute quota.");
+  assert.ok(secondUsageReservation.retryAfterSeconds > 0, "A rejected usage reservation must provide a retry interval.");
 
   const igdbSourceLookup = await client.query(
     "SELECT id::text, enabled, redistribution_status, policy_reviewed_at " +

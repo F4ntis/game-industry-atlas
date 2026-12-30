@@ -99,6 +99,7 @@ const requiredDatabaseFiles = [
   "src/import-candidates.ts",
   "src/operations.ts",
   "src/profiles.ts",
+  "src/api-usage.ts",
   "src/country-reference.ts",
   "src/game-lineage.ts",
   "src/newsroom-editorial.ts",
@@ -125,6 +126,7 @@ const requiredDatabaseFiles = [
   "migrations/017_user_accounts_and_roles.sql",
   "migrations/018_news_editorial_actor_identity.sql",
   "migrations/019_wikidata_candidate_review_identity.sql",
+  "migrations/020_api_usage_buckets.sql",
   "src/external-candidates.ts",
   "src/external-publication.ts",
   "src/source-governance.ts",
@@ -180,6 +182,11 @@ const requiredDesktopFiles = [
   "src-tauri/build.rs",
   "src-tauri/src/main.rs",
   "src-tauri/icons/icon.ico",
+  "ui/index.html",
+  "ui/app.css",
+  "ui/core.js",
+  "ui/app.js",
+  "test/core.test.mjs",
 ];
 const requiredWorkerFiles = [
   "package.json",
@@ -220,6 +227,7 @@ const workerPackage = JSON.parse(fs.readFileSync(path.join(worker, "package.json
 const desktopPackage = JSON.parse(fs.readFileSync(path.join(desktop, "package.json"), "utf8"));
 const desktopConfig = JSON.parse(fs.readFileSync(path.join(desktop, "src-tauri/tauri.conf.json"), "utf8"));
 const desktopCargo = fs.readFileSync(path.join(desktop, "src-tauri/Cargo.toml"), "utf8");
+const desktopHtml = fs.readFileSync(path.join(desktop, "ui/index.html"), "utf8");
 const desktopCargoLockPath = path.join(desktop, "src-tauri/Cargo.lock");
 const desktopCargoLock = fs.existsSync(desktopCargoLockPath)
   ? fs.readFileSync(desktopCargoLockPath, "utf8")
@@ -265,16 +273,24 @@ if (!workerPackage.scripts?.typecheck || !workerPackage.scripts?.test || !worker
 if (databasePackage.name !== "@gia/database" || databasePackage.dependencies?.pg !== "8.23.1") {
   errors.push("Database workspace package name or pg driver version is incorrect");
 }
-if (desktopPackage.name !== "@gia/desktop" || desktopPackage.version !== "0.1.0") {
-  errors.push("Desktop workspace package name or version is incorrect");
+if (desktopPackage.name !== "@gia/desktop" || !/^\d+\.\d+\.\d+$/.test(desktopPackage.version || "")) {
+  errors.push("Desktop workspace package name or semantic version is incorrect");
 }
+const desktopCargoVersion = desktopCargo.match(/^\[package\]\r?\n[\s\S]*?^version = "([^"]+)"/m)?.[1];
+if (desktopCargoVersion !== desktopPackage.version) {
+  errors.push("Cargo and desktop npm package versions must match");
+}
+if (!desktopHtml.includes("<span>v" + desktopPackage.version + "</span>")) {
+  errors.push("Desktop UI must display the desktop package version");
+}
+if (!desktopPackage.scripts?.test) errors.push("Desktop workspace must define a test script");
 if (desktopPackage.devDependencies?.["@tauri-apps/cli"] !== "2.13.1") {
   errors.push("Desktop workspace must pin @tauri-apps/cli 2.13.1");
 }
 if (desktopConfig.version !== desktopPackage.version || desktopConfig.productName !== "GAME INDUSTRY ATLAS") {
   errors.push("Tauri product metadata and desktop package version must match");
 }
-if (desktopConfig.identifier !== "com.f4ntis.gameindustryatlas" || desktopConfig.build?.frontendDist !== "../../../site") {
+if (desktopConfig.identifier !== "com.f4ntis.gameindustryatlas" || desktopConfig.build?.frontendDist !== "../ui") {
   errors.push("Tauri identifier or bundled static frontend path is incorrect");
 }
 if (!desktopConfig.bundle?.targets?.includes("nsis")) {
@@ -387,7 +403,7 @@ const migrationDirectory = path.join(database, "migrations");
 if (fs.existsSync(migrationDirectory)) {
   const migrations = fs.readdirSync(migrationDirectory).filter((name) => name.endsWith(".sql")).sort();
   if (
-    migrations.length !== 19 ||
+    migrations.length !== 20 ||
     migrations[0] !== "001_core.sql" ||
     migrations[1] !== "002_industry_intelligence.sql" ||
     migrations[2] !== "003_source_import_candidates.sql" ||
@@ -406,9 +422,10 @@ if (fs.existsSync(migrationDirectory)) {
     migrations[15] !== "016_official_field_proposals.sql" ||
     migrations[16] !== "017_user_accounts_and_roles.sql" ||
     migrations[17] !== "018_news_editorial_actor_identity.sql" ||
-    migrations[18] !== "019_wikidata_candidate_review_identity.sql"
+    migrations[18] !== "019_wikidata_candidate_review_identity.sql" ||
+    migrations[19] !== "020_api_usage_buckets.sql"
   ) {
-    errors.push("Expected exactly nineteen ordered foundation SQL migrations");
+    errors.push("Expected exactly twenty ordered foundation SQL migrations");
   }
   for (const name of migrations) {
     if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(name)) errors.push("Invalid migration filename: " + name);
@@ -428,7 +445,7 @@ console.log("Web required files: " + requiredWebFiles.length);
 console.log("Database required files: " + requiredDatabaseFiles.length);
 console.log("Worker required files: " + requiredWorkerFiles.length);
 console.log("Desktop required files: " + requiredDesktopFiles.length);
-console.log("Windows Tauri installer metadata and ICO: validated");
+console.log("Dedicated API-backed desktop frontend, tests, Windows Tauri installer metadata and ICO: validated");
 console.log("Wikidata discovery connector and candidate inbox: validated");
 console.log("IGDB game/company discovery and rights-gated research staging: validated");
 console.log("Read-only directory API routes: 2");

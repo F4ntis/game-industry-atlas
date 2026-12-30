@@ -1,6 +1,6 @@
 [package]
 name = "game-industry-atlas-desktop"
-version = "0.1.0"
+version = "0.3.0"
 description = "GAME INDUSTRY ATLAS desktop application"
 authors = ["F4ntis"]
 edition = "2021"

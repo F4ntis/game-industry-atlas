@@ -6,7 +6,10 @@ on:
       - main
     paths:
       - "apps/desktop/**"
-      - "site/**"
+      - "apps/web/app/api/desktop/**"
+      - "apps/web/lib/desktop-cors.ts"
+      - "packages/database/src/store-prices.ts"
+      - "packages/database/package.json"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/desktop-app.yml"
@@ -41,12 +44,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Prepare the bundled static workspace
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force site/assets | Out-Null
-          Copy-Item docs/product/assets/game-industry-atlas-logo.webp site/assets/logo.webp -Force
-          New-Item -ItemType File -Force site/.nojekyll | Out-Null
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -65,6 +62,8 @@ jobs:
         run: |
           npm run validate:app
           npm run validate:docs
+      - name: Test desktop client security and formatting helpers
+        run: npm run desktop:test
       - name: Build NSIS installer
         run: npm run desktop:build
       - name: Upload Windows installer
@@ -117,12 +116,6 @@ jobs:
     steps:
       - name: Checkout tagged source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Prepare the bundled static workspace
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force site/assets | Out-Null
-          Copy-Item docs/product/assets/game-industry-atlas-logo.webp site/assets/logo.webp -Force
-          New-Item -ItemType File -Force site/.nojekyll | Out-Null
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -131,12 +124,16 @@ jobs:
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: stable
+      - name: Synchronize npm workspace lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install Node dependencies
         run: npm ci --no-audit --no-fund
       - name: Generate the desktop Cargo lockfile
         run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
       - name: Validate desktop release metadata
         run: npm run validate:app
+      - name: Test desktop client
+        run: npm run desktop:test
       - name: Build and attach installer to GitHub Release
         uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # action-v1.0.1
         env:
@@ -150,7 +147,7 @@ jobs:
 
             Download **GAME-INDUSTRY-ATLAS-Setup.exe**, run it and follow the installer. By default it installs for the current Windows user and does not require administrator privileges.
 
-            The installer includes the public static workspace. Server-backed sign-in, live database queries and protected moderation tools require the separately hosted backend. Map tiles and the WebView2 bootstrapper may require internet access.
+            The installer includes the dedicated desktop interface. Live catalogue and price data require the separately hosted GIA API. Provider credentials and the database remain on the server; the GitHub Pages snapshot is a separate static website. The WebView2 bootstrapper may require internet access.
           releaseDraft: false
           prerelease: false
           uploadUpdaterJson: false

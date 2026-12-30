@@ -1,5 +1,25 @@
 # Changelog
 
+## [Unreleased] - 2026-12-30
+
+### Added
+- Added a dedicated Tauri desktop workspace that connects to the separately hosted GIA API instead of packaging the GitHub Pages snapshot.
+- Added live games, developer and publisher catalogues with previous/next pagination, plus an official-retail GG.deals price lookup route.
+- Added a JavaScript syntax check for the desktop application entry point to the desktop test command.
+- Added server-only GG.deals credential configuration, evidence-reviewed Steam app ID resolution and read-only desktop API endpoints.
+- Added PostgreSQL-backed global and per-client usage reservations for GG.deals requests, with HMAC-hashed client identities and HTTP 429 retry guidance.
+- Added verified game and organisation profiles with evidence links, credits, release history, locations and relationships.
+- Added live development-status, platform and country filters to the desktop catalogue, with platform options loaded from active database records.
+- Added multi-game official-retail price comparison for up to 10 selected titles in one provider request, retaining selections across catalogue pages.
+- Added a market selector for all supported GG.deals regions, plus a clear-selection action for batch comparisons.
+- Added CSV export for price comparisons with quoted cells and spreadsheet formula-prefix neutralization.
+- Bumped the Windows desktop application metadata and displayed version to 0.3.0 for the expanded desktop feature set.
+- Added guards against stale API responses and retry actions for failed catalogue, profile and price requests.
+
+### Changed
+- Added a server-side GG.deals official-retail price lookup that excludes keyshop data.
+- Removed the static Pages workspace from the Windows desktop build and release workflow.
+- Clarified the independent static website and backend-connected desktop product boundaries.
 ## [0.9.25] - 2026-12-30
 
 ### Changed

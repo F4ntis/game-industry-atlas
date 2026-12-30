@@ -48,7 +48,7 @@ The public workspace provides the navigation and interactive interface for these
 
 ## How the platform works
 
-GIA separates public browsing from protected data operations. The web and Windows clients use a public-only snapshot; the server runtime handles authentication, database operations and controlled publication.
+GIA keeps three separate products and layers. GitHub Pages is a static public website with its own published snapshot. The Windows desktop application is a dedicated Tauri client with a separate interface that requests current published data from the hosted GIA API. The server runtime owns authentication, database operations, provider credentials and controlled publication.
 
 <p align="center">
   <img src="docs/product/assets/gia-platform-architecture.svg" alt="GAME INDUSTRY ATLAS platform architecture: public web and Windows clients, server runtime, source connectors and the public snapshot boundary" width="100%">
@@ -87,7 +87,7 @@ These rules are part of the product architecture, not just presentation guidelin
 3. The application installs for the current Windows user by default; administrator privileges are not normally required.
 4. Launch **GAME INDUSTRY ATLAS** from the Windows Start menu.
 
-The installer includes the public workspace and uses the Microsoft Edge WebView2 runtime. If WebView2 is missing, its bootstrapper is downloaded during setup, so an internet connection may be required. Map styles and map tiles also require an internet connection.
+The installer includes the dedicated desktop interface and uses the Microsoft Edge WebView2 runtime. On first launch, enter the HTTPS address of the separately hosted GIA backend in Connection settings. Live catalogue and price data require that backend and an internet connection; the desktop app does not bundle the GitHub Pages snapshot or provider credentials.
 
 **Windows security notice:** this release is not signed with a commercial code-signing certificate. Windows may display a SmartScreen or unknown-publisher warning. Download the installer only from the official repository release linked above.
 
@@ -99,14 +99,14 @@ The same public workspace is available at [f4ntis.github.io/game-industry-atlas]
 
 ## Current availability and scope
 
-The following distinction is important: the repository contains server-side application and data-management foundations, but the public GitHub Pages and Windows builds are static clients.
+The public GitHub Pages website and Windows desktop application are separate products. GitHub Pages remains a static website backed by its published snapshot. The Tauri desktop application is a dedicated API client that requests current published catalogue and official-retail price data from the separately hosted GIA backend; it does not bundle the website snapshot, database or provider credentials.
 
 | Component | Current state |
 | --- | --- |
 | Public web workspace | Published on GitHub Pages. |
-| Windows desktop app | **v0.1.0 installer available** in GitHub Releases. |
+| Windows desktop app | Dedicated Tauri client; source now targets **v0.3.0**. Latest published installer is still **v0.1.0** while PR #15 is under review. Connects to the separately hosted API. |
 | Public data snapshot | Uses `static-preview` mode. Catalogue arrays remain empty until reviewed records are approved for publication. |
-| Next.js API and authentication | Application code is in the repository; production hosting and connection to the public clients are separate deployment work. |
+| Next.js API and authentication | Application code is in the repository; the desktop client uses read-only desktop API routes. Production hosting and connection settings still need deployment. |
 | PostgreSQL / PostGIS | Database schema, migrations and integration tests are included; production data is not bundled with the desktop app. |
 | Discovery worker | Connector and review foundations are included; provider credentials, source approvals and worker hosting must be configured separately. |
 | Protected review and publishing tools | Require the separately hosted, authenticated backend. They are not available as offline desktop features. |
@@ -191,12 +191,12 @@ npm run build
 
 ```text
 apps/
-  web/                    Next.js application and API
+  web/                    Next.js application and server-side API
   worker/                 Discovery and ingestion worker
-  desktop/                Tauri Windows desktop wrapper
+  desktop/                Dedicated Tauri Windows desktop client and UI
 packages/
   database/               PostgreSQL/PostGIS schema, migrations and queries
-site/                     Public static workspace for GitHub Pages and desktop
+site/                     Separate static public website and GitHub Pages workspace
 docs/
   architecture/           Architecture decisions
   engineering/            Implementation and operational guides
@@ -212,6 +212,7 @@ scripts/                  Validation scripts
 - [Architecture decisions](docs/architecture/README.md)
 - [Database foundation](docs/engineering/DATABASE_FOUNDATION.md)
 - [Windows desktop application](docs/engineering/WINDOWS_DESKTOP_APP.md)
+- [GG.deals price integration](docs/engineering/GG_DEALS_PRICING.md)
 - [GitHub Pages deployment](docs/engineering/GITHUB_PAGES.md)
 - [Authentication and application roles](docs/engineering/AUTHENTICATION_AND_ACCESS.md)
 - [Source governance](docs/engineering/SOURCE_GOVERNANCE.md)

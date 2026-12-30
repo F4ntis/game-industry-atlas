@@ -1,5 +1,13 @@
 # Windows desktop application
 
+## Product boundary
+
+The Windows application is a dedicated Tauri desktop product with its own desktop-first interface in `apps/desktop/ui/`. It is not a wrapper around the GitHub Pages website and does not package the `site/` snapshot.
+
+The desktop client reads current published catalogue information and price data through the separately deployed GIA backend. The backend owns PostgreSQL/PostGIS access, provider credentials, evidence checks and caching. The desktop application does not bundle a database, worker, backend runtime or private API keys.
+
+GitHub Pages remains a separate static website. Its public snapshot and static refresh workflow do not power the desktop application.
+
 ## Download and install
 
 The official Windows installer is published as a GitHub Release asset:
@@ -10,30 +18,40 @@ The official Windows installer is published as a GitHub Release asset:
 2. Run the installer and follow its prompts.
 3. By default, the application installs for the current Windows user and does not require administrator privileges.
 4. Start **GAME INDUSTRY ATLAS** from the Windows Start menu.
+5. Open **Connection settings** and enter the HTTPS base URL of the deployed GIA backend.
 
-To update the application, download and run the installer from the latest release again. The initial release is not configured for automatic in-app updates.
+To update the application, download and run the installer from the latest release again. The desktop release line is not configured for automatic in-app updates.
 
-The installer targets 64-bit Windows. It uses the Microsoft Edge WebView2 runtime. If that runtime is missing, the installer silently downloads and installs its bootstrapper; an internet connection is therefore required for that first-time setup. The application uses online map styles/tiles, so map rendering also needs an internet connection.
+The installer targets 64-bit Windows. It uses the Microsoft Edge WebView2 runtime. If that runtime is missing, the installer silently downloads and installs its bootstrapper; an internet connection is therefore required for that first-time setup.
 
-## What is included
+## Current desktop features
 
-The installer bundles the current public static workspace from `site/`:
-- dashboard and all public module views;
-- client-side module search and directory filters;
-- the local published JSON snapshot;
-- the interactive MapLibre map interface.
+- Dedicated overview and system-connection status.
+- Live games, developer and publisher catalogue search through the desktop API, with pagination and filters for development status, platform and country.
+- Clickable game and organisation profiles with evidence-filtered descriptions, releases, genres, credits, locations, relationships and source links.
+- Platform filters are populated from active `gia.platforms` reference records rather than a hard-coded list.
+- Price lookup for games with evidence-reviewed Steam app identifiers.
+- Official-retail prices only; keyshop values are excluded.
+- Backend address settings stored locally on the device.
+- Provider credentials remain on the server and are not shipped in the installer.
 
-The application runs as a native Windows desktop window and does not open a browser tab. It does not bundle the production Next.js server, PostgreSQL/PostGIS database or ingestion worker. Consequently, server-backed live queries, GitHub sign-in, user roles and protected moderation/publication workflows remain unavailable until the separate backend is deployed and connected. The desktop wrapper does not fake those operations.
+The standard GG.deals API supplies an aggregated lowest official-retail price rather than store-by-store rows. The app must not label the returned figure as a separate Steam, GOG or Epic price. See [GG.deals price integration](GG_DEALS_PRICING.md).
 
-The current public snapshot contains empty catalogue arrays by design. Studios, games, locations and other facts must not be invented to make the application appear populated.
+## Backend deployment requirements
 
-## Reproducible desktop builds
+Deploy the Next.js application and PostgreSQL/PostGIS database separately. Configure the backend environment, including `DATABASE_URL` and `GG_DEALS_API_KEY`. Never add the GG.deals key to the desktop settings, client code, Pages workflow or static-site snapshot.
 
-The Rust dependency graph is pinned in `apps/desktop/src-tauri/Cargo.lock`. The Windows pull-request workflow regenerates the lockfile before validation and checks that the committed version is synchronized. This keeps local builds, CI and GitHub Release builds aligned.
+The desktop API endpoints are:
 
-## Windows security and signing
+- `GET /api/desktop/health`
+- `GET /api/desktop/catalogue?kind=games|developers|publishers` — bounded pagination plus query/status/platform/country filters.
+- `GET /api/desktop/profile?kind=games|developers|publishers&id=<slug-or-uuid>` — public evidence-filtered profiles.
+- `GET /api/desktop/platforms` — active platform reference list for catalogue filters.
+- `GET /api/desktop/prices?gameIds=<uuid,...>&region=pl`
 
-Releases are built by the repository's Windows GitHub Actions runner. The executable is currently unsigned because the project does not configure a commercial code-signing certificate. Windows may therefore show a SmartScreen or unknown-publisher warning. Check that the installer was downloaded from the official GAME INDUSTRY ATLAS GitHub Releases page; do not install files from unofficial mirrors.
+Tauri origins are allowlisted by default. For a custom origin, add it to `DESKTOP_ALLOWED_ORIGINS` on the backend. The API exposes only read-only public catalogue and price operations; protected review and publication remain server-side.
+
+Price lookup requires a reviewed `steam.app` identifier and approved evidence. Games without a reviewed mapping correctly show no price result. The application must not invent or guess identifiers.
 
 ## Developer setup
 
@@ -50,6 +68,12 @@ npm ci
 npm run desktop:dev
 ```
 
+Run the desktop client tests:
+
+```powershell
+npm run desktop:test
+```
+
 Build the Windows installer:
 
 ```powershell
@@ -60,15 +84,20 @@ The NSIS installer is written beneath:
 
 `apps/desktop/src-tauri/target/release/bundle/nsis/`
 
-The desktop workspace loads the checked-in `site/` files. For changes to the public frontend to appear in the Windows app, rebuild the installer.
+The desktop client can point to a local backend at `http://localhost:3000` during development. Public deployments must use HTTPS.
+
+## Windows security and signing
+
+Releases are built by the repository's Windows GitHub Actions runner. The executable is currently unsigned because the project does not configure a commercial code-signing certificate. Windows may therefore show a SmartScreen or unknown-publisher warning. Check that the installer was downloaded from the official GAME INDUSTRY ATLAS GitHub Releases page; do not install files from unofficial mirrors.
 
 ## Release process
 
 The desktop application version is defined in:
 - `apps/desktop/package.json`;
 - `apps/desktop/src-tauri/Cargo.toml`;
-- `apps/desktop/src-tauri/tauri.conf.json`.
+- `apps/desktop/src-tauri/tauri.conf.json`;
+- `apps/desktop/ui/index.html` (displayed version).
 
-Keep these versions aligned. A tag named `desktop-v<version>` starts the Windows release workflow, creates/updates the matching GitHub Release and uploads the installer with the stable asset name `GAME-INDUSTRY-ATLAS-Setup.exe`.
+Keep the package, Cargo, Tauri and displayed UI versions aligned. The repository validator checks this consistency. A tag named `desktop-v<version>` starts the Windows release workflow, creates/updates the matching GitHub Release and uploads the installer with the stable asset name `GAME-INDUSTRY-ATLAS-Setup.exe`.
 
 Pull requests build the installer on Windows and retain the generated setup executable as a workflow artifact. The release workflow is separate from GitHub Pages deployment.

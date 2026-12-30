@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111214">
+  <meta name="description" content="GAME INDUSTRY ATLAS desktop intelligence workspace">
+  <title>GAME INDUSTRY ATLAS</title>
+  <link rel="stylesheet" href="./app.css">
+</head>
+<body>
+  <div class="app-frame">
+    <aside class="sidebar">
+      <a class="brand" href="#" data-view="overview" aria-label="GAME INDUSTRY ATLAS overview">
+        <span class="brand-mark">G<span>/</span>A</span>
+        <span class="brand-copy"><strong>GAME INDUSTRY</strong><small>ATLAS / DESKTOP</small></span>
+      </a>
+      <div class="nav-label">WORKSPACE</div>
+      <nav class="navigation" aria-label="Main navigation">
+        <button class="nav-item active" type="button" data-view="overview"><span class="nav-symbol">01</span><span>Overview</span></button>
+        <button class="nav-item" type="button" data-view="games"><span class="nav-symbol">02</span><span>Games</span></button>
+        <button class="nav-item" type="button" data-view="developers"><span class="nav-symbol">03</span><span>Developers</span></button>
+        <button class="nav-item" type="button" data-view="publishers"><span class="nav-symbol">04</span><span>Publishers</span></button>
+        <button class="nav-item" type="button" data-view="prices"><span class="nav-symbol">05</span><span>Price intelligence</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="nav-label">SYSTEM</div>
+        <button class="nav-item" type="button" data-view="settings"><span class="nav-symbol">06</span><span>Connection settings</span></button>
+        <div class="sidebar-status">
+          <span class="status-dot" id="sidebar-status-dot"></span>
+          <div><strong id="sidebar-status-title">Backend not connected</strong><small id="sidebar-status-detail">Configure API address</small></div>
+        </div>
+        <div class="sidebar-version">DESKTOP CLIENT <span>v0.3.0</span></div>
+      </div>
+    </aside>
+    <section class="workspace">
+      <header class="topbar">
+        <div class="breadcrumbs"><span>GIA</span><span class="crumb-separator">/</span><strong id="current-section">Overview</strong></div>
+        <div class="topbar-right">
+          <span id="today-label" class="date-label"></span>
+          <span class="connection-pill offline" id="connection-pill"><i></i><span>Not connected</span></span>
+          <button class="icon-button" id="refresh-button" type="button" aria-label="Refresh data" title="Refresh data">↻</button>
+        </div>
+      </header>
+      <main class="main-content" id="app-main" tabindex="-1">
+        <div class="loading-state"><span class="loader"></span><p>Preparing workspace</p></div>
+      </main>
+      <footer class="app-footer">
+        <span>GAME INDUSTRY ATLAS</span>
+        <span>PUBLIC DATA · SOURCE-BACKED · EVIDENCE FIRST</span>
+      </footer>
+    </section>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

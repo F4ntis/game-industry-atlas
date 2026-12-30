@@ -59,6 +59,14 @@
     "./user-access": {
       "types": "./src/user-access.ts",
       "default": "./src/user-access.ts"
+    },
+    "./store-prices": {
+      "types": "./src/store-prices.ts",
+      "default": "./src/store-prices.ts"
+    },
+    "./api-usage": {
+      "types": "./src/api-usage.ts",
+      "default": "./src/api-usage.ts"
     }
   },
   "scripts": {
