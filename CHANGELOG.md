@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.9.18] - 2026-12-30
+
+### Added
+- Manually invoked first-party official website metadata connector for existing game and organization records, with preview-only and pending-stage commands.
+- Strict same-origin HTTPS URL validation, runtime public-IP DNS checks, robots.txt enforcement, no-redirect policy, serial rate limits and bounded HTML/robots response sizes.
+- Metadata-only extraction for titles, descriptions, canonical URLs and publication/modification dates; raw HTML and media are never retained.
+- Versioned official page candidates, unknown-rights evidence defaults, protected /official-page-review queue, one-time accept/reject decisions and append-only review events.
+- Database and connector tests for source-policy gating, URL/DNS/robots protections, metadata limits, pending/accepted/rejected evidence, updated page versions and preservation of canonical fields.
+
+### Data quality and rights
+- The official-site worker requires an existing canonical target and a reviewed, enabled official_website source with explicitly allowed redistribution rights.
+- Every page snapshot starts pending with evidence rights unknown; acceptance only makes that snapshot's evidence eligible and does not edit or publish any canonical entity.
+- A changed content hash creates a new pending review; repeated observations preserve prior decisions. No sitemap, link crawling, automatic source registration or scheduled collector is added.
+- No live website crawl or production data import was run as part of this milestone.
+
 ## [0.9.17] - 2026-12-30
 
 ### Added
