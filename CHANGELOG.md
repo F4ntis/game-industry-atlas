@@ -1,6 +1,267 @@
 # Changelog
 
+## [0.9.20] - 2026-12-30
+
+### Added
+- GitHub OAuth sign-in through Auth.js and PostgreSQL-backed application accounts keyed by immutable numeric GitHub user IDs.
+- Pending/active/suspended account lifecycle and explicit administrator, submitter, reviewer, publisher and source-manager roles.
+- Protected administrator account-management workspace with role grants/revocations, account suspension/reactivation and rationale-backed immutable audit history.
+- Server-side permission checks on review, source-governance, canonical-publication, newsroom, game-lineage and field-proposal APIs; moderation actors are sourced from the authenticated GitHub session.
+- Append-only authenticated actor history for newsroom events and Wikidata candidate review events, with legacy decisions clearly retaining unknown identity.
+- Role and account lifecycle integration tests, last-administrator safeguards, same-origin mutation checks and no-store API responses.
+- GitHub OAuth bootstrap, deployment and access-control documentation with ADR-0019.
+
+### Security
+- Removed the shared `GIA_REVIEW_TOKEN` workflow from interactive moderation panels and actor labels supplied by browser requests.
+- New GitHub sign-ins remain pending until an administrator grants a role; the first administrator is provisioned only from an explicit server-side numeric GitHub-ID allowlist.
+- The final active administrator cannot be removed through account administration, and administrators cannot revoke or suspend their own administrator account.
+
+## [0.9.19] - 2026-12-30
+
+### Added
+- Protected official-page field proposal workspace and API for existing games and organization units, with field values derived only from accepted page title, meta description and canonical/page URL metadata.
+- Three-step submit, independent approval/rejection and separate application lifecycle with distinct self-declared actor labels.
+- Source/evidence-policy rechecks at review and apply time, field-level provenance, canonical entity-change events and append-only proposal history.
+- Optimistic conflict detection: a field edited after proposal submission is marked stale and is never overwritten by the older proposal.
+- PostgreSQL integration coverage for metadata eligibility, null snapshots, independent actors, successful field application, provenance/audit and stale-conflict protection.
+- Documentation and ADR-0018 for the official-page field proposal workflow.
+
+### Data quality and rights
+- Proposed values cannot be typed into the workflow; only supported values stored on the accepted official-page snapshot are mapped to an allowlisted canonical field.
+- Accepted evidence, enabled/reviewed source policy and allowed redistribution are checked again before an update is applied. No live sources were enabled, fetched or imported by this milestone.
+- Actor labels remain self-declared, not authenticated user identities. Automatic crawling/import and broader field types remain out of scope.
+
+## [0.9.18] - 2026-12-30
+
+### Added
+- Manually invoked first-party official website metadata connector for existing game and organization records, with preview-only and pending-stage commands.
+- Strict same-origin HTTPS URL validation, runtime public-IP DNS checks, robots.txt enforcement, no-redirect policy, serial rate limits and bounded HTML/robots response sizes.
+- Metadata-only extraction for titles, descriptions, canonical URLs and publication/modification dates; raw HTML and media are never retained.
+- Versioned official page candidates, unknown-rights evidence defaults, protected /official-page-review queue, one-time accept/reject decisions and append-only review events.
+- Database and connector tests for source-policy gating, URL/DNS/robots protections, metadata limits, pending/accepted/rejected evidence, updated page versions and preservation of canonical fields.
+
+### Data quality and rights
+- The official-site worker requires an existing canonical target and a reviewed, enabled official_website source with explicitly allowed redistribution rights.
+- Every page snapshot starts pending with evidence rights unknown; acceptance only makes that snapshot's evidence eligible and does not edit or publish any canonical entity.
+- A changed content hash creates a new pending review; repeated observations preserve prior decisions. No sitemap, link crawling, automatic source registration or scheduled collector is added.
+- No live website crawl or production data import was run as part of this milestone.
+
+## [0.9.17] - 2026-12-30
+
+### Added
+- Protected source-governance workspace for provider registration, terms review, redistribution policy and separate connector activation.
+- Append-only source policy audit events with previous/next snapshots, rationales and explicit legacy identity-unknown backfill.
+- Transactional source registration/review/activation service and token-protected API with same-origin mutation checks.
+
+### Data quality and rights
+- Newly registered sources always start disabled, unreviewed and with unknown redistribution rights.
+- Every policy review revokes the previous activation state; activation is a separate action allowed only for reviewed allowed/conditional policies with complete required attribution.
+- Prohibited or unknown redistribution rights block connector activation, while public query paths retain their independent evidence and redistribution gates.
+- Added PostgreSQL coverage for defaults, rights blocking, attribution requirements, independent activation, policy-change deactivation and append-only audit history.
+
+## [0.9.16] - 2026-12-30
+
+### Added
+- Protected canonical publication workspace for unmatched, approved IGDB game/company candidates.
+- Field-by-field first-party/manual evidence search and required evidence mapping for every submitted canonical field.
+- Separate submit, independent review and publication decisions, with draft lifecycle events and publication audit.
+- Transactional creation of canonical games and organizations with approved field provenance, developer/publisher roles and namespaced IGDB identifiers.
+- Idempotent publication and PostgreSQL/PostGIS integration coverage for game and company creation, source/rights checks, missing/self-evidence rejection, independent review and publication.
+
+### Data quality and rights
+- IGDB candidate attributes are not copied into canonical drafts or records. Values must be entered manually and supported by separate allowed official/manual evidence.
+- Submission and publication recheck the approved/unmatched candidate state and current IGDB source policy; each populated field rechecks evidence kind, source category, rights, reviewed policy, redistribution and attribution.
+- Draft approval does not create a canonical record. Publication is a separate transaction and rejects duplicate canonical names and external identifiers.
+- Submitter, reviewer and publisher labels are self-declared; authenticated user identities and role-based permissions remain separate work.
+
+## [0.9.15] - 2026-12-30
+
+### Added
+- Evidence-backed one-time linking from approved IGDB game/company candidates to existing canonical games and organization units.
+- Canonical target and eligible first-party/manual evidence search in the protected external-candidate review panel.
+- IGDB external identifier registration, approved field evidence and link audit records, with conflict and duplicate-link protection.
+
+### Data quality and rights
+- Canonical links require separate allowed evidence from an enabled, reviewed official API, official website, public register or manual source.
+- The IGDB candidate's own secondary evidence cannot verify its canonical identity.
+- Linking updates only the external identifier and candidate resolution metadata; it never copies candidate attributes into canonical records and does not publish unmatched candidates.
+- Added PostgreSQL coverage for game/company links, rights/evidence gates, one-time enforcement and provenance.
+
+## [0.9.14] - 2026-12-30
+
+### Added
+- Protected external game/company candidate inbox with search, entity/status filters, source/evidence rights display and approve/reject/duplicate decisions.
+- Self-declared reviewer attribution and immutable transition events for external candidate review; approval is research-only and does not create or publish canonical entities.
+- PostgreSQL integration coverage for external candidate queue reads, review decisions, audit events and one-time decision enforcement.
+
+
+### Added
+- IGDB v4 game and company discovery connector using server-side Twitch OAuth, bounded pagination, rate-limit-aware retries and deterministic candidate normalization.
+- Rights-gated external entity candidate staging for game/company research, evidence records, independent cursors and ingestion-run audit data.
+- IGDB source preflight and guarded scheduled/manual GitHub Actions workflow; the source is disabled with unknown redistribution rights by default.
+- Unit and database smoke coverage for OAuth requests, normalization, source-policy blocking, candidate staging and reviewed-state preservation.
+
+### Data quality and rights
+- IGDB results are secondary discovery candidates, not official first-party facts. No canonical entities are created or published by the connector.
+- The connector excludes artwork, logos, screenshots, trailers, raw payloads and long descriptions.
+
+## [0.9.13] - 2026-12-30
+
+### Added
+- Protected JSON bulk import for up to 250 evidence-backed game-lineage rows, with server-side preview, duplicate/invalid detection and transactional pending-only commit.
+- Per-batch and per-row import audit records, plus self-declared submitter and reviewer labels with an explicit identity limitation.
+- Integration coverage for dry-run validation, duplicates, invalid self-relations, batch metadata and reviewer attribution.
+
+### Fixed
+- Extended migration and application validators for the ninth database migration.
+
+## [0.9.12] - 2026-12-30
+
+### Added
+- Protected newsroom editorial workspace for evidence-linked drafts, manual approval, publication, rejection and withdrawal.
+- Transactional rights re-checks for approval/publication and an editorial event history.
+- API and dashboard documentation for the newsroom workflow, including shared-token security boundaries.
+
+### Fixed
+- Synchronized the application validator and database smoke test with the eighth SQL migration.
+
+## [0.9.11] - 2026-12-30
+
+### Added
+- Review history filters for pending, approved, rejected and all game-lineage relations.
+- Read-only display of previous decisions, review timestamps and reviewer notes.
+- Integration coverage for listing the complete lineage moderation history.
+
+## [0.9.10] - 2026-12-30
+
+### Added
+- Protected game-lineage curation route and token-guarded API for staging and approving/rejecting relationships.
+- Searchable game and evidence selectors; manual UUID entry is no longer required in the editorial UI.
+- Transactional rights re-check during approval, plus integration coverage for staging, approval, rejection and blocked approvals.
+
+## [0.9.9] - 2026-12-30
+
+### Added
+- Directed game-to-game lineage relations for sequels, prequels, spin-offs, remakes, remasters, expansions, crossovers and related titles.
+- Rights-gated game profile lineage on both source and target records, with evidence links and explicit relation direction.
+- Self-relation and duplicate-edge constraints, review-state validation and PostgreSQL integration coverage for pending/rights-blocked records.
+
+### Data quality
+- Pending, rejected or rights-blocked relationships remain hidden from public profiles.
+- Relation direction is documented as target game relative to source game; no title-similarity guesses are inserted.
+
+## [0.9.8] - 2026-12-30
+
+### Added
+- Optional import of the pinned countries-list 3.4.1 reference snapshot for ISO alpha-2/alpha-3 codes, English names and primary continents.
+- New field-level country evidence table, version/hash-tracked ingestion runs and source checkpoints.
+- Importer refuses unreviewed source policy and conflicting country data; repeat imports are idempotent and do not infer borders, cities or map points.
+- Integration coverage for policy blocking, initial import, unchanged re-import and source-backed updates.
+
+## [0.9.7] - 2026-12-30
+
+### Added
+- Daily and manually triggered GitHub Actions workflow for Wikidata developer/publisher candidate discovery.
+- Database migration and source-rights preflight before scheduled staging; missing secrets, schema or source approval safely skip writes.
+- Repository documentation and validation for the discovery workflow.
+
+### Operations
+- Candidate discovery remains a staging-only operation. It does not publish organizations or run production migrations.
+
+## [0.9.6] - 2026-12-30
+
+### Added
+- Explicit publication of human-approved Wikidata organization candidates as minimal canonical organizations.
+- Source/evidence rights checks, idempotent publication, existing-organization linking, role evidence and audit records.
+- Review inbox search for existing organizations before approval.
+- Integration coverage for source-policy blocking, linking, creation and publication retries.
+
+### Data quality
+- Publication never promotes unverified country, inception, website, legal-entity or office-location claims.
+- New organizations retain an unknown operating status and receive no inferred map point.
+
+## [0.9.5] - 2026-12-30
+
+### Added
+- Dynamic organization and game profile routes with directory links.
+- Organization profiles with legal/parent context, approved field evidence, safe public locations, corporate links and game credits.
+- Game profiles with aliases, genres, developers/publishers, releases and franchise membership.
+- Profile query services and transactional PostgreSQL smoke coverage for slug/role lookup and evidence-gated fields.
+- Entity profile implementation and privacy/evidence documentation.
+
+### Security and data quality
+- Street addresses and exact coordinates are never returned by public organization profiles.
+- Description, website and selected date fields are hidden unless approved field evidence and source redistribution rights are present.
+
+## [0.9.4] - 2026-12-30
+
+### Added
+- Source-backed franchise and game membership schema (`004_franchise_graph.sql`) with explicit relationship types and sequence ordering.
+- Rights-gated franchise directory and search, including game counts, relationship types and sourced release-date ranges.
+- Transactional smoke coverage for migration application and franchise relationship reads.
+
+### Changed
+- Franchises are no longer only a planned dashboard screen; their core storage and read path now exist.
+- Title similarity is not used to infer franchise membership or game lineage.
+
+## [0.9.3] - 2026-12-30
+
+### Added
+- PostgreSQL-backed release calendar, awards/recognition, storefront, financial, public-company, newsroom, game-update and monthly report query services.
+- Dashboard search, pagination and status filters for release, award, financial and market views.
+- Public awards and storefront records now require source-backed, rights-cleared evidence.
+- Financial values retain actual/estimate/forecast/range/not-disclosed distinctions and original currencies.
+- Market observations retain provider feed-timing labels; no value is labelled live by default.
+- Newsroom and game updates expose only published, rights-cleared items; report archive exposes only published reports.
+- Transactional PostGIS smoke coverage for each new industry read model.
+
+### Changed
+- Date-only PostgreSQL columns are normalized without assuming the Node PostgreSQL driver returns JavaScript Date objects.
+- Repository status and documentation now distinguish database-backed read views from future source-collector work.
+
+## [0.9.0] - 2026-12-30
+
+### Added
+- Protected dashboard review inbox for Wikidata developer and publisher candidates.
+- Authenticated, no-store candidate list and review endpoints with server-side bearer-token protection.
+- Search, status filters, pagination, source rights metadata and reviewer notes.
+- Transactional database smoke coverage for listing candidates, approving/rejecting and preventing a second decision.
+
+### Changed
+- Application status and Wikidata discovery documentation distinguish review approval from canonical publication.
+- The review route is available as a dedicated System navigation module.
+
+### Security and data quality
+- Review access remains disabled unless `GIA_REVIEW_TOKEN` is configured with at least 32 characters.
+- The browser does not persist the token; the API does not expose review data without it.
+- Approved candidates remain outside public directories and map layers until a separate publishing workflow exists.
+
 All notable project changes are recorded here. This project follows Keep a Changelog conventions where practical.
+
+## [0.9.1] - 2026-12-30
+
+### Added
+- PostgreSQL-backed data-source registry and ingestion activity read models.
+- Read-only API routes and dashboard views for connector policy metadata, latest run state, counters and timestamps.
+- Safe public metadata projection that removes URL credentials/query parameters and omits detailed ingestion error messages.
+- Transactional integration coverage for both operations read models.
+
+### Changed
+- The homepage source-health panel now reads configured sources from PostgreSQL when available.
+- Repository validators require the operational APIs and database query module.
+
+## [0.9.2] - 2026-12-30
+
+### Added
+- PostgreSQL-backed country and city directory query services, including ISO-code and administrative-region search.
+- Read-only `/api/countries` and `/api/cities` routes with validation, caching and pagination.
+- Dashboard country and city views with country filtering on the city directory.
+- Public-location aggregates that use the same coordinate evidence, source rights and attribution gates as the map.
+- Integration smoke coverage for ISO search, city search and rights-cleared location counts.
+
+### Changed
+- The dashboard now displays live database-derived overview metrics when PostgreSQL is configured, with a clear unavailable placeholder when it is not.
+- Source-health status and ingestion history use PostgreSQL read models rather than static sample rows.
 
 ## [0.8.0] - 2026-12-30
 

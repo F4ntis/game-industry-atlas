@@ -4,7 +4,7 @@
 
 The first automated source connector discovers candidates for video game developers and publishers from Wikidata. It stages normalized metadata in the gia.source_import_candidates table for later review.
 
-The connector does **not** create canonical legal_entities, organization_units, organization roles, office locations or public map points. A Wikidata result is a research lead, not proof that a company is active, independent, correctly classified or located where a data statement suggests.
+The connector never creates canonical records during discovery. After a separate human review, an operator may explicitly publish an approved candidate through the protected dashboard. Publication creates or links a minimal organization and adds only reviewed name/role data; it does not create legal entities, office locations or public map points. A Wikidata result is a research lead, not proof that a company is active, independent, correctly classified or located where a data statement suggests.
 
 ## Provider and scope
 
@@ -56,7 +56,19 @@ The 003_source_import_candidates.sql migration creates:
 
 Every staged candidate has a gia.evidence_records row and is initially pending. Refreshing a pending candidate updates its normalized source data. Refreshing an approved, rejected or duplicate candidate updates its last-seen timestamp and evidence link but preserves the review status, reviewer note, resolved organization unit and reviewed field values.
 
-The worker never approves a candidate. The existing public organization and map APIs do not query the candidate table. A separate review process must check the canonical entity, official website, operating status, organization role, possible duplicates and any proposed locations before creating public records.
+The worker never approves or publishes a candidate. The existing public organization and map APIs do not query the candidate table. The Next.js dashboard provides a token-protected review inbox at `/review-inbox`. An operator can search existing organizations before approving a candidate, then explicitly publish it in a separate transaction. The publication operation re-checks the source/evidence rights policy, creates or links a minimal organization, adds the reviewed role(s), stores the external QID and writes an audit event. It deliberately omits unverified country, inception date, website, legal entity and location claims.
+
+## Automated discovery schedule
+
+The repository includes `.github/workflows/wikidata-discovery.yml`:
+- it runs daily at 03:15 UTC after the workflow is present on the default branch;
+- it can also be started manually with a page size of 1–500 entities and a maximum of 1–10 pages;
+- it requires the repository Actions secret `GIA_DATABASE_URL`, containing the PostgreSQL connection string;
+- it checks that the database migrations needed by the candidate worker are applied and that the Wikidata source is enabled, policy-reviewed and explicitly allowed for redistribution;
+- when the secret, schema or source policy is not ready, the run skips staging without making database writes;
+- it never applies production migrations and never publishes candidates as canonical organizations.
+
+Configure `GIA_DATABASE_URL` only after a production PostgreSQL database has been provisioned and secured. The secret must not be a public browser variable. Apply schema migrations through the normal deployment process before enabling this scheduled workflow. Candidate records created by the job remain pending and require manual review and explicit publication in the protected Next.js application.
 
 ## Run locally
 
@@ -106,8 +118,8 @@ The source checkpoint stores the last successful/partial cursor, last attempt/su
 - The first query uses English labels only and direct class membership only.
 - It does not import games, releases, country reference tables or office locations.
 - It does not deduplicate across different source QIDs or legal entities.
-- There is no authenticated review UI yet; staged candidates are a database inbox.
-- A separate publishing transaction and review interface are needed to turn approved candidates into canonical organizations.
+- The dashboard review inbox requires an active GitHub OAuth account with the `reviewer` role. Reviewer identity is supplied from the server session and stored in candidate metadata plus append-only review history. Canonical publication remains a separate `publisher` action.
+- Review approval is not publication. Approved candidates can be published only through the separate protected action after source/evidence rights checks.
 - Any additional source must have its terms, rights, retention and rate policy reviewed independently.
 
 

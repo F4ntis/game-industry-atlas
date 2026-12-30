@@ -1,0 +1,63 @@
+name: Wikidata candidate discovery
+
+on:
+  schedule:
+    - cron: "15 3 * * *"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Wikidata entities per page (1-500)"
+        required: false
+        default: "100"
+        type: string
+      pages:
+        description: "Maximum pages in this run (1-10)"
+        required: false
+        default: "2"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wikidata-candidate-discovery
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    name: Stage source-backed organization candidates
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GIA_DATABASE_URL: ${{ secrets.GIA_DATABASE_URL }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Skip when the database secret is not configured
+        if: env.GIA_DATABASE_URL == ''
+        run: echo "GIA_DATABASE_URL is not configured; no database writes were attempted."
+      - name: Check database migration state and source policy
+        id: source-policy
+        if: env.GIA_DATABASE_URL != ''
+        env:
+          DATABASE_URL: ${{ secrets.GIA_DATABASE_URL }}
+        run: |
+          npm run db:status
+          node packages/database/scripts/check-wikidata-source.mjs
+      - name: Stage candidate discovery results
+        if: steps.source-policy.outputs.eligible == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.GIA_DATABASE_URL }}
+          WIKIDATA_LIMIT: ${{ github.event.inputs.limit || '100' }}
+          WIKIDATA_PAGES: ${{ github.event.inputs.pages || '2' }}
+        run: |
+          npm run wikidata:stage -- --limit "$WIKIDATA_LIMIT" --pages "$WIKIDATA_PAGES"
+      - name: Report policy or schema skip
+        if: env.GIA_DATABASE_URL != '' && steps.source-policy.outputs.eligible == 'false'
+        run: echo "Preflight did not approve this run. No candidates were staged."

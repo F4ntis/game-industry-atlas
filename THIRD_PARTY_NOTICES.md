@@ -8,6 +8,10 @@ GAME INDUSTRY ATLAS is licensed under GNU AGPL-3.0-only. This licence does not c
 - **OpenFreeMap public tiles/styles** — OpenFreeMap Terms of Service apply to its public tile service: https://openfreemap.org/tos/
 - **OpenMapTiles / OpenStreetMap map data** — attribution displayed by the application: `OpenFreeMap © OpenMapTiles · Data from OpenStreetMap`. Data licensing is separate from application code; review the applicable OpenStreetMap ODbL and OpenMapTiles terms.
 
+## Reference data
+
+- **countries-list 3.4.1** — MIT-licensed country reference dataset from Annexare Studio. Copyright notice: © 2014 Annexare Studio. The package is pinned exactly in the database workspace; country data use is optional and is blocked until the source registry policy is explicitly reviewed and enabled. Licence: https://github.com/annexare/Countries/blob/main/LICENSE. Source: https://github.com/annexare/Countries.
+
 ## Design and engineering references
 
 These repositories are design/engineering references, not copied source code:

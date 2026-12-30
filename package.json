@@ -15,11 +15,18 @@
     "db:migrate": "npm run migrate --workspace @gia/database",
     "db:status": "npm run migration-status --workspace @gia/database",
     "db:test": "npm run smoke-test --workspace @gia/database",
+    "db:seed:countries": "npm run seed:countries --workspace @gia/database",
     "validate:docs": "python3 scripts/validate_docs.py",
     "validate:app": "node scripts/validate_app.mjs",
     "wikidata:preview": "npm run wikidata:preview --workspace @gia/worker --",
     "wikidata:stage": "npm run wikidata:stage --workspace @gia/worker --",
-    "wikidata:test": "npm run test --workspace @gia/worker"
+    "wikidata:test": "npm run test --workspace @gia/worker",
+    "igdb:preview": "npm run igdb:preview --workspace @gia/worker --",
+    "igdb:stage": "npm run igdb:stage --workspace @gia/worker --",
+    "igdb:test": "node --experimental-strip-types --test ./apps/worker/test/igdb-*.test.mjs",
+    "official-sites:preview": "npm run official-sites:preview --workspace @gia/worker --",
+    "official-sites:stage": "npm run official-sites:stage --workspace @gia/worker --",
+    "official-sites:test": "node --experimental-strip-types --test ./apps/worker/test/official-sites.test.mjs"
   },
   "engines": {
     "node": ">=22.18.0"

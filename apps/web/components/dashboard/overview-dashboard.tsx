@@ -13,19 +13,42 @@ import {
 } from "lucide-react";
 import { GlobalIndustryMap } from "@/components/dashboard/global-industry-map";
 
-const metrics = [
-  { label: "COMPANIES INDEXED", value: "—", detail: "Awaiting verified records", icon: Building2 },
-  { label: "GAMES IN LIBRARY", value: "—", detail: "Catalogue connector not active", icon: Gamepad2 },
-  { label: "COUNTRIES COVERED", value: "—", detail: "Geography data not loaded", icon: Globe2 },
-  { label: "UPDATES TRACKED", value: "—", detail: "No source sync has run", icon: Activity },
-];
+type OverviewMetricValues = {
+  organizationsIndexed: number;
+  gamesInLibrary: number;
+  countriesCovered: number;
+  sourceBackedUpdates30d: number;
+};
 
-const sourceRows = [
-  { name: "IGDB", type: "Games & companies", state: "Not configured" },
-  { name: "Steam News", type: "Game announcements", state: "Not configured" },
-  { name: "Company sources", type: "Official websites", state: "Not configured" },
-  { name: "Market data", type: "Listed companies", state: "Rights review" },
-];
+function buildMetrics(values?: OverviewMetricValues) {
+  const format = (value?: number) => value === undefined ? "—" : value.toLocaleString("en-US");
+  return [
+    { label: "STUDIOS & PUBLISHERS", value: format(values?.organizationsIndexed), detail: values ? "Canonical directory records" : "Database not connected", icon: Building2 },
+    { label: "GAMES IN LIBRARY", value: format(values?.gamesInLibrary), detail: values ? "Canonical game records" : "Database not connected", icon: Gamepad2 },
+    { label: "COUNTRIES ON THE MAP", value: format(values?.countriesCovered), detail: values ? "Public, rights-cleared locations" : "Database not connected", icon: Globe2 },
+    { label: "SOURCE-BACKED CHANGES · 30D", value: format(values?.sourceBackedUpdates30d), detail: values ? "Source-backed changes in the last 30 days" : "Database not connected", icon: Activity },
+  ];
+}
+
+type SourceHealthItem = {
+  id: string;
+  sourceKey: string;
+  displayName: string;
+  sourceCategory: string;
+  licenseName: string | null;
+  redistributionStatus: string;
+  enabled: boolean;
+  latestRunStatus: string | null;
+  latestRunAt: string | null;
+};
+
+function sourceState(source: SourceHealthItem) {
+  if (!source.enabled) return { label: "Disabled", className: "bg-white/[0.035] text-zinc-600" };
+  if (!source.latestRunStatus) return { label: "No run yet", className: "bg-amber-500/[0.07] text-amber-300/75" };
+  if (source.latestRunStatus === "succeeded") return { label: "Succeeded", className: "bg-emerald-500/[0.07] text-emerald-300/75" };
+  if (source.latestRunStatus === "running" || source.latestRunStatus === "queued") return { label: "Running", className: "bg-sky-500/[0.07] text-sky-300/75" };
+  return { label: source.latestRunStatus.replaceAll("_", " "), className: "bg-red-500/[0.07] text-red-300/75" };
+}
 
 function PanelTitle({ eyebrow, title, action }: { eyebrow: string; title: string; action?: string }) {
   return (
@@ -39,7 +62,14 @@ function PanelTitle({ eyebrow, title, action }: { eyebrow: string; title: string
   );
 }
 
-export function OverviewDashboard() {
+export function OverviewDashboard({
+  dataSources = [],
+  metrics,
+}: {
+  dataSources?: SourceHealthItem[];
+  metrics?: OverviewMetricValues;
+}) {
+  const metricCards = buildMetrics(metrics);
   return (
     <div className="space-y-7">
       <section className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
@@ -68,7 +98,7 @@ export function OverviewDashboard() {
       </section>
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
-        {metrics.map((metric, index) => {
+        {metricCards.map((metric, index) => {
           const Icon = metric.icon;
           return (
             <article key={metric.label} className="metric-card group relative overflow-hidden rounded-xl border border-white/[0.07] bg-[#101013] p-4 transition hover:border-white/[0.13]">
@@ -99,24 +129,33 @@ export function OverviewDashboard() {
           <div className="mb-5 flex items-center justify-between">
             <PanelTitle eyebrow="INGESTION MONITOR" title="Data source health" />
             <span className="flex items-center gap-1.5 rounded-md bg-amber-500/[0.07] px-2 py-1 text-[9px] font-medium text-amber-300/80">
-              <span className="size-1.5 rounded-full bg-amber-400" /> PENDING SETUP
+              <span className={`size-1.5 rounded-full ${dataSources.length ? "bg-emerald-400" : "bg-amber-400"}`} />
+              {dataSources.length ? `${dataSources.length} REGISTERED` : "PENDING SETUP"}
             </span>
           </div>
           <div className="space-y-1">
-            {sourceRows.map((source) => (
-              <div key={source.name} className="flex items-center gap-3 rounded-lg px-2 py-3 transition hover:bg-white/[0.025]">
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.025] text-zinc-600">
-                  <Database className="size-3.5" />
+            {dataSources.length ? dataSources.slice(0, 5).map((source) => {
+              const state = sourceState(source);
+              return (
+                <div key={source.id} className="flex items-center gap-3 rounded-lg px-2 py-3 transition hover:bg-white/[0.025]">
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.025] text-zinc-600">
+                    <Database className="size-3.5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] font-medium text-zinc-300">{source.displayName}</div>
+                    <div className="mt-0.5 truncate text-[9px] text-zinc-600">{source.sourceCategory.replaceAll("_", " ")} · {source.licenseName ?? "Licence not specified"}</div>
+                  </div>
+                  <span className={`shrink-0 rounded-md px-2 py-1 text-[9px] ${state.className}`}>
+                    {state.label}
+                  </span>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-[11px] font-medium text-zinc-300">{source.name}</div>
-                  <div className="mt-0.5 truncate text-[9px] text-zinc-600">{source.type}</div>
-                </div>
-                <span className={`shrink-0 rounded-md px-2 py-1 text-[9px] ${source.state === "Rights review" ? "bg-amber-500/[0.07] text-amber-300/70" : "bg-white/[0.035] text-zinc-600"}`}>
-                  {source.state}
-                </span>
+              );
+            }) : (
+              <div className="rounded-lg border border-dashed border-white/[0.07] px-4 py-8 text-center">
+                <div className="text-[11px] font-medium text-zinc-400">Source registry not connected</div>
+                <p className="mt-1 text-[10px] leading-relaxed text-zinc-600">Connect the PostgreSQL database to inspect configured connectors and their latest runs.</p>
               </div>
-            ))}
+            )}
           </div>
           <div className="mt-4 rounded-lg border border-white/[0.06] bg-[#0c0c0f] p-3.5">
             <div className="flex items-center gap-2 text-[10px] font-medium text-zinc-400">
@@ -163,7 +202,7 @@ export function OverviewDashboard() {
 
       <div className="flex flex-col gap-2 border-t border-white/[0.06] pt-4 text-[9px] text-zinc-700 sm:flex-row sm:items-center sm:justify-between">
         <span>GAME INDUSTRY ATLAS · OPEN INDUSTRY INTELLIGENCE</span>
-        <span>Preview build · no external data loaded · no production claims</span>
+        <span>Verified records only · preview build</span>
       </div>
     </div>
   );

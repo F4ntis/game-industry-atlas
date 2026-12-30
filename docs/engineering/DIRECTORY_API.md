@@ -45,6 +45,33 @@ GET /api/games?status=announced&platform=example-platform-key&q=example&page=1&p
 
 Game results include developer/publisher credits, platform names, development status, known release dates and last approved field-evidence review timestamp.
 
+## Countries
+
+`GET /api/countries`
+
+| Parameter | Required | Rule |
+|---|---:|---|
+| `q` | No | Search English country name, ISO alpha-2 or ISO alpha-3 code; maximum 100 characters |
+| `page` | No | Integer from 1 to 10000; default 1 |
+| `pageSize` | No | 1–50; default 20 |
+
+Country results include ISO codes, region/subregion, reference-city count and public-location count. Public-location counts apply the same map publication requirements as the map endpoint: a public location with known precision, a matching approved coordinate-evidence record, allowed evidence and source redistribution, and required attribution text when applicable.
+
+## Cities
+
+`GET /api/cities`
+
+| Parameter | Required | Rule |
+|---|---:|---|
+| `country` | No | Two-letter ISO alpha-2 country code |
+| `q` | No | Search city/local name, country or administrative region; maximum 100 characters |
+| `page` | No | Integer from 1 to 10000; default 1 |
+| `pageSize` | No | 1–50; default 20 |
+
+City results include the reference country, administrative region, timezone, centroid precision and the count of public, rights-cleared organization locations. The endpoint does not return city-centroid coordinates or private office addresses.
+
+Country and city reference rows are only shown after they are present in PostgreSQL. The application does not create fictional coverage or infer missing administrative geography.
+
 ## Responses and behaviour
 
 Successful responses use the shape:

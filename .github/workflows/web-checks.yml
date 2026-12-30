@@ -37,7 +37,11 @@ jobs:
           npm run validate:docs
           node --check packages/database/scripts/migrate.mjs
           node --check packages/database/scripts/smoke-test.mjs
+          node --check packages/database/scripts/check-wikidata-source.mjs
+          node --check packages/database/scripts/seed-countries.mjs
+          node --check packages/database/scripts/check-igdb-source.mjs
           npm run wikidata:test
+          npm run official-sites:test
       - name: Lint
         run: npm run lint
       - name: Typecheck web and database workspaces
@@ -81,6 +85,7 @@ jobs:
         run: |
           node --check packages/database/scripts/migrate.mjs
           node --check packages/database/scripts/smoke-test.mjs
+          node --check packages/database/scripts/seed-countries.mjs
       - name: Apply migrations
         run: npm run db:migrate
       - name: Verify migration checksums and status

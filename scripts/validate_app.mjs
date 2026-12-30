@@ -33,18 +33,57 @@ const requiredWebFiles = [
   "eslint.config.mjs",
   "app/layout.tsx",
   "app/globals.css",
+  "auth.ts",
+  "next-auth.d.ts",
+  "lib/api-auth.ts",
+  "app/login/page.tsx",
+  "app/access-pending/page.tsx",
+  "app/api/auth/[...nextauth]/route.ts",
+  "app/api/access-control/route.ts",
   "app/api/health/route.ts",
   "app/api/organizations/route.ts",
+  "app/api/review-candidates/route.ts",
+  "app/api/candidate-publications/route.ts",
+  "app/api/game-lineage/route.ts",
+  "app/api/news-editorial/route.ts",
+  "app/api/external-entity-review/route.ts",
+  "app/api/external-entity-publication/route.ts",
+  "app/api/data-sources/route.ts",
+  "app/api/source-governance/route.ts",
+  "app/api/official-page-review/route.ts",
+  "app/api/official-field-proposals/route.ts",
+  "app/api/countries/route.ts",
+  "app/api/cities/route.ts",
+  "app/api/data-activity/route.ts",
   "app/api/games/route.ts",
   "app/api/map/locations/route.ts",
   "app/(dashboard)/layout.tsx",
   "app/(dashboard)/page.tsx",
   "app/(dashboard)/[section]/page.tsx",
+  "app/(dashboard)/[section]/[recordId]/page.tsx",
+  "app/(dashboard)/lineage-review/page.tsx",
+  "app/(dashboard)/newsroom-review/page.tsx",
+  "app/(dashboard)/external-entity-review/page.tsx",
+  "app/(dashboard)/canonical-publication/page.tsx",
+  "app/(dashboard)/source-governance/page.tsx",
+  "app/(dashboard)/official-page-review/page.tsx",
+  "app/(dashboard)/field-proposals/page.tsx",
+  "app/(dashboard)/access-control/page.tsx",
   "components/dashboard/dashboard-shell.tsx",
   "components/dashboard/sidebar.tsx",
   "components/dashboard/command-search.tsx",
   "components/dashboard/overview-dashboard.tsx",
+  "components/dashboard/review-inbox.tsx",
+  "components/dashboard/game-lineage-review.tsx",
+  "components/dashboard/newsroom-review.tsx",
+  "components/dashboard/external-entity-review.tsx",
+  "components/dashboard/canonical-publication.tsx",
+  "components/dashboard/source-governance.tsx",
+  "components/dashboard/official-page-review.tsx",
+  "components/dashboard/official-field-proposals.tsx",
+  "components/dashboard/access-control.tsx",
   "components/dashboard/section-page.tsx",
+  "components/dashboard/profile-page.tsx",
   "components/dashboard/world-map-preview.tsx",
   "components/dashboard/global-industry-map.tsx",
   "lib/navigation.ts",
@@ -57,20 +96,99 @@ const requiredDatabaseFiles = [
   "src/index.ts",
   "src/directory.ts",
   "src/import-candidates.ts",
+  "src/operations.ts",
+  "src/profiles.ts",
+  "src/country-reference.ts",
+  "src/game-lineage.ts",
+  "src/newsroom-editorial.ts",
+  "scripts/seed-countries.mjs",
   "scripts/migrate.mjs",
   "scripts/smoke-test.mjs",
+  "scripts/check-igdb-source.mjs",
   "migrations/001_core.sql",
   "migrations/002_industry_intelligence.sql",
   "migrations/003_source_import_candidates.sql",
+  "migrations/004_franchise_graph.sql",
+  "migrations/005_candidate_publication.sql",
+  "migrations/006_country_reference_evidence.sql",
+  "migrations/007_game_lineage_relations.sql",
+  "migrations/008_news_editorial_events.sql",
+  "migrations/009_game_lineage_bulk_import.sql",
+  "migrations/010_igdb_discovery_candidates.sql",
+  "migrations/011_external_entity_candidate_review_audit.sql",
+  "migrations/012_external_entity_candidate_canonical_links.sql",
+  "migrations/013_external_entity_candidate_canonical_publication.sql",
+  "migrations/014_data_source_policy_governance.sql",
+  "migrations/015_official_page_discovery.sql",
+  "migrations/016_official_field_proposals.sql",
+  "migrations/017_user_accounts_and_roles.sql",
+  "migrations/018_news_editorial_actor_identity.sql",
+  "migrations/019_wikidata_candidate_review_identity.sql",
+  "src/external-candidates.ts",
+  "src/external-publication.ts",
+  "src/source-governance.ts",
+  "src/official-pages.ts",
+  "src/official-field-proposals.ts",
+  "src/user-access.ts",
 ];
+const requiredOperationExports = [
+  "listAwardResults",
+  "listAwardPrograms",
+  "listStorefronts",
+  "listFinancialObservations",
+  "listMarketSecurities",
+  "listPublishedNews",
+  "listPublishedReports",
+  "listGameReleaseCalendar",
+  "listFranchises",
+];
+const operationsSourcePath = path.join(database, "src/operations.ts");
+if (fs.existsSync(operationsSourcePath)) {
+  const operationsSource = fs.readFileSync(operationsSourcePath, "utf8");
+  for (const exportName of requiredOperationExports) {
+    if (!operationsSource.includes("export async function " + exportName + "(")) {
+      errors.push("Missing required industry query service: " + exportName);
+    }
+  }
+}
+
+const lineageSourcePath = path.join(database, "src/game-lineage.ts");
+if (fs.existsSync(lineageSourcePath)) {
+  const lineageSource = fs.readFileSync(lineageSourcePath, "utf8");
+  for (const exportName of ["previewGameLineageImport", "importGameLineageBatchOnClient"]) {
+    if (!lineageSource.includes("export async function " + exportName + "(")) {
+      errors.push("Missing required game-lineage bulk import service: " + exportName);
+    }
+  }
+}
+
+const profileSourcePath = path.join(database, "src/profiles.ts");
+if (fs.existsSync(profileSourcePath)) {
+  const profileSource = fs.readFileSync(profileSourcePath, "utf8");
+  for (const exportName of ["getOrganizationProfile", "getGameProfile"]) {
+    if (!profileSource.includes("export async function " + exportName + "(")) {
+      errors.push("Missing required profile query service: " + exportName);
+    }
+  }
+}
+
 const requiredWorkerFiles = [
   "package.json",
   "tsconfig.json",
   "src/commands/wikidata-discovery.ts",
   "src/connectors/wikidata/query.ts",
   "src/connectors/wikidata/normalize.ts",
+  "src/connectors/igdb/client.ts",
+  "src/connectors/igdb/normalize.ts",
+  "src/commands/igdb-discovery.ts",
+  "src/commands/official-site-discovery.ts",
+  "src/connectors/official-sites/client.ts",
+  "src/connectors/official-sites/normalize.ts",
   "test/wikidata-query.test.mjs",
   "test/wikidata-normalize.test.mjs",
+  "test/igdb-client.test.mjs",
+  "test/igdb-normalize.test.mjs",
+  "test/official-sites.test.mjs",
 ];
 
 for (const relative of requiredWebFiles) {
@@ -104,6 +222,21 @@ if (!databasePackage.exports?.["./directory"]?.types || !databasePackage.exports
 if (!databasePackage.exports?.["./imports"]?.types || !databasePackage.exports?.["./imports"]?.default) {
   errors.push("Database import-candidate subpath exports are missing");
 }
+if (!databasePackage.exports?.["./official-pages"]?.types || !databasePackage.exports?.["./official-pages"]?.default) {
+  errors.push("Database official page subpath exports are missing");
+}
+if (!databasePackage.exports?.["./operations"]?.types || !databasePackage.exports?.["./operations"]?.default) {
+  errors.push("Database operations subpath exports are missing");
+}
+if (!databasePackage.exports?.["./game-lineage"]?.types || !databasePackage.exports?.["./game-lineage"]?.default) {
+  errors.push("Database game-lineage subpath exports are missing");
+}
+if (!databasePackage.exports?.["./external-candidates"]?.types || !databasePackage.exports?.["./external-candidates"]?.default) {
+  errors.push("Database external-candidates subpath exports are missing");
+}
+if (!databasePackage.exports?.["./external-publication"]?.types || !databasePackage.exports?.["./external-publication"]?.default) {
+  errors.push("Database external-publication subpath exports are missing");
+}
 if (workerPackage.name !== "@gia/worker" || workerPackage.dependencies?.["@gia/database"] !== "0.1.0") {
   errors.push("Worker workspace package name or database dependency is incorrect");
 }
@@ -118,6 +251,12 @@ if (!packageJson.scripts?.["db:migrate"] || !packageJson.scripts?.["db:test"]) {
 }
 if (!packageJson.scripts?.["wikidata:preview"] || !packageJson.scripts?.["wikidata:stage"] || !packageJson.scripts?.["wikidata:test"]) {
   errors.push("Root Wikidata preview, stage and test scripts are missing");
+}
+if (!packageJson.scripts?.["igdb:preview"] || !packageJson.scripts?.["igdb:stage"] || !packageJson.scripts?.["igdb:test"]) {
+  errors.push("Root IGDB preview, stage and test scripts are missing");
+}
+if (!workerPackage.scripts?.["igdb:preview"] || !workerPackage.scripts?.["igdb:stage"]) {
+  errors.push("Worker IGDB preview or stage command is missing");
 }
 if (!packageJson.scripts?.typecheck?.includes("--workspace @gia/worker")) {
   errors.push("Root typecheck must include the worker workspace");
@@ -175,7 +314,7 @@ const sectionSource = fs.readFileSync(path.join(web, "lib/sections.ts"), "utf8")
 const knownSections = new Set([
   "explore", "developers", "publishers", "countries", "cities", "games", "releases",
   "updates", "awards", "franchises", "financials", "markets", "stores", "newsroom",
-  "reports", "data-sources", "data-activity", "recognition",
+  "reports", "data-sources", "data-activity", "source-governance", "official-page-review", "field-proposals", "review-inbox", "external-entity-review", "canonical-publication", "lineage-review", "newsroom-review", "recognition", "access-control",
 ]);
 for (const match of navigationSource.matchAll(/href:\s*"\/([^"]*)"/g)) {
   const slug = match[1];
@@ -192,17 +331,33 @@ const migrationDirectory = path.join(database, "migrations");
 if (fs.existsSync(migrationDirectory)) {
   const migrations = fs.readdirSync(migrationDirectory).filter((name) => name.endsWith(".sql")).sort();
   if (
-    migrations.length !== 3 ||
+    migrations.length !== 19 ||
     migrations[0] !== "001_core.sql" ||
     migrations[1] !== "002_industry_intelligence.sql" ||
-    migrations[2] !== "003_source_import_candidates.sql"
+    migrations[2] !== "003_source_import_candidates.sql" ||
+    migrations[3] !== "004_franchise_graph.sql" ||
+    migrations[4] !== "005_candidate_publication.sql" ||
+    migrations[5] !== "006_country_reference_evidence.sql" ||
+    migrations[6] !== "007_game_lineage_relations.sql" ||
+    migrations[7] !== "008_news_editorial_events.sql" ||
+    migrations[8] !== "009_game_lineage_bulk_import.sql" ||
+    migrations[9] !== "010_igdb_discovery_candidates.sql" ||
+    migrations[10] !== "011_external_entity_candidate_review_audit.sql" ||
+    migrations[11] !== "012_external_entity_candidate_canonical_links.sql" ||
+    migrations[12] !== "013_external_entity_candidate_canonical_publication.sql" ||
+    migrations[13] !== "014_data_source_policy_governance.sql" ||
+    migrations[14] !== "015_official_page_discovery.sql" ||
+    migrations[15] !== "016_official_field_proposals.sql" ||
+    migrations[16] !== "017_user_accounts_and_roles.sql" ||
+    migrations[17] !== "018_news_editorial_actor_identity.sql" ||
+    migrations[18] !== "019_wikidata_candidate_review_identity.sql"
   ) {
-    errors.push("Expected exactly the three ordered foundation SQL migrations");
+    errors.push("Expected exactly nineteen ordered foundation SQL migrations");
   }
   for (const name of migrations) {
     if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(name)) errors.push("Invalid migration filename: " + name);
     const sql = fs.readFileSync(path.join(migrationDirectory, name), "utf8");
-    if (!sql.includes("CREATE TABLE gia.")) errors.push("Migration contains no gia schema tables: " + name);
+    if (!/\b(?:CREATE TABLE|ALTER TABLE) gia\./i.test(sql)) errors.push("Migration contains no gia schema changes: " + name);
   }
 }
 
@@ -217,7 +372,11 @@ console.log("Web required files: " + requiredWebFiles.length);
 console.log("Database required files: " + requiredDatabaseFiles.length);
 console.log("Worker required files: " + requiredWorkerFiles.length);
 console.log("Wikidata discovery connector and candidate inbox: validated");
+console.log("IGDB game/company discovery and rights-gated research staging: validated");
 console.log("Read-only directory API routes: 2");
+console.log("Source review, publication, source governance, official-page discovery, field proposals, country reference import and game lineage: validated");
+console.log("Read-only data source registry and ingestion activity APIs: validated");
+console.log("Country and city directory APIs: validated");
 console.log("Map location API and MapLibre component: validated");
 console.log("TypeScript / TSX files parsed: " + parsedSourceFiles);
 console.log("Logo SHA-256: " + crypto.createHash("sha256").update(fs.readFileSync(logoPath)).digest("hex"));

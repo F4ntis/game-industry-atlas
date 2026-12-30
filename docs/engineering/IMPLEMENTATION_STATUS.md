@@ -1,6 +1,6 @@
 # Implementation status
 
-## Current milestone: interactive world map
+## Current milestone: source-backed industry intelligence dashboard
 
 ### Completed
 - [x] Public repository, audited product specification and architecture decisions.
@@ -9,25 +9,62 @@
 - [x] Canonical source registry, evidence model, companies/studios, public locations, games and releases schema.
 - [x] Schema foundations for awards, stores, dated public terms, regional offers, listed securities, finance, newsroom and monthly reports.
 - [x] Bounded database connection pool and database health endpoint.
-- [x] Read-only, parameterized organization and game directory query services and public API routes.
-- [x] Dashboard directory views for developers, publishers and games connected to PostgreSQL when configured.
-- [x] Search, country/status/platform filters and server-side pagination in the first directory views.
+- [x] Read-only, parameterized organization, game, country and city directory query services and public API routes.
+- [x] Dashboard directory views for developers, publishers, games, countries and cities connected to PostgreSQL when configured.
+- [x] Search, country/status/platform filters and server-side pagination in the directory views.
 - [x] Interactive MapLibre world map on the dashboard with clustered points and viewport-based loading.
 - [x] PostGIS map API with role, country, search, bbox and result-limit filters.
 - [x] Public map points require known coordinate precision, approved coordinate field evidence, and explicitly allowed source/evidence redistribution rights.
 - [x] MapLibre/OpenFreeMap attribution and optional style URL configuration.
 - [x] Transactional PostGIS smoke tests for organization/game directories and rights-gated map points.
+- [x] Wikidata WDQS v2 discovery worker with bounded keyset pagination, deterministic candidate normalization and evidence-linked staging.
+- [x] IGDB v4 secondary discovery connector for games and companies: server-side OAuth, serialized rate-limited requests, independent ID checkpoints, normalized/hash-stamped candidates, page-transactional staging and source-policy preflight; no canonical publication.
+- [x] Protected external-entity review inbox for IGDB game/company candidates with kind/status/search filters, evidence/rights display, approve/reject/duplicate decisions, authenticated GitHub reviewer identities and transactional audit events. Decisions remain private research metadata.
+- [x] One-time, evidence-backed linking from approved IGDB research candidates to existing canonical games and organization units, with first-party/manual evidence gates, external identifier registration, approved field provenance, reviewer audit and conflict protection. No candidate metadata is copied into canonical records.
+- [x] Protected canonical publication workspace for unmatched approved IGDB candidates: manually authored game/company drafts, field-by-field first-party/manual evidence mapping, independent approval, separate idempotent publication, external identifier registration, approved field provenance and publication/entity-change audit events.
+- [x] Daily/manual GitHub Actions discovery workflow with schema/source-policy preflight; candidate staging only, no automatic publication.
+- [x] Candidate refresh preserves approved, rejected and duplicate review decisions.
+- [x] Explicit, transactional publication of human-approved candidates with source/evidence rights re-checks, duplicate linking, role evidence and audit events.
+- [x] Review inbox can search and link an existing developer/publisher record before approval.
+- [x] Protected review API with GitHub OAuth sessions, role-based permissions, same-origin mutation checks and no-store responses.
+- [x] Dashboard review inbox with source claims, rights metadata, notes, filtering, pagination and one-time pending-candidate decisions.
+- [x] Integration tests for pending-candidate discovery, review decisions, preservation and duplicate decision rejection.
+- [x] PostgreSQL-backed data-source registry and ingestion activity query services.
+- [x] Protected source-governance workspace and API for disabled-by-default provider registration, human policy review, separate activation/deactivation and append-only decision history.
+- [x] Manually invoked official-site metadata observer for existing games and organizations: exact-origin HTTPS URLs, public-IP DNS protection, robots.txt enforcement, bounded serial requests, metadata-only snapshots, unknown-rights staging, protected accept/reject review and immutable version history.
+- [x] Official-page field proposals for existing games and organization units: snapshot-derived allowlisted title/description/website values, separate submit/review/apply actions, distinct authenticated GitHub actors, source/evidence rechecks, optimistic stale-field protection, field provenance and immutable audit events.
+- [x] Read-only data-source and ingestion-activity API routes with bounded query validation.
+- [x] Dashboard source health summary, source registry table and ingestion run history.
+- [x] Database integration coverage for operational source and ingestion read models.
+- [x] Source-gated release-calendar query and dashboard view.
+- [x] Franchise and game-relation schema with mandatory source evidence, explicit relation kinds and rights-gated listing.
+- [x] Dynamic developer, publisher, organization and game profiles linked from their directory pages.
+- [x] Profile query services enforce approved field evidence and allowed source rights for descriptions, websites and selected dates.
+- [x] Public office locations on organization profiles are reduced to city/country and require the map's evidence/redistribution checks.
+- [x] Game profiles show source-backed credits, genres, aliases, releases and franchise relations.
+- [x] Transactional profile smoke tests cover slug lookups, role checks and evidence-gated content.
+- [x] Award programme and nomination read models, requiring rights-cleared nomination evidence.
+- [x] Storefront directory and public revenue-share terms, gated by public terms / approved evidence.
+- [x] Financial observation and public-security query services, preserving measurement kind, currency and market-feed timing.
+- [x] Published-news and game-update views with editorial and redistribution gates.
+- [x] Published monthly report archive; drafts remain private.
+- [x] Protected manual newsroom editorial workflow with evidence-linked drafts, rights-gated approval/publication, terminal rejection/withdrawal states and transactional event history.
+- [x] Transactional PostgreSQL smoke coverage for franchises, awards, stores, financials, markets, releases, newsroom and reports.
 - [x] Map setup, data-publication rules, source rights and provider limitations documented.
 
 ### Not implemented yet
-- [ ] Verified world-country/reference-data import.
-- [ ] Official company and game collectors / source connectors.
-- [ ] Human review queue and data-correction administration UI.
+- [x] Optional, pinned ISO country reference importer with explicit source approval, evidence hashes, field-level provenance, safe conflict handling and idempotent ingestion.
+- [ ] First-party official company and game collectors / source connectors; IGDB is a secondary discovery source only.
+- [x] Evidence-backed directed game-to-game lineage model and rights-gated display on both source and target game profiles (sequel, prequel, spin-off, remake, remaster and related kinds).
+- [x] Protected game-lineage curation UI and role-guarded API with searchable game/evidence selection, pending creation, approve/reject decisions and rights checks.
+- [x] Protected JSON bulk import for up to 250 lineage rows with dry-run preview, duplicate/invalid detection, transactional pending-only commit, per-row batch audit, and server-attributed GitHub submitter/reviewer identities.
+- [x] GitHub OAuth accounts, pending/active/suspended lifecycle, administrator/submitter/reviewer/publisher/source-manager roles, authenticated actor attribution, append-only role history and protected account administration.
 - [ ] Production tile hosting with an SLA or self-hosted tile stack.
-- [ ] Background worker, scheduled incremental sync and dead-letter monitoring.
-- [ ] Detail pages for organization and game profiles.
-- [ ] Storefront, award, financial and market data ingestion.
-- [ ] Newsroom editorial pipeline and monthly report generation.
-- [ ] Authentication, user accounts, backups and production deployment.
+- [ ] Scheduling and dead-letter monitoring for additional official/company/game connectors.
+- [ ] Detailed connector diagnostics and operator actions (retry, pause, re-run) behind role-based access.
+- [ ] Official storefront, award, financial and market data ingestion connectors; current dashboard modules read existing source-backed records only.
+- [ ] Scheduled official-site crawling, URL/sitemap discovery and automatic field import. Manual metadata-only observation and a human-reviewed field proposal/apply workflow are implemented for a narrow set of text fields; recurring discovery, game credits, platform/release imports and unattended canonical updates are not.
+- [ ] Scheduled article collectors, publication scheduling and monthly report generation / exports. The manual evidence-backed editorial workflow is implemented; automated news ingestion is not.
+- [ ] Production backups, SSO beyond GitHub OAuth, team-scoped permissions and production deployment.
 
 The database remains empty unless records are imported deliberately. Synthetic CI records are always rolled back. The public map returns no point unless both location-publication and source-rights requirements are satisfied.
