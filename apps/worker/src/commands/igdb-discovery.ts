@@ -72,6 +72,8 @@ function parseOptions(args: string[]): Options {
 
   const afterGameIndex = args.indexOf("--after-game");
   const afterCompanyIndex = args.indexOf("--after-company");
+  if (afterGameIndex >= 0 && args[afterGameIndex + 1] === undefined) throw new Error("--after-game requires a positive integer");
+  if (afterCompanyIndex >= 0 && args[afterCompanyIndex + 1] === undefined) throw new Error("--after-company requires a positive integer");
   const afterGameId = parsePositiveInteger(afterGameIndex >= 0 ? args[afterGameIndex + 1] : undefined, "--after-game");
   const afterCompanyId = parsePositiveInteger(afterCompanyIndex >= 0 ? args[afterCompanyIndex + 1] : undefined, "--after-company");
 
@@ -160,14 +162,15 @@ async function collectCandidates(
       if (records.length && (nextId === null || !hasCursorAdvanced(afterGameId, nextId))) {
         throw new IgdbApiError("IGDB game cursor did not advance; stopping to avoid duplicate paging", "cursor_not_advanced");
       }
+      const cursorAfter = nextId ?? afterGameId;
       const candidates = normalizeIgdbGames(records);
-      await onPage("games", records, candidates, pageNumber, nextId);
+      await onPage("games", records, candidates, pageNumber, cursorAfter);
       pagesRead += 1;
       recordsSeen += records.length;
       candidatesFound += candidates.length;
       recordsSkipped += Math.max(0, records.length - candidates.length);
       gameSamples.push(...candidates.slice(0, Math.max(0, 10 - gameSamples.length)));
-      afterGameId = nextId ?? afterGameId;
+      afterGameId = cursorAfter;
       gamesDone = records.length < options.pageSize;
       await pause(350);
     }
@@ -178,14 +181,15 @@ async function collectCandidates(
       if (records.length && (nextId === null || !hasCursorAdvanced(afterCompanyId, nextId))) {
         throw new IgdbApiError("IGDB company cursor did not advance; stopping to avoid duplicate paging", "cursor_not_advanced");
       }
+      const cursorAfter = nextId ?? afterCompanyId;
       const candidates = normalizeIgdbCompanies(records);
-      await onPage("companies", records, candidates, pageNumber, nextId);
+      await onPage("companies", records, candidates, pageNumber, cursorAfter);
       pagesRead += 1;
       recordsSeen += records.length;
       candidatesFound += candidates.length;
       recordsSkipped += Math.max(0, records.length - candidates.length);
       companySamples.push(...candidates.slice(0, Math.max(0, 10 - companySamples.length)));
-      afterCompanyId = nextId ?? afterCompanyId;
+      afterCompanyId = cursorAfter;
       companiesDone = records.length < options.pageSize;
       await pause(350);
     }
