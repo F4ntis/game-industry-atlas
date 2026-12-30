@@ -13,12 +13,22 @@ import {
 } from "lucide-react";
 import { GlobalIndustryMap } from "@/components/dashboard/global-industry-map";
 
-const metrics = [
-  { label: "COMPANIES INDEXED", value: "—", detail: "Awaiting verified records", icon: Building2 },
-  { label: "GAMES IN LIBRARY", value: "—", detail: "Catalogue connector not active", icon: Gamepad2 },
-  { label: "COUNTRIES COVERED", value: "—", detail: "Geography data not loaded", icon: Globe2 },
-  { label: "UPDATES TRACKED", value: "—", detail: "No source sync has run", icon: Activity },
-];
+type OverviewMetricValues = {
+  organizationsIndexed: number;
+  gamesInLibrary: number;
+  countriesCovered: number;
+  sourceBackedUpdates30d: number;
+};
+
+function buildMetrics(values?: OverviewMetricValues) {
+  const format = (value?: number) => value === undefined ? "—" : value.toLocaleString("en-US");
+  return [
+    { label: "STUDIOS & PUBLISHERS", value: format(values?.organizationsIndexed), detail: values ? "Canonical directory records" : "Database not connected", icon: Building2 },
+    { label: "GAMES IN LIBRARY", value: format(values?.gamesInLibrary), detail: values ? "Canonical game records" : "Database not connected", icon: Gamepad2 },
+    { label: "COUNTRIES ON THE MAP", value: format(values?.countriesCovered), detail: values ? "Public, rights-cleared locations" : "Database not connected", icon: Globe2 },
+    { label: "VERIFIED CHANGES · 30D", value: format(values?.sourceBackedUpdates30d), detail: values ? "Source-backed changes in the last 30 days" : "Database not connected", icon: Activity },
+  ];
+}
 
 type SourceHealthItem = {
   id: string;
@@ -52,7 +62,14 @@ function PanelTitle({ eyebrow, title, action }: { eyebrow: string; title: string
   );
 }
 
-export function OverviewDashboard({ dataSources = [] }: { dataSources?: SourceHealthItem[] }) {
+export function OverviewDashboard({
+  dataSources = [],
+  metrics,
+}: {
+  dataSources?: SourceHealthItem[];
+  metrics?: OverviewMetricValues;
+}) {
+  const metricCards = buildMetrics(metrics);
   return (
     <div className="space-y-7">
       <section className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
@@ -81,7 +98,7 @@ export function OverviewDashboard({ dataSources = [] }: { dataSources?: SourceHe
       </section>
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
-        {metrics.map((metric, index) => {
+        {metricCards.map((metric, index) => {
           const Icon = metric.icon;
           return (
             <article key={metric.label} className="metric-card group relative overflow-hidden rounded-xl border border-white/[0.07] bg-[#101013] p-4 transition hover:border-white/[0.13]">
