@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.9.19] - 2026-12-30
+
+### Added
+- Protected official-page field proposal workspace and API for existing games and organization units, with field values derived only from accepted page title, meta description and canonical/page URL metadata.
+- Three-step submit, independent approval/rejection and separate application lifecycle with distinct self-declared actor labels.
+- Source/evidence-policy rechecks at review and apply time, field-level provenance, canonical entity-change events and append-only proposal history.
+- Optimistic conflict detection: a field edited after proposal submission is marked stale and is never overwritten by the older proposal.
+- PostgreSQL integration coverage for metadata eligibility, null snapshots, independent actors, successful field application, provenance/audit and stale-conflict protection.
+- Documentation and ADR-0018 for the official-page field proposal workflow.
+
+### Data quality and rights
+- Proposed values cannot be typed into the workflow; only supported values stored on the accepted official-page snapshot are mapped to an allowlisted canonical field.
+- Accepted evidence, enabled/reviewed source policy and allowed redistribution are checked again before an update is applied. No live sources were enabled, fetched or imported by this milestone.
+- Actor labels remain self-declared, not authenticated user identities. Automatic crawling/import and broader field types remain out of scope.
+
 ## [0.9.18] - 2026-12-30
 
 ### Added
