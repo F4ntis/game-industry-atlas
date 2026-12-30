@@ -738,10 +738,19 @@ try {
   const newsroomHistory = await listNewsForEditorial("all", client);
   assert.equal(newsroomHistory.length, 2, "Editorial history should include the published and rejected items");
   const newsroomEditorialEvents = await client.query(
-    "SELECT action_kind FROM gia.news_editorial_events WHERE news_item_id = $1 ORDER BY created_at, id",
+    "SELECT action_kind, from_status, to_status FROM gia.news_editorial_events " +
+    "WHERE news_item_id = $1 ORDER BY action_kind",
     [newsId],
   );
-  assert.deepEqual(newsroomEditorialEvents.rows.map((row) => row.action_kind), ["created", "approved", "published"]);
+  assert.deepEqual(
+    newsroomEditorialEvents.rows.map((row) => [row.action_kind, row.from_status, row.to_status]),
+    [
+      ["approved", "pending_review", "approved"],
+      ["created", null, "pending_review"],
+      ["published", "approved", "published"],
+    ],
+    "The newsroom audit must record each valid state transition.",
+  );
 
   await client.query(
     "INSERT INTO gia.monthly_industry_reports (report_key, period_start, period_end, data_cutoff_at, " +
