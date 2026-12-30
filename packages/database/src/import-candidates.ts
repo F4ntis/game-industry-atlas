@@ -336,6 +336,7 @@ export async function reviewImportCandidate(
   candidateId: string,
   decision: {
     reviewStatus: CandidateReviewDecision;
+    reviewerLabel: string;
     reviewNote?: string | null;
     resolvedOrganizationUnitId?: string | null;
   },
