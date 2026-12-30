@@ -591,10 +591,10 @@ try {
   assert.equal(gameProfile.franchises.length, 1);
 
   const overviewMetrics = await (await import("../src/operations.ts")).getIndustryOverviewMetrics(client);
-  assert.equal(overviewMetrics.organizationsIndexed, 1);
+  assert.equal(overviewMetrics.organizationsIndexed, 2, "The original studio and newly published minimal studio should be indexed");
   assert.equal(overviewMetrics.gamesInLibrary, 1);
   assert.equal(overviewMetrics.countriesCovered, 1);
-  assert.equal(overviewMetrics.sourceBackedUpdates30d, 1);
+  assert.equal(overviewMetrics.sourceBackedUpdates30d, 2, "The profile fixture and candidate publication audit event should be counted");
 
   const spatial = await client.query(
     "SELECT ST_Distance(location.coordinates, city.centroid) AS distance_meters " +
