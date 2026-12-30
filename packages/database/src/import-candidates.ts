@@ -169,3 +169,196 @@ export async function stageImportCandidates(
     client.release();
   }
 }
+
+
+export type CandidateReviewStatus = "pending" | "approved" | "rejected" | "duplicate";
+export type CandidateReviewDecision = Exclude<CandidateReviewStatus, "pending">;
+
+type CandidateQueryable = Pick<Pool, "query">;
+
+export type ImportCandidateFilters = {
+  reviewStatus?: CandidateReviewStatus | "all";
+  query?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+export type ImportCandidateReviewItem = {
+  id: string;
+  sourceExternalId: string;
+  sourceUrl: string;
+  canonicalName: string;
+  candidateRoles: CandidateRole[];
+  candidateData: Record<string, unknown>;
+  candidateSha256: string;
+  reviewStatus: CandidateReviewStatus;
+  reviewNote: string | null;
+  resolvedOrganizationUnitId: string | null;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  reviewedAt: string | null;
+  sourceDisplayName: string;
+  licenseName: string | null;
+  redistributionStatus: string;
+  evidenceObservedAt: string;
+};
+
+type CandidateReviewRow = {
+  id: string;
+  source_external_id: string;
+  source_url: string;
+  canonical_name: string;
+  candidate_roles: CandidateRole[];
+  candidate_data: Record<string, unknown>;
+  candidate_sha256: string;
+  review_status: CandidateReviewStatus;
+  review_note: string | null;
+  resolved_organization_unit_id: string | null;
+  first_seen_at: Date;
+  last_seen_at: Date;
+  reviewed_at: Date | null;
+  source_display_name: string;
+  license_name: string | null;
+  redistribution_status: string;
+  evidence_observed_at: Date;
+};
+
+function normalizeCandidatePage(page = 1, pageSize = 20) {
+  const safePage = Number.isSafeInteger(page) ? Math.min(10_000, Math.max(1, page)) : 1;
+  const safePageSize = Number.isSafeInteger(pageSize) ? Math.min(50, Math.max(1, pageSize)) : 20;
+  return { page: safePage, pageSize: safePageSize, offset: (safePage - 1) * safePageSize };
+}
+
+function mapCandidateReviewRow(row: CandidateReviewRow): ImportCandidateReviewItem {
+  return {
+    id: row.id,
+    sourceExternalId: row.source_external_id,
+    sourceUrl: row.source_url,
+    canonicalName: row.canonical_name,
+    candidateRoles: row.candidate_roles,
+    candidateData: row.candidate_data,
+    candidateSha256: row.candidate_sha256.trim(),
+    reviewStatus: row.review_status,
+    reviewNote: row.review_note,
+    resolvedOrganizationUnitId: row.resolved_organization_unit_id,
+    firstSeenAt: row.first_seen_at.toISOString(),
+    lastSeenAt: row.last_seen_at.toISOString(),
+    reviewedAt: row.reviewed_at?.toISOString() ?? null,
+    sourceDisplayName: row.source_display_name,
+    licenseName: row.license_name,
+    redistributionStatus: row.redistribution_status,
+    evidenceObservedAt: row.evidence_observed_at.toISOString(),
+  };
+}
+
+export async function listImportCandidates(
+  filters: ImportCandidateFilters = {},
+  executor: CandidateQueryable = getDatabasePool(),
+): Promise<{
+  items: ImportCandidateReviewItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}> {
+  const status = filters.reviewStatus ?? "pending";
+  if (!["pending", "approved", "rejected", "duplicate", "all"].includes(status)) {
+    throw new Error("Unsupported candidate review status");
+  }
+
+  const pagination = normalizeCandidatePage(filters.page, filters.pageSize);
+  const query = filters.query?.trim().slice(0, 100) || null;
+  const whereSql = [
+    "($1::text = 'all' OR candidate.review_status = $1)",
+    "AND ($2::text IS NULL OR position(lower($2) in lower(candidate.canonical_name)) > 0",
+    "  OR position(lower($2) in lower(candidate.source_external_id)) > 0)",
+  ].join("\\n");
+  const values = [status, query];
+
+  const count = await executor.query<{ total: string }>(
+    "SELECT count(*)::text AS total FROM gia.source_import_candidates candidate WHERE " + whereSql,
+    values,
+  );
+  const result = await executor.query<CandidateReviewRow>(
+    "SELECT candidate.id, candidate.source_external_id, candidate.source_url, candidate.canonical_name, " +
+    "candidate.candidate_roles, candidate.candidate_data, candidate.candidate_sha256, " +
+    "candidate.review_status, candidate.review_note, candidate.resolved_organization_unit_id, " +
+    "candidate.first_seen_at, candidate.last_seen_at, candidate.reviewed_at, " +
+    "source.display_name AS source_display_name, source.license_name, source.redistribution_status, " +
+    "evidence.observed_at AS evidence_observed_at " +
+    "FROM gia.source_import_candidates candidate " +
+    "JOIN gia.data_sources source ON source.id = candidate.source_id " +
+    "JOIN gia.evidence_records evidence ON evidence.id = candidate.evidence_record_id " +
+    "WHERE " + whereSql +
+    " ORDER BY CASE candidate.review_status WHEN 'pending' THEN 0 ELSE 1 END, " +
+    "candidate.last_seen_at DESC, lower(candidate.canonical_name), candidate.id " +
+    "LIMIT $3 OFFSET $4",
+    [...values, pagination.pageSize, pagination.offset],
+  );
+
+  const total = Number(count.rows[0]?.total ?? 0);
+  return {
+    items: result.rows.map(mapCandidateReviewRow),
+    total,
+    page: pagination.page,
+    pageSize: pagination.pageSize,
+    totalPages: Math.ceil(total / pagination.pageSize),
+  };
+}
+
+export async function reviewImportCandidate(
+  candidateId: string,
+  decision: {
+    reviewStatus: CandidateReviewDecision;
+    reviewNote?: string | null;
+    resolvedOrganizationUnitId?: string | null;
+  },
+  executor: CandidateQueryable = getDatabasePool(),
+): Promise<ImportCandidateReviewItem | null> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateId)) {
+    throw new Error("Candidate ID must be a UUID");
+  }
+  if (!["approved", "rejected", "duplicate"].includes(decision.reviewStatus)) {
+    throw new Error("A review decision must be approved, rejected or duplicate");
+  }
+
+  const reviewNote = decision.reviewNote?.trim() || null;
+  if (reviewNote && reviewNote.length > 1000) {
+    throw new Error("Review notes must be 1,000 characters or fewer");
+  }
+
+  const resolvedId = decision.resolvedOrganizationUnitId?.trim() || null;
+  if (
+    resolvedId &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(resolvedId)
+  ) {
+    throw new Error("Resolved organization ID must be a UUID");
+  }
+
+  if (resolvedId) {
+    const organization = await executor.query<{ id: string }>(
+      "SELECT id FROM gia.organization_units WHERE id = $1::uuid LIMIT 1",
+      [resolvedId],
+    );
+    if (!organization.rows[0]) {
+      throw new Error("Resolved organization does not exist");
+    }
+  }
+
+  const result = await executor.query<CandidateReviewRow>(
+    "UPDATE gia.source_import_candidates candidate SET " +
+    "review_status = $2, review_note = $3, resolved_organization_unit_id = $4::uuid, " +
+    "reviewed_at = now(), updated_at = now() " +
+    "FROM gia.data_sources source, gia.evidence_records evidence " +
+    "WHERE candidate.id = $1::uuid AND candidate.review_status = 'pending' " +
+    "AND source.id = candidate.source_id AND evidence.id = candidate.evidence_record_id " +
+    "RETURNING candidate.id, candidate.source_external_id, candidate.source_url, candidate.canonical_name, " +
+    "candidate.candidate_roles, candidate.candidate_data, candidate.candidate_sha256, " +
+    "candidate.review_status, candidate.review_note, candidate.resolved_organization_unit_id, " +
+    "candidate.first_seen_at, candidate.last_seen_at, candidate.reviewed_at, " +
+    "source.display_name AS source_display_name, source.license_name, source.redistribution_status, " +
+    "evidence.observed_at AS evidence_observed_at",
+    [candidateId, decision.reviewStatus, reviewNote, resolvedId],
+  );
+  return result.rows[0] ? mapCandidateReviewRow(result.rows[0]) : null;
+}
