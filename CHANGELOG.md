@@ -7,15 +7,13 @@
 - Added live games, developer and publisher catalogues with previous/next pagination, plus an official-retail GG.deals price lookup route.
 - Added a JavaScript syntax check for the desktop application entry point to the desktop test command.
 - Added server-only GG.deals credential configuration, evidence-reviewed Steam app ID resolution and read-only desktop API endpoints.
-
-### Changed
-- Removed the static Pages workspace from the Windows desktop build and release workflow.
-- Clarified the independent static website and backend-connected desktop product boundaries.
-
 - Added verified game and organisation profiles with evidence links, credits, release history, locations and relationships.
 - Added live development-status, platform and country filters to the desktop catalogue, with platform options loaded from active database records.
-- Added a server-side GG.deals official-retail price lookup that excludes keyshop data.
 
+### Changed
+- Added a server-side GG.deals official-retail price lookup that excludes keyshop data.
+- Removed the static Pages workspace from the Windows desktop build and release workflow.
+- Clarified the independent static website and backend-connected desktop product boundaries.
 ## [0.9.25] - 2026-12-30
 
 ### Changed
