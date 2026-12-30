@@ -92,3 +92,15 @@ export function buildPriceLookupParams(gameIds,region="pl") {
   if (!regions.has(normalizedRegion)) throw new Error("The selected price region is not supported.");
   return new URLSearchParams({gameIds:ids.join(","),region:normalizedRegion});
 }
+
+export function buildCsv(rows) {
+  if (!Array.isArray(rows) || rows.length===0) return "";
+  return rows.map(row=>{
+    if (!Array.isArray(row)) throw new Error("CSV rows must be arrays.");
+    return row.map(value=>{
+      let cell=String(value??"");
+      if (/^[\\u0000-\\u0020]*[=+\\-@]/.test(cell)) cell="'"+cell;
+      return '"'+cell.replace(/"/g,'""')+'"';
+    }).join(",");
+  }).join("\\r\\n");
+}
