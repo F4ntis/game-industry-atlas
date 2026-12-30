@@ -14,7 +14,7 @@ export function DashboardShell({ children, session }: { children: ReactNode; ses
 
   return (
     <div className="min-h-screen bg-[#09090b] text-zinc-100">
-      <Sidebar mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
+      <Sidebar mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} isAdministrator={isAdministrator} />
       <div className="min-h-screen lg:pl-[264px]">
         <header className="topbar sticky top-0 z-30 flex h-[68px] items-center gap-3 border-b border-white/[0.07] bg-[#09090b]/90 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
           <button
