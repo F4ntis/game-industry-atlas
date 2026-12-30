@@ -472,10 +472,6 @@ try {
   const pendingCurationItems = await listGameLineageForCuration("pending", client);
   assert.equal(pendingCurationItems.length, 1, "The curation queue should expose only pending relations");
   assert.equal(pendingCurationItems[0]?.relationKind, "remaster");
-  const allCurationItems = await listGameLineageForCuration("all", client);
-  assert.equal(allCurationItems.length, 5, "The history view should return pending, approved and rejected relations");
-  assert.ok(allCurationItems.some((item) => item.relationKind === "remake" && item.reviewStatus === "rejected"));
-
   const pendingPrequel = await createPendingGameLineageOnClient(client, {
     sourceGameId: gameId,
     targetGameId: sequelGameId,
@@ -515,6 +511,10 @@ try {
     reviewNote: "The evidence record has no redistribution permission.",
   });
   assert.equal(rejectedRemake.reviewStatus, "rejected");
+
+  const allCurationItems = await listGameLineageForCuration("all", client);
+  assert.equal(allCurationItems.length, 5, "The history view should return pending, approved and rejected relations");
+  assert.ok(allCurationItems.some((item) => item.relationKind === "remake" && item.reviewStatus === "rejected"));
 
   const platformId = await insertId(
     "INSERT INTO gia.platforms (platform_key, display_name, platform_family) " +
