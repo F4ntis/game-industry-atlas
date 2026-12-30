@@ -298,6 +298,9 @@ if (!desktopCargo.includes('tauri = { version = "2.13.1" }') || !desktopCargo.in
 if (!desktopCargo.includes('tauri-plugin-updater = "2.14.1"')) {
   errors.push("Desktop app must include the audited Tauri updater plugin 2.14.1");
 }
+if (!desktopCargo.includes('serde_json = "1"')) {
+  errors.push("Desktop app must include serde_json for the Tauri context macro");
+}
 if (desktopConfig.app?.withGlobalTauri !== true
   || !desktopConfig.plugins?.updater?.pubkey
   || !desktopConfig.plugins?.updater?.endpoints?.some((url) => url.endsWith("/latest.json"))
