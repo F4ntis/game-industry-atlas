@@ -296,7 +296,21 @@ export async function getOrganizationProfile(
     last_verified_at: Date | null;
   }>(
     "SELECT organization.id, organization.canonical_slug, organization.display_name, " +
-    "organization.unit_type, organization.operating_status, organization.founded_on, organization.closed_on, " +
+    "organization.unit_type, organization.operating_status, " +
+    "CASE WHEN EXISTS (SELECT 1 FROM gia.field_evidence field " +
+    "  JOIN gia.evidence_records evidence ON evidence.id = field.evidence_record_id " +
+    "  JOIN gia.data_sources source ON source.id = evidence.source_id " +
+    "  WHERE field.entity_kind = 'organization_unit' AND field.entity_id = organization.id " +
+    "  AND field.field_path = 'founded_on' AND field.review_status = 'approved' " +
+    "  AND evidence.rights_status = 'allowed' AND source.redistribution_status = 'allowed') " +
+    "THEN organization.founded_on ELSE NULL END AS founded_on, " +
+    "CASE WHEN EXISTS (SELECT 1 FROM gia.field_evidence field " +
+    "  JOIN gia.evidence_records evidence ON evidence.id = field.evidence_record_id " +
+    "  JOIN gia.data_sources source ON source.id = evidence.source_id " +
+    "  WHERE field.entity_kind = 'organization_unit' AND field.entity_id = organization.id " +
+    "  AND field.field_path = 'closed_on' AND field.review_status = 'approved' " +
+    "  AND evidence.rights_status = 'allowed' AND source.redistribution_status = 'allowed') " +
+    "THEN organization.closed_on ELSE NULL END AS closed_on, " +
     "CASE WHEN EXISTS (SELECT 1 FROM gia.field_evidence field " +
     "  JOIN gia.evidence_records evidence ON evidence.id = field.evidence_record_id " +
     "  JOIN gia.data_sources source ON source.id = evidence.source_id " +
@@ -317,8 +331,11 @@ export async function getOrganizationProfile(
     "ARRAY(SELECT organization_role.role FROM gia.organization_roles organization_role " +
     "  WHERE organization_role.organization_unit_id = organization.id ORDER BY organization_role.role) AS roles, " +
     "(SELECT max(field.reviewed_at) FROM gia.field_evidence field " +
+    " JOIN gia.evidence_records evidence ON evidence.id = field.evidence_record_id " +
+    " JOIN gia.data_sources source ON source.id = evidence.source_id " +
     " WHERE field.entity_kind = 'organization_unit' AND field.entity_id = organization.id " +
-    " AND field.review_status = 'approved') AS last_verified_at " +
+    " AND field.review_status = 'approved' AND evidence.rights_status = 'allowed' " +
+    " AND source.redistribution_status = 'allowed') AS last_verified_at " +
     "FROM gia.organization_units organization " +
     "LEFT JOIN gia.legal_entities legal ON legal.id = organization.legal_entity_id " +
     "LEFT JOIN gia.countries country ON country.iso_alpha2 = legal.jurisdiction_country_code " +
@@ -537,7 +554,14 @@ export async function getGameProfile(
     identity_verified_at: Date | null;
   }>(
     "SELECT game.id, game.canonical_slug, game.canonical_title, game.game_type, game.development_status, " +
-    "game.first_announced_on, game.announcement_date_precision, " +
+    "CASE WHEN EXISTS (SELECT 1 FROM gia.field_evidence field " +
+    "  JOIN gia.evidence_records evidence ON evidence.id = field.evidence_record_id " +
+    "  JOIN gia.data_sources source ON source.id = evidence.source_id " +
+    "  WHERE field.entity_kind = 'game' AND field.entity_id = game.id " +
+    "  AND field.field_path = 'first_announced_on' AND field.review_status = 'approved' " +
+    "  AND evidence.rights_status = 'allowed' AND source.redistribution_status = 'allowed') " +
+    "THEN game.first_announced_on ELSE NULL END AS first_announced_on, " +
+    "game.announcement_date_precision, " +
     "CASE WHEN EXISTS (SELECT 1 FROM gia.field_evidence field " +
     "  JOIN gia.evidence_records evidence ON evidence.id = field.evidence_record_id " +
     "  JOIN gia.data_sources source ON source.id = evidence.source_id " +
@@ -553,8 +577,11 @@ export async function getGameProfile(
     "  AND evidence.rights_status = 'allowed' AND source.redistribution_status = 'allowed') " +
     "THEN game.official_website_url ELSE NULL END AS official_website_url, " +
     "(SELECT max(field.reviewed_at) FROM gia.field_evidence field " +
+    " JOIN gia.evidence_records evidence ON evidence.id = field.evidence_record_id " +
+    " JOIN gia.data_sources source ON source.id = evidence.source_id " +
     " WHERE field.entity_kind = 'game' AND field.entity_id = game.id " +
-    " AND field.field_path = 'canonical_title' AND field.review_status = 'approved') AS identity_verified_at " +
+    " AND field.field_path = 'canonical_title' AND field.review_status = 'approved' " +
+    " AND evidence.rights_status = 'allowed' AND source.redistribution_status = 'allowed') AS identity_verified_at " +
     "FROM gia.games game " +
     "WHERE (game.canonical_slug = $1 OR ($2::uuid IS NOT NULL AND game.id = $2::uuid)) LIMIT 1",
     [key, id],
