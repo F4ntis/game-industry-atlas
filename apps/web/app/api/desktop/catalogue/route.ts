@@ -23,18 +23,26 @@ export async function GET(request:Request) {
     return respond(request,{error:"invalid_query",message:"page must be 1–10000 and pageSize must be 1–50"},400);
   }
   const status=url.searchParams.get("status")||undefined;
-  if (status && !gameStatuses.has(status as GameDevelopmentStatus)) {
-    return respond(request,{error:"invalid_query",message:"status is not supported"},400);
+  if (status && (kind!=="games" || !gameStatuses.has(status as GameDevelopmentStatus))) {
+    return respond(request,{error:"invalid_query",message:"status is supported only for games and must be a valid development status"},400);
+  }
+  const country=url.searchParams.get("country")?.trim().toUpperCase()||undefined;
+  if (country && !/^[A-Z]{2}$/.test(country)) {
+    return respond(request,{error:"invalid_query",message:"country must be an ISO 3166-1 alpha-2 code"},400);
+  }
+  const platform=url.searchParams.get("platform")?.trim()||undefined;
+  if (platform && (kind!=="games" || !/^[a-z0-9][a-z0-9._-]{1,79}$/.test(platform))) {
+    return respond(request,{error:"invalid_query",message:"platform must be a valid game platform key"},400);
   }
   if (!isDatabaseConfigured()) return respond(request,{error:"database_not_configured",message:"The GIA catalogue database is not configured."},503);
   try {
     const result=kind==="games"
-      ? await listGames({query,page,pageSize,status:status as GameDevelopmentStatus|undefined})
-      : await listOrganizations({role:kind==="developers"?"developer":"publisher",query,page,pageSize});
+      ? await listGames({query,page,pageSize,status:status as GameDevelopmentStatus|undefined,countryCode:country,platformKey:platform})
+      : await listOrganizations({role:kind==="developers"?"developer":"publisher",query,page,pageSize,countryCode:country});
     return respond(request,{
       data:result.items,
       pagination:{page:result.page,pageSize:result.pageSize,total:result.total,totalPages:result.totalPages},
-      filters:{kind,q:query??null,status:status??null}
+      filters:{kind,q:query??null,status:status??null,country:country??null,platform:platform??null}
     });
   } catch {
     return respond(request,{error:"catalogue_unavailable",message:"The GIA catalogue is temporarily unavailable."},503);
