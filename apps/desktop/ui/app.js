@@ -6,7 +6,7 @@ const navButtons = [...document.querySelectorAll("[data-view]")];
 const state = {
   view:"overview", backendUrl:readStoredUrl(), health:null, connectionError:null,
   games:{items:[],pagination:null}, developers:{items:[],pagination:null}, publishers:{items:[],pagination:null},
-  query:""
+  query:"", page:1
 };
 
 function readStoredUrl() {
@@ -115,6 +115,18 @@ function directoryView(kind) {
     '<section class="panel" id="directory-panel"><div class="loading-state"><span class="loader"></span><p>Loading catalogue records</p></div></section>';
 }
 
+function renderPager(pagination) {
+  if (!pagination || pagination.totalPages <= 1) return "";
+  const first = pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.pageSize + 1;
+  const last = Math.min(pagination.page * pagination.pageSize, pagination.total);
+  return '<div class="pager"><span>Showing ' + first + '–' + last + ' of ' + pagination.total + '</span>' +
+    '<div class="pager-actions"><button class="button subtle" type="button" data-page="' + (pagination.page - 1) +
+    '"' + (pagination.page <= 1 ? ' disabled' : '') + '>Previous</button><span>Page ' + pagination.page +
+    ' of ' + pagination.totalPages + '</span><button class="button subtle" type="button" data-page="' +
+    (pagination.page + 1) + '"' + (pagination.page >= pagination.totalPages ? ' disabled' : '') +
+    '>Next</button></div></div>';
+}
+
 function directoryRows(kind,items) {
   if (!items.length) return emptyState("No published records found","The live API returned no records for this query. The database is intentionally not filled with generated or unverified entries.");
   let columns,rows;
@@ -213,7 +225,7 @@ async function loadOverviewData() {
   const results=await Promise.all(kinds.map(kind=>fetchCatalogue(kind,"",1).catch(()=>null)));
   for (let i=0;i<kinds.length;i++) if (results[i]) state[kinds[i]]=results[i];
 }
-async function loadDirectory(kind) {
+async function loadDirectory(kind,page=state.page) {
   const panel=document.getElementById("directory-panel");
   if (!panel) return;
   if (!state.backendUrl) {
@@ -223,7 +235,8 @@ async function loadDirectory(kind) {
   panel.innerHTML='<div class="loading-state"><span class="loader"></span><p>Loading catalogue records</p></div>';
   try {
     const lookupKind=kind==="prices"?"games":kind;
-    const data=await fetchCatalogue(lookupKind,state.query,1);
+    state.page=Math.max(1,Math.trunc(Number(page)||1));
+    const data=await fetchCatalogue(lookupKind,state.query,state.page);
     state[lookupKind]=data;
     panel.innerHTML=directoryRows(lookupKind,data.data||[]);
     if (kind==="prices") {
@@ -239,6 +252,7 @@ async function loadDirectory(kind) {
       const head=panel.querySelector("thead tr");
       if (head) head.insertAdjacentHTML("beforeend","<th>Price lookup</th>");
     }
+    panel.insertAdjacentHTML("beforeend",renderPager(data.pagination));
   } catch(error) {
     panel.innerHTML=emptyState("Catalogue unavailable",error.message||"The backend could not return catalogue data.");
   }
@@ -270,7 +284,7 @@ async function showPrice(gameId,title,button) {
 
 function setView(view) {
   if (!["overview","games","developers","publishers","prices","settings"].includes(view)) return;
-  state.view=view; state.query="";
+  state.view=view; state.query=""; state.page=1;
   render(); main.focus({preventScroll:true});
 }
 async function connectFromSettings() {
@@ -288,6 +302,14 @@ async function connectFromSettings() {
 document.addEventListener("click",async event=>{
   const viewButton=event.target.closest("[data-view]");
   if (viewButton) { event.preventDefault(); setView(viewButton.dataset.view); return; }
+  const pageButton=event.target.closest("[data-page]");
+  if (pageButton && !pageButton.disabled) {
+    const nextPage=Number(pageButton.dataset.page);
+    if (Number.isSafeInteger(nextPage) && nextPage>=1) {
+      loadDirectory(state.view==="prices"?"prices":state.view,nextPage);
+    }
+    return;
+  }
   const action=event.target.closest("[data-action]");
   if (action) {
     if (action.dataset.action==="settings") setView("settings");
@@ -320,7 +342,8 @@ document.addEventListener("submit",event=>{
   if (event.target.id==="directory-search") {
     event.preventDefault();
     state.query=String(new FormData(event.target).get("q")||"").trim();
-    loadDirectory(state.view==="prices"?"prices":state.view);
+    state.page=1;
+    loadDirectory(state.view==="prices"?"prices":state.view,1);
   }
 });
 document.getElementById("refresh-button").addEventListener("click",async()=>{
