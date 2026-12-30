@@ -69,6 +69,7 @@ const requiredDatabaseFiles = [
   "migrations/001_core.sql",
   "migrations/002_industry_intelligence.sql",
   "migrations/003_source_import_candidates.sql",
+  "migrations/004_franchise_graph.sql",
 ];
 const requiredOperationExports = [
   "listAwardResults",
@@ -79,6 +80,7 @@ const requiredOperationExports = [
   "listPublishedNews",
   "listPublishedReports",
   "listGameReleaseCalendar",
+  "listFranchises",
 ];
 const operationsSourcePath = path.join(database, "src/operations.ts");
 if (fs.existsSync(operationsSourcePath)) {
