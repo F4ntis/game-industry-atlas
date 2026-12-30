@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.9.24] - 2026-12-30
+
+### Changed
+- Rebuilt the root README as a professional project landing page with a concise product overview, Windows download instructions, architecture notes, implementation status and curated documentation links.
+- Added original vector illustrations for the platform architecture and evidence-review workflow.
+- Clarified the boundary between the public static clients and server-backed features, including the intentionally empty public preview snapshot.
+
+### Validation
+- Documentation checks now verify the presence and structure of the README SVG illustrations.
+
 ## [0.9.23] - 2026-12-30
 
 ### Added

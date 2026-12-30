@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="540" viewBox="0 0 1440 540" role="img" aria-labelledby="title desc">
+  <title id="title">Evidence and publication workflow</title>
+  <desc id="desc">A five-step process: discover source material, capture evidence, stage a candidate, conduct human review, and publish an approved canonical record.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#151519"/><stop offset="1" stop-color="#09090c"/></linearGradient>
+    <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#777780"/></marker>
+    <style>
+      .eyebrow{font:700 12px Inter,Segoe UI,sans-serif;letter-spacing:2.4px;fill:#e25a60}
+      .heading{font:700 28px Inter,Segoe UI,sans-serif;fill:#f4f4f6}
+      .desc{font:400 15px Inter,Segoe UI,sans-serif;fill:#9a9aa3}
+      .step{font:700 12px Inter,Segoe UI,sans-serif;letter-spacing:1.6px;fill:#e25a60}
+      .title{font:700 18px Inter,Segoe UI,sans-serif;fill:#f1f1f3}
+      .body{font:400 14px Inter,Segoe UI,sans-serif;fill:#a5a5ad}
+      .mini{font:600 10px Inter,Segoe UI,sans-serif;letter-spacing:1.2px;fill:#8a8a94}
+    </style>
+  </defs>
+  <rect width="1440" height="540" rx="22" fill="url(#bg)"/>
+  <rect x="28" y="28" width="1384" height="484" rx="16" fill="none" stroke="#29292f"/>
+  <rect x="28" y="28" width="7" height="484" rx="3.5" fill="#d92d32"/>
+  <text x="70" y="82" class="eyebrow">DATA QUALITY BY DESIGN</text>
+  <text x="70" y="121" class="heading">Discovery is not publication.</text>
+  <text x="70" y="151" class="desc">Every public fact must pass an evidence, review and rights check.</text>
+
+  <g transform="translate(70 201)">
+    <rect width="226" height="204" rx="12" fill="#121216" stroke="#42424b"/>
+    <text x="22" y="34" class="step">01 / DISCOVER</text>
+    <circle cx="40" cy="82" r="13" fill="#332024" stroke="#bd4147"/>
+    <path d="M34 82h12m-6-6v12" stroke="#f08b8f" stroke-width="2" stroke-linecap="round"/>
+    <text x="22" y="122" class="title">Find source material</text>
+    <text x="22" y="151" class="body">Official websites, registers</text>
+    <text x="22" y="173" class="body">and approved data providers.</text>
+  </g>
+  <path d="M296 303H326" stroke="#777780" stroke-width="2" marker-end="url(#arr)"/>
+  <g transform="translate(338 201)">
+    <rect width="226" height="204" rx="12" fill="#121216" stroke="#42424b"/>
+    <text x="22" y="34" class="step">02 / DOCUMENT</text>
+    <circle cx="40" cy="82" r="13" fill="#242b35" stroke="#56789d"/>
+    <path d="M34 77h12v10H34zM37 74h6" stroke="#a9c8eb" stroke-width="1.6" fill="none"/>
+    <text x="22" y="122" class="title">Capture evidence</text>
+    <text x="22" y="151" class="body">Record provenance, dates,</text>
+    <text x="22" y="173" class="body">source policy and rights.</text>
+  </g>
+  <path d="M564 303H594" stroke="#777780" stroke-width="2" marker-end="url(#arr)"/>
+  <g transform="translate(606 201)">
+    <rect width="226" height="204" rx="12" fill="#121216" stroke="#42424b"/>
+    <text x="22" y="34" class="step">03 / STAGE</text>
+    <circle cx="40" cy="82" r="13" fill="#29251a" stroke="#987d3f"/>
+    <path d="M34 78h12M34 82h12M34 86h8" stroke="#e8c77d" stroke-width="1.7" stroke-linecap="round"/>
+    <text x="22" y="122" class="title">Stage a candidate</text>
+    <text x="22" y="151" class="body">Keep discoveries separate</text>
+    <text x="22" y="173" class="body">from canonical records.</text>
+  </g>
+  <path d="M832 303H862" stroke="#777780" stroke-width="2" marker-end="url(#arr)"/>
+  <g transform="translate(874 201)">
+    <rect width="226" height="204" rx="12" fill="#121216" stroke="#42424b"/>
+    <text x="22" y="34" class="step">04 / REVIEW</text>
+    <circle cx="40" cy="82" r="13" fill="#202c27" stroke="#4c8660"/>
+    <path d="m33 82 5 5 9-11" stroke="#9bd1ae" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="22" y="122" class="title">Human verification</text>
+    <text x="22" y="151" class="body">Resolve duplicates, check</text>
+    <text x="22" y="173" class="body">evidence and approve fields.</text>
+  </g>
+  <path d="M1100 303H1130" stroke="#777780" stroke-width="2" marker-end="url(#arr)"/>
+  <g transform="translate(1142 201)">
+    <rect width="226" height="204" rx="12" fill="#181115" stroke="#a44249"/>
+    <text x="22" y="34" class="step">05 / PUBLISH</text>
+    <circle cx="40" cy="82" r="13" fill="#332024" stroke="#bd4147"/>
+    <path d="M40 73v18m-7-7 7 7 7-7" stroke="#f08b8f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="22" y="122" class="title">Publish approved data</text>
+    <text x="22" y="151" class="body">Export only public facts</text>
+    <text x="22" y="173" class="body">with permitted redistribution.</text>
+  </g>
+
+  <rect x="70" y="438" width="1298" height="42" rx="8" fill="#21171a" stroke="#653037"/>
+  <text x="719" y="465" text-anchor="middle" class="mini" style="fill:#f08b8f">NO FABRICATED RECORDS  ·  NO AUTOMATIC CANONICAL PUBLISHING  ·  NO UNREVIEWED PUBLIC DATA</text>
+</svg>

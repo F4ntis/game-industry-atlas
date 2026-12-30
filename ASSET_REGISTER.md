@@ -4,6 +4,8 @@
 |---|---|---|---|---|
 | Project logo — documentation | `docs/product/assets/game-industry-atlas-logo.webp` | User-supplied image in this conversation | Supplied specifically for GAME INDUSTRY ATLAS and included at the repository owner's explicit request | Included in the repository; owner remains responsible for publication rights |
 | Project logo — web runtime | `apps/web/public/brand/game-industry-atlas-logo.webp` | Exact copy of the documented optimized derivative | Same provenance and rights status as the documentation copy | Used by the Next.js sidebar, metadata icon and browser UI |
+| Platform architecture illustration | `docs/product/assets/gia-platform-architecture.svg` | Original vector diagram authored for the project documentation | Project-authored documentation graphic; contains no third-party artwork or data | Embedded in the root README |
+| Evidence workflow illustration | `docs/product/assets/gia-evidence-workflow.svg` | Original vector diagram authored for the project documentation | Project-authored documentation graphic; depicts the documented review and publication process | Embedded in the root README |
 
 ## Logo metadata
 
