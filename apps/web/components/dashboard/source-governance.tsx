@@ -7,7 +7,6 @@ import {
   Database,
   History,
   LoaderCircle,
-  LockKeyhole,
   PlusCircle,
   RefreshCw,
   ShieldCheck,
