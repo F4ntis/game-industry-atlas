@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.25] - 2026-12-30
+
+### Changed
+- Reworked the public workspace visual system with clearer typography, stronger contrast, larger controls and more consistent spacing.
+- Added client-side search across module names and records published in the static snapshot.
+- Added sortable directory columns and CSV export for the currently filtered rows.
+- Clarified the static-preview boundary so server-backed operations are not presented as available on GitHub Pages.
+
+### Validation
+- Extended static-site validation and Pages CI to check the new assets and interaction layer.
+
 ## [0.9.24] - 2026-12-30
 
 ### Changed

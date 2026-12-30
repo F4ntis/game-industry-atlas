@@ -107,6 +107,8 @@ def main() -> int:
     error_page = SITE / "404.html"
     app_css = SITE / "assets/app.css"
     app_js = SITE / "assets/app.js"
+    workspace_css = SITE / "assets/workspace-refinement.css"
+    workspace_js = SITE / "assets/workspace-enhancements.js"
     about_css = SITE / "assets/site.css"
     about_js = SITE / "assets/site.js"
     snapshot = SITE / "data/snapshot.json"
@@ -118,7 +120,7 @@ def main() -> int:
     pwa_js = SITE / "assets/pwa.js"
     app_icon = SITE / "assets/app-icon.svg"
 
-    for required in (app_css, app_js, about_css, about_js, snapshot, sitemap, robots, nojekyll, manifest, service_worker, pwa_js, app_icon):
+    for required in (app_css, app_js, workspace_css, workspace_js, about_css, about_js, snapshot, sitemap, robots, nojekyll, manifest, service_worker, pwa_js, app_icon):
         if not required.is_file():
             fail(f"missing required site file: {required.relative_to(ROOT)}")
 
@@ -134,7 +136,7 @@ def main() -> int:
             fail("site/index.html: viewport meta tag is missing")
         if not parser.has_main:
             fail("site/index.html: semantic main landmark is missing")
-        for token in ("assets/app.css", "assets/app.js", "assets/pwa.js", "manifest.webmanifest", "maplibre-gl@6.23.1"):
+        for token in ("assets/app.css", "assets/workspace-refinement.css", "assets/app.js", "assets/workspace-enhancements.js", "assets/pwa.js", "manifest.webmanifest", "maplibre-gl@6.23.1"):
             if token not in html:
                 fail(f"site/index.html: required workspace dependency is missing: {token}")
         if "/api/" in html:
@@ -175,7 +177,7 @@ def main() -> int:
 
     if service_worker.exists():
         worker_text = service_worker.read_text(encoding="utf-8")
-        for token in ('request.method !== "GET"', 'url.pathname.includes("/api/")', 'request.credentials === "include"', 'data/snapshot.json'):
+        for token in ('request.method !== "GET"', 'url.pathname.includes("/api/")', 'request.credentials === "include"', 'data/snapshot.json', 'assets/workspace-refinement.css', 'assets/workspace-enhancements.js'):
             if token not in worker_text:
                 fail(f"site/service-worker.js: safe offline caching rule is missing: {token}")
         if "https://tiles.openfreemap.org" in worker_text or "maplibre" in worker_text.lower():
@@ -217,7 +219,7 @@ def main() -> int:
         if "Sitemap: https://f4ntis.github.io/game-industry-atlas/sitemap.xml" not in text:
             fail("site/robots.txt: sitemap URL is missing")
 
-    for path in (app_css, about_css):
+    for path in (app_css, workspace_css, about_css):
         if path.exists():
             css_text = path.read_text(encoding="utf-8")
             if not re.search(r"@media\s*\(max-width:", css_text):
@@ -230,6 +232,11 @@ def main() -> int:
         for token in ("aria-expanded", "Escape", "ctrlKey", "hashchange", "maplibregl", "snapshot.json"):
             if token not in js_text:
                 fail(f"site/assets/app.js: expected workspace behaviour is missing: {token}")
+    if workspace_js.exists():
+        enhancement_text = workspace_js.read_text(encoding="utf-8")
+        for token in ("searchSets", "data-gia-sort", "data-gia-export", "createObjectURL", "URLSearchParams"):
+            if token not in enhancement_text:
+                fail(f"site/assets/workspace-enhancements.js: expected client-side tool is missing: {token}")
     if about_js.exists():
         js_text = about_js.read_text(encoding="utf-8")
         if "aria-expanded" not in js_text or "Escape" not in js_text:
@@ -244,6 +251,7 @@ def main() -> int:
     print("Static workspace validation PASSED")
     print("Pages: dashboard, project overview and 404")
     print("Navigation: 18 modules, hash routes, mobile menu and Ctrl/Cmd+K search")
+    print("Directory tools: published-record search, sortable tables and filtered CSV export")
     print("Map: MapLibre GL JS 6.23.1 with static, review-gated GeoJSON snapshot")
     print("Data: schema-checked JSON snapshot with explicit preview mode")
     print("CSS: responsive breakpoints and reduced-motion support")

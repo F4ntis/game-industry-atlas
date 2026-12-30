@@ -13,7 +13,9 @@ The root page is the dashboard-style workspace, not a marketing-only landing pag
 - release calendar, updates, awards and franchises;
 - financial insights, public markets, storefronts, newsroom and monthly reports;
 - data-source registry and ingestion activity pages;
-- client-side global module search, directory filters and responsive mobile navigation.
+- global search across module names and published records;
+- directory filters, sortable result tables and CSV export for the currently filtered snapshot;
+- responsive mobile navigation and keyboard-accessible search controls.
 
 The original product introduction remains available at `/about.html`.
 
@@ -23,12 +25,12 @@ GitHub Pages is a static host. It serves the dashboard interface, CSS, browser-s
 
 The following features work in the Pages build:
 - navigation across all product modules;
-- browser-side search of module names;
-- directory filter controls for any records included in the static snapshot;
+- browser-side search of module names and any published studio, publisher, game, country or city records;
+- directory filter controls, sortable table columns and CSV export for records included in the static snapshot;
 - interactive map navigation, zoom and rendering of reviewed public locations included in the snapshot;
 - source-status and data-activity views based on the snapshot.
 
-The current snapshot intentionally contains empty organization, game, country, city and map-location arrays. The PostgreSQL database has not yet been populated with reviewed catalogue records. The website displays explicit empty states rather than fabricated records.
+The current snapshot intentionally contains empty organization, game, country, city and map-location arrays. The PostgreSQL database has not yet been populated with reviewed catalogue records. The website displays explicit empty states rather than fabricated records. Search can still find the available modules; record search and CSV export become useful when reviewed records are published into the snapshot.
 
 GitHub Pages cannot run the Next.js Node.js server, dynamic API routes, PostgreSQL/PostGIS queries or background workers. Consequently, the Pages build cannot provide live database writes, real-time API results, automated ingestion or the server-backed directory APIs. Those remain in the canonical application and require separate hosting.
 
@@ -77,7 +79,7 @@ The `.github/workflows/pages.yml` workflow:
 1. checks out the repository;
 2. copies the existing project logo into the artifact;
 3. validates local references, dashboard routes, accessibility basics, CSS, snapshot JSON and sitemap;
-4. runs `node --check` on the browser application;
+4. runs `node --check` on the browser application and the client-side search/sort/export layer;
 5. uploads `site/` as a Pages artifact;
 6. checks whether a Pages site is configured, warning and skipping deployment when it is not;
 7. deploys on pushes or manual workflow runs from `main` when Pages is enabled, never on pull requests.

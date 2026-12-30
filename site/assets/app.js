@@ -248,12 +248,17 @@
   let mapInstance = null;
 
   function parseRoute() {
-    const raw = decodeURIComponent(window.location.hash.slice(1) || "/");
-    const [path, query = ""] = raw.split("?");
-    const slug = path.replace(/^\/+|\/+$/g, "") || "overview";
+    const raw = window.location.hash.slice(1) || "/";
+    const [encodedPath, query = ""] = raw.split("?", 2);
+    let path = encodedPath;
+    try {
+      path = decodeURIComponent(encodedPath);
+    } catch {
+      path = "/";
+    }
+    const slug = path.split("/").filter(Boolean).join("/") || "overview";
     return { slug: (slug === "index.html" || slug === "main") ? "overview" : slug, params: new URLSearchParams(query) };
   }
-
   function go(route, query = "") {
     window.location.hash = "#/" + (route === "overview" ? "" : route) + (query ? "?" + query : "");
   }
@@ -350,17 +355,26 @@
     return `<article class="metric-card"><div class="metric-head"><span>${escapeHtml(label)}</span><span class="metric-icon">${icon(iconName)}</span></div><div class="metric-value">${escapeHtml(value)}</div><div class="metric-detail">${escapeHtml(detail)}</div></article>`;
   }
 
-  function mapPanel(id, large = false) {
-    const count = snapshot.mapLocations?.length ?? 0;
+  function publicLocationCount(role = "all") {
+    return (snapshot.mapLocations || []).filter((location) => {
+      if (role !== "all" && !(location.roles || []).includes(role)) return false;
+      const longitude = Number(location.longitude);
+      const latitude = Number(location.latitude);
+      return Number.isFinite(longitude) && longitude >= -180 && longitude <= 180
+        && Number.isFinite(latitude) && latitude >= -90 && latitude <= 90;
+    }).length;
+  }
+
+  function mapPanel(id, large = false, role = "all") {
+    const count = publicLocationCount(role);
     return `
       <div class="map-stage ${large ? "large" : ""}">
         <div class="map-canvas" id="${id}" role="img" aria-label="Interactive world map showing public game industry locations"></div>
         <span class="map-corner-label">WORLD VIEW · WGS84</span>
-        <div class="map-overlay"><b>${count.toLocaleString("en-US")} verified locations</b>${count ? "Showing source-approved public locations from the static data snapshot." : "Basemap is interactive. Studio markers will appear after verified public coordinates are imported."}</div>
+        <div class="map-overlay"><b>${count.toLocaleString("en-US")} verified locations</b>${count ? "Showing source-approved public locations from the selected snapshot layer." : "Basemap is interactive. No reviewed public coordinates match this layer yet."}</div>
         <div class="map-error" id="${id}-error" hidden>Map tiles could not be loaded. Navigation and the rest of the atlas are still available.</div>
       </div>`;
   }
-
   function overviewPage() {
     const organizations = snapshot.organizations?.length ?? 0;
     const games = snapshot.games?.length ?? 0;
@@ -467,6 +481,7 @@
 
   function renderMapFilter(params) {
     const selected = params.get("role") || "all";
+    const count = publicLocationCount(selected);
     return `
       <div class="map-controls">
         <select class="control-select" id="map-role" aria-label="Organization role">
@@ -475,10 +490,9 @@
           <option value="publisher" ${selected === "publisher" ? "selected" : ""}>Publishers</option>
         </select>
         <button class="small-button" id="map-reset" type="button">${icon("refresh")} Reset view</button>
-        <span class="panel-meta">${(snapshot.mapLocations || []).length} verified public locations</span>
+        <span class="panel-meta">${count.toLocaleString("en-US")} verified public locations in this layer</span>
       </div>`;
   }
-
   function sectionPage(slug, params) {
     const config = sections[slug];
     if (!config) return '<div class="page-stack">' + pageHeader("NOT FOUND", "Module not found", "This route is not part of the current atlas workspace.") + '<a class="small-button" href="#/">Return to overview</a></div>';
@@ -496,7 +510,7 @@
       ? '<span class="chip"><span class="chip-dot"></span> MapLibre basemap</span>'
       : '<span class="chip warning"><span class="chip-dot"></span> Static preview</span>';
 
-    const mapMarkup = config.map ? renderMapFilter(params) + mapPanel("section-map", true) : "";
+    const mapMarkup = config.map ? renderMapFilter(params) + mapPanel("section-map", true, params.get("role") || "all") : "";
     const filterMarkup = supportsFilters ? `
       <form class="directory-tools" id="directory-filters">
         <input class="control-input" type="search" name="q" value="${escapeHtml(params.get("q") || "")}" placeholder="Search records…" aria-label="Search records">
