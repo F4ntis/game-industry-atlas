@@ -403,3 +403,178 @@ export async function listMapLocations(
   return { items, truncated };
 }
 
+
+
+export type CountryDirectoryFilters = {
+  query?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+export type CountryDirectoryItem = {
+  isoAlpha2: string;
+  isoAlpha3: string;
+  nameEn: string;
+  regionName: string | null;
+  subregionName: string | null;
+  cityCount: number;
+  publicLocationCount: number;
+};
+
+export type CityDirectoryFilters = {
+  countryCode?: string;
+  query?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+export type CityDirectoryItem = {
+  id: string;
+  name: string;
+  localName: string | null;
+  countryCode: string;
+  countryName: string;
+  regionName: string | null;
+  timezoneName: string | null;
+  centroidPrecision: string;
+  publicLocationCount: number;
+};
+
+export async function listCountries(
+  filters: CountryDirectoryFilters = {},
+  executor: Queryable = getDatabasePool(),
+): Promise<DirectoryPage<CountryDirectoryItem>> {
+  const pagination = normalizePagination(filters.page, filters.pageSize);
+  const query = normalizeQuery(filters.query);
+  const whereSql =
+    "($1::text IS NULL OR position(lower($1) in lower(country.name_en)) > 0 " +
+    "OR country.iso_alpha2 = upper($1) OR country.iso_alpha3 = upper($1))";
+  const values = [query];
+
+  const count = await executor.query<{ total: string }>(
+    "SELECT count(*)::text AS total FROM gia.countries country WHERE " + whereSql,
+    values,
+  );
+  const result = await executor.query<{
+    iso_alpha2: string;
+    iso_alpha3: string;
+    name_en: string;
+    region_name: string | null;
+    subregion_name: string | null;
+    city_count: string;
+    public_location_count: string;
+  }>(
+    "SELECT country.iso_alpha2, country.iso_alpha3, country.name_en, " +
+    "country.region_name, country.subregion_name, " +
+    "(SELECT count(*)::text FROM gia.cities city WHERE city.country_code = country.iso_alpha2) AS city_count, " +
+    "(SELECT count(DISTINCT location.id)::text FROM gia.organization_locations location " +
+    " JOIN gia.cities city ON city.id = location.city_id " +
+    " JOIN gia.evidence_records evidence ON evidence.id = location.evidence_record_id " +
+    " JOIN gia.data_sources source ON source.id = evidence.source_id " +
+    " WHERE city.country_code = country.iso_alpha2 AND location.is_public = true " +
+    " AND location.coordinates IS NOT NULL AND location.coordinate_precision <> 'unknown' " +
+    " AND evidence.rights_status = 'allowed' AND source.redistribution_status = 'allowed' " +
+    " AND (source.attribution_required = false OR NULLIF(trim(source.attribution_text), '') IS NOT NULL) " +
+    " AND EXISTS (SELECT 1 FROM gia.field_evidence field " +
+    "   WHERE field.entity_kind = 'location' AND field.entity_id = location.id " +
+    "   AND field.field_path = 'coordinates' AND field.evidence_record_id = evidence.id " +
+    "   AND field.review_status = 'approved')) AS public_location_count " +
+    "FROM gia.countries country WHERE " + whereSql +
+    " ORDER BY lower(country.name_en), country.iso_alpha2 LIMIT $2 OFFSET $3",
+    [...values, pagination.pageSize, pagination.offset],
+  );
+  const total = Number(count.rows[0]?.total ?? 0);
+  return {
+    items: result.rows.map((row) => ({
+      isoAlpha2: row.iso_alpha2,
+      isoAlpha3: row.iso_alpha3,
+      nameEn: row.name_en,
+      regionName: row.region_name,
+      subregionName: row.subregion_name,
+      cityCount: Number(row.city_count),
+      publicLocationCount: Number(row.public_location_count),
+    })),
+    total,
+    page: pagination.page,
+    pageSize: pagination.pageSize,
+    totalPages: Math.ceil(total / pagination.pageSize),
+  };
+}
+
+export async function listCities(
+  filters: CityDirectoryFilters = {},
+  executor: Queryable = getDatabasePool(),
+): Promise<DirectoryPage<CityDirectoryItem>> {
+  const pagination = normalizePagination(filters.page, filters.pageSize);
+  const query = normalizeQuery(filters.query);
+  const countryCode = filters.countryCode?.trim().toUpperCase() ?? null;
+  if (countryCode && !/^[A-Z]{2}$/.test(countryCode)) {
+    throw new Error("Country code must be a two-letter ISO 3166-1 alpha-2 code");
+  }
+  const whereSql =
+    "($1::varchar IS NULL OR city.country_code = $1) " +
+    "AND ($2::text IS NULL OR position(lower($2) in lower(city.name)) > 0 " +
+    "OR position(lower($2) in lower(coalesce(city.local_name, ''))) > 0 " +
+    "OR position(lower($2) in lower(country.name_en)) > 0 " +
+    "OR position(lower($2) in lower(coalesce(region.name, ''))) > 0)";
+  const values = [countryCode, query];
+
+  const count = await executor.query<{ total: string }>(
+    "SELECT count(*)::text AS total FROM gia.cities city " +
+    "JOIN gia.countries country ON country.iso_alpha2 = city.country_code " +
+    "LEFT JOIN gia.admin_regions region ON region.id = city.admin_region_id " +
+    "WHERE " + whereSql,
+    values,
+  );
+  const result = await executor.query<{
+    id: string;
+    name: string;
+    local_name: string | null;
+    country_code: string;
+    country_name: string;
+    region_name: string | null;
+    timezone_name: string | null;
+    centroid_precision: string;
+    public_location_count: string;
+  }>(
+    "SELECT city.id, city.name, city.local_name, city.country_code, country.name_en AS country_name, " +
+    "region.name AS region_name, city.timezone_name, city.centroid_precision, " +
+    "count(DISTINCT location.id)::text AS public_location_count " +
+    "FROM gia.cities city " +
+    "JOIN gia.countries country ON country.iso_alpha2 = city.country_code " +
+    "LEFT JOIN gia.admin_regions region ON region.id = city.admin_region_id " +
+    "LEFT JOIN gia.organization_locations location ON location.city_id = city.id " +
+    " AND location.is_public = true AND location.coordinates IS NOT NULL " +
+    " AND location.coordinate_precision <> 'unknown' " +
+    "LEFT JOIN gia.evidence_records evidence ON evidence.id = location.evidence_record_id " +
+    " AND evidence.rights_status = 'allowed' " +
+    "LEFT JOIN gia.data_sources source ON source.id = evidence.source_id " +
+    " AND source.redistribution_status = 'allowed' " +
+    " AND (source.attribution_required = false OR NULLIF(trim(source.attribution_text), '') IS NOT NULL) " +
+    "LEFT JOIN gia.field_evidence field ON field.entity_kind = 'location' " +
+    " AND field.entity_id = location.id AND field.field_path = 'coordinates' " +
+    " AND field.evidence_record_id = evidence.id AND field.review_status = 'approved' " +
+    "WHERE " + whereSql + " AND (location.id IS NULL OR (evidence.id IS NOT NULL AND source.id IS NOT NULL AND field.id IS NOT NULL)) " +
+    "GROUP BY city.id, city.name, city.local_name, city.country_code, country.name_en, region.name, city.timezone_name, city.centroid_precision " +
+    "ORDER BY lower(city.name), city.country_code, city.id LIMIT $3 OFFSET $4",
+    [...values, pagination.pageSize, pagination.offset],
+  );
+  const total = Number(count.rows[0]?.total ?? 0);
+  return {
+    items: result.rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      localName: row.local_name,
+      countryCode: row.country_code,
+      countryName: row.country_name,
+      regionName: row.region_name,
+      timezoneName: row.timezone_name,
+      centroidPrecision: row.centroid_precision,
+      publicLocationCount: Number(row.public_location_count),
+    })),
+    total,
+    page: pagination.page,
+    pageSize: pagination.pageSize,
+    totalPages: Math.ceil(total / pagination.pageSize),
+  };
+}
