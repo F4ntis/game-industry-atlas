@@ -87,7 +87,6 @@ function sourceStatus(source) {
 async function buildSnapshot() {
   const maxRecords = positiveInteger(process.env.SNAPSHOT_MAX_RECORDS, DEFAULT_MAX_RECORDS, "SNAPSHOT_MAX_RECORDS");
   if (maxRecords > 10000) throw new Error("SNAPSHOT_MAX_RECORDS cannot exceed 10000 per collection.");
-  const generatedAt = new Date().toISOString();
   const truncated = {};
 
   const [developerResult, publisherResult] = await Promise.all([
@@ -114,6 +113,7 @@ async function buildSnapshot() {
   const sourceRows = await listDataSources();
   const activityResult = await collectPages(listIngestionActivity, {}, 500);
 
+  const generatedAt = new Date().toISOString();
   const snapshot = {
     schemaVersion: 1,
     mode: "static-published",
