@@ -96,7 +96,7 @@ export function ReviewInbox() {
       setPagination(payload.pagination ?? { page: 1, pageSize: 20, total: 0, totalPages: 0 });
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "The review inbox could not be loaded.");
-      if (loadError instanceof Error && /token|required|unauthorized/i.test(loadError.message)) {
+      if (loadError instanceof Error && /token|required|unauthorized|access is not configured/i.test(loadError.message)) {
         setConnected(false);
         setToken("");
       }
