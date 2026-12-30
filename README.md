@@ -142,6 +142,7 @@ docs/engineering/         # implementation and validation status
 - [Directory API](docs/engineering/DIRECTORY_API.md)
 - [Interactive world map](docs/engineering/WORLD_MAP.md)
 - [GitHub Pages product and delivery plan](docs/product/GITHUB_PAGES_PRODUCT_PLAN.md)
+- [Windows desktop app and installer](docs/engineering/WINDOWS_DESKTOP_APP.md)
 - [GitHub Pages website and deployment](docs/engineering/GITHUB_PAGES.md)
 - [Implementation status](docs/engineering/IMPLEMENTATION_STATUS.md)
 - [Architecture decisions](docs/architecture/README.md)
