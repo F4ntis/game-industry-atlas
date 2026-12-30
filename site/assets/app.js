@@ -248,12 +248,17 @@
   let mapInstance = null;
 
   function parseRoute() {
-    const raw = decodeURIComponent(window.location.hash.slice(1) || "/");
-    const [path, query = ""] = raw.split("?");
-    const slug = path.replace(/^\/+|\/+$/g, "") || "overview";
+    const raw = window.location.hash.slice(1) || "/";
+    const [encodedPath, query = ""] = raw.split("?", 2);
+    let path = encodedPath;
+    try {
+      path = decodeURIComponent(encodedPath);
+    } catch {
+      path = "/";
+    }
+    const slug = path.split("/").filter(Boolean).join("/") || "overview";
     return { slug: (slug === "index.html" || slug === "main") ? "overview" : slug, params: new URLSearchParams(query) };
   }
-
   function go(route, query = "") {
     window.location.hash = "#/" + (route === "overview" ? "" : route) + (query ? "?" + query : "");
   }
