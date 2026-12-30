@@ -117,7 +117,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const session = await authorizeApiRequest(request, "manage_lineage", true);
+  const session = await authorizeApiRequest(request, "submit_lineage", true);
   if (session instanceof Response) return session;
 
   const body = await parseBody(request, 256 * 1024);
@@ -150,7 +150,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const session = await authorizeApiRequest(request, "manage_lineage", true);
+  const session = await authorizeApiRequest(request, "review_candidates", true);
   if (session instanceof Response) return session;
 
   const body = await parseBody(request);
