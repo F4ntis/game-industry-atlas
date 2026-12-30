@@ -1,6 +1,15 @@
 import { buildCatalogueParams, buildPriceLookupParams, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, safeExternalUrl, safeGgDealsUrl } from "./core.js";
 
 const STORAGE_KEY = "gia.desktop.backendUrl";
+const PRICE_REGIONS = [
+  ["au","Australia"],["be","Belgium"],["br","Brazil"],["ca","Canada"],["ch","Switzerland"],
+  ["de","Germany"],["dk","Denmark"],["es","Spain"],["eu","Europe"],["fi","Finland"],
+  ["fr","France"],["gb","United Kingdom"],["ie","Ireland"],["it","Italy"],["nl","Netherlands"],
+  ["no","Norway"],["pl","Poland"],["se","Sweden"],["us","United States"]
+];
+function priceRegionLabel(code) {
+  return PRICE_REGIONS.find(([key])=>key===code)?.[1]||String(code||"").toUpperCase();
+}
 const requestGates = {
   connection:createRequestGate(), overview:createRequestGate(), directory:createRequestGate(),
   profile:createRequestGate(), price:createRequestGate()
@@ -10,7 +19,7 @@ const navButtons = [...document.querySelectorAll("[data-view]")];
 const state = {
   view:"overview", backendUrl:readStoredUrl(), health:null, connectionError:null,
   games:{items:[],pagination:null}, developers:{items:[],pagination:null}, publishers:{items:[],pagination:null},
-  platforms:[], selectedPriceGames:[], query:"", page:1, filters:{status:"",country:"",platform:""}
+  platforms:[], selectedPriceGames:[], priceRegion:"pl", query:"", page:1, filters:{status:"",country:"",platform:""}
 };
 
 function readStoredUrl() {
@@ -153,7 +162,7 @@ function updatePriceSelectionUi() {
   });
 }
 
-function renderPriceComparison(selected,response) {
+function renderPriceComparison(selected,response,region) {
   const results=Array.isArray(response.data)?response.data:[];
   const byGameId=new Map(results.map(item=>[item.gameId,item]));
   const rows=selected.map(game=>{
@@ -168,9 +177,10 @@ function renderPriceComparison(selected,response) {
       '<td>'+escapeHtml(formatMoney(item.historicalRetailPrice,item.currency))+'</td><td>'+link+'</td></tr>';
   }).join("");
   const found=results.length;
-  return '<section class="price-comparison"><div class="price-comparison-heading"><div><p class="eyebrow">GG.DEALS / POLAND</p><h2>Official-retail price comparison</h2><p>'+found+' of '+selected.length+' selected games returned price records. A missing result is not treated as a zero price.</p></div><span class="tag">AGGREGATED RETAIL</span></div>'+
+  const market=priceRegionLabel(region);
+  return '<section class="price-comparison"><div class="price-comparison-heading"><div><p class="eyebrow">GG.DEALS / '+escapeHtml(market.toUpperCase())+'</p><h2>Official-retail price comparison</h2><p>'+found+' of '+selected.length+' selected games returned price records. A missing result is not treated as a zero price.</p></div><span class="tag">AGGREGATED RETAIL</span></div>'+
     '<div class="table-wrap"><table class="data-table"><thead><tr><th>Game</th><th>Availability</th><th>Current lowest retail</th><th>Historical retail low</th><th>Source</th></tr></thead><tbody>'+
-    rows+'</tbody></table></div><p class="price-comparison-note">Prices represent GG.deals’ aggregated lowest official-retail offer for Poland. They do not identify separate Steam, GOG or Epic prices, and keyshop offers are excluded.</p></section>';
+    rows+'</tbody></table></div><p class="price-comparison-note">Prices represent GG.deals’ aggregated lowest official-retail offer for '+escapeHtml(market)+'. They do not identify separate Steam, GOG or Epic prices, and keyshop offers are excluded.</p></section>';
 }
 
 async function compareSelectedPrices() {
@@ -183,10 +193,10 @@ async function compareSelectedPrices() {
   if (button) button.disabled=true;
   target.innerHTML='<div class="loading-state"><span class="loader"></span><p>Comparing official-retail prices for '+selected.length+' games…</p></div>';
   try {
-    const params=buildPriceLookupParams(selected.map(game=>game.id),"pl");
+    const params=buildPriceLookupParams(selected.map(game=>game.id),state.priceRegion);
     const response=await apiRequest("/api/desktop/prices?"+params.toString());
     if (!requestGates.price.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
-    target.innerHTML=renderPriceComparison(selected,response);
+    target.innerHTML=renderPriceComparison(selected,response,state.priceRegion);
   } catch(error) {
     if (!requestGates.price.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
     const retry=Number(error?.retryAfterSeconds);
@@ -232,10 +242,11 @@ function directoryRows(kind,items) {
 }
 
 function pricesView() {
+  const regionOptions=PRICE_REGIONS.map(([code,label])=>'<option value="'+code+'"'+(state.priceRegion===code?" selected":"")+'>'+escapeHtml(label)+" ("+code.toUpperCase()+")</option>").join("");
   return heading("INDUSTRY INTELLIGENCE","Price intelligence","Compare the lowest available official-store price for catalogue games. Keyshop prices are excluded.")+
     '<div class="notice">The standard GG.deals API returns an aggregated lowest official-retail price, not separate Steam, GOG or Epic price rows. The client never requests or displays keyshop prices.</div>'+
     '<div class="toolbar" style="margin-top:16px"><form class="search-form" id="directory-search"><input class="input" name="q" value="'+
-    escapeHtml(state.query)+'" maxlength="100" placeholder="Search games for a price check" aria-label="Search games for a price check"><button class="button" type="submit">Search</button></form><span class="tag">REGION: PL</span></div>'+
+    escapeHtml(state.query)+'" maxlength="100" placeholder="Search games for a price check" aria-label="Search games for a price check"><button class="button" type="submit">Search</button></form><label class="price-region-label"><span>Market</span><select class="input" id="price-region">'+regionOptions+'</select></label></div>'+
     '<div class="price-selection-toolbar"><div><strong id="price-selection-count">0 of 10 games selected</strong><span>Select several games to compare official-retail prices in one request.</span></div><button class="button primary" id="compare-selected-prices" type="button" disabled>Compare selected prices</button></div>'+
     '<section class="panel" id="directory-panel"><div class="loading-state"><span class="loader"></span><p>Loading games</p></div></section>'+
     '<div id="profile-result" aria-live="polite"></div><div id="price-result" aria-live="polite"></div><div class="price-attribution"><span>Price data provided by GG.deals. Values are refreshed by the provider; check the linked source for the current offer.</span><a class="inline-link" href="https://gg.deals/" target="_blank" rel="noopener noreferrer">GG.deals — data source ↗</a></div>';
@@ -492,7 +503,7 @@ async function showPrice(gameId,title,button) {
   if (button) button.disabled=true;
   target.innerHTML='<div class="loading-state"><span class="loader"></span><p>Checking official-store data for '+escapeHtml(title)+'</p></div>';
   try {
-    const params=buildPriceLookupParams([gameId],"pl");
+    const params=buildPriceLookupParams([gameId],state.priceRegion);
     const response=await apiRequest("/api/desktop/prices?"+params.toString());
     if (!requestGates.price.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
     const item=response.data?.[0];
@@ -505,7 +516,7 @@ async function showPrice(gameId,title,button) {
     target.innerHTML='<section class="price-detail"><div class="price-detail-header"><strong>'+escapeHtml(item.title||title)+'</strong><span class="tag">OFFICIAL RETAIL</span></div>'+
       '<div class="price-detail-grid"><div><span>Lowest official-store price</span><strong>'+escapeHtml(formatMoney(item.currentRetailPrice,item.currency))+'</strong></div>'+
       '<div><span>Historical retail low</span><strong>'+escapeHtml(formatMoney(item.historicalRetailPrice,item.currency))+'</strong></div>'+
-      '<div><span>Region</span><strong>Poland</strong></div></div>'+
+      '<div><span>Market</span><strong>'+escapeHtml(priceRegionLabel(state.priceRegion))+'</strong></div></div>'+
       '<div class="price-detail-note">'+link+' · Price data from GG.deals. Store-level breakdown is not included in the standard API response.</div></section>';
   } catch(error) {
     if (!requestGates.price.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
@@ -593,6 +604,19 @@ document.addEventListener("click",async event=>{
 });
 
 document.addEventListener("change",event=>{
+  const regionSelect=event.target.closest("#price-region");
+  if (regionSelect) {
+    try {
+      buildPriceLookupParams([state.selectedPriceGames[0]?.id||"123e4567-e89b-42d3-a456-426614174000"],regionSelect.value);
+      state.priceRegion=regionSelect.value;
+      requestGates.price.invalidate();
+      const result=document.getElementById("price-result");
+      if (result) result.innerHTML="";
+    } catch(error) {
+      regionSelect.value=state.priceRegion;
+    }
+    return;
+  }
   const checkbox=event.target.closest("[data-price-select]");
   if (!checkbox) return;
   const game={id:checkbox.dataset.priceGameid,title:checkbox.dataset.priceTitle||"Untitled game"};
