@@ -247,12 +247,16 @@ export async function searchGameLineageGames(
   if (normalized.length < 2 || normalized.length > 100) {
     throw new GameLineageCurationError("invalid_request", "Game search requires 2–100 characters.");
   }
-  const result = await pool.query<{ id: string; canonical_title: string; canonical_slug: string | null }>(
+  const result = await pool.query<{
+    id: string;
+    canonical_title: string;
+    canonical_slug: string | null;
+  }>(
     "SELECT id, canonical_title, canonical_slug FROM gia.games " +
-    "WHERE canonical_title ILIKE $1 OR COALESCE(canonical_slug, '') ILIKE $1 " +
+    "WHERE canonical_title ILIKE '%' || $1 || '%' " +
+    "OR COALESCE(canonical_slug, '') ILIKE '%' || $1 || '%' " +
     "ORDER BY canonical_title, id LIMIT 15",
-    ["%" + normalized.replace(/[\\%_]/g, "\\\\export async function listGameLineageForCuration(
-  status: GameLineageReviewStatus | "all" = "pending",") + "%"],
+    [normalized],
   );
   return result.rows.map((row) => ({
     id: row.id,
@@ -283,12 +287,11 @@ export async function searchGameLineageEvidence(
     "source.redistribution_status, source.policy_reviewed_at " +
     "FROM gia.evidence_records evidence " +
     "JOIN gia.data_sources source ON source.id = evidence.source_id " +
-    "WHERE evidence.evidence_url ILIKE $1 " +
-    "OR COALESCE(evidence.source_external_id, '') ILIKE $1 " +
-    "OR COALESCE(evidence.factual_note, '') ILIKE $1 " +
+    "WHERE evidence.evidence_url ILIKE '%' || $1 || '%' " +
+    "OR COALESCE(evidence.source_external_id, '') ILIKE '%' || $1 || '%' " +
+    "OR COALESCE(evidence.factual_note, '') ILIKE '%' || $1 || '%' " +
     "ORDER BY evidence.observed_at DESC NULLS LAST, evidence.id LIMIT 15",
-    ["%" + normalized.replace(/[\\%_]/g, "\\\\export async function listGameLineageForCuration(
-  status: GameLineageReviewStatus | "all" = "pending",") + "%"],
+    [normalized],
   );
   return result.rows.map((row) => ({
     id: row.id,
