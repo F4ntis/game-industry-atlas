@@ -221,7 +221,7 @@
         next.category = meta.category || (cells[1] === "Not disclosed" ? null : cells[1]);
         next.rights = meta.rights || (cells[2] === "Not disclosed" ? null : cells[2]);
         next.lastSyncAt = meta.lastSyncAt || (cells[3] === "Not disclosed" ? null : cells[3]);
-        next.status = meta.status ? meta.status.toLowerCase().replaceAll(" ", "_") : (cells[4] === "Not disclosed" ? "not_configured" : cells[4].toLowerCase().replaceAll(" ", "_"));
+        next.status = "not_configured";
       } else if (section === "data-activity") {
         next.source = cells[1] === "Not disclosed" ? name : cells[1];
         next.startedAt = meta.startedAt || (cells[2] === "Not disclosed" ? null : cells[2]);
