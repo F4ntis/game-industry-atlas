@@ -6,6 +6,7 @@ import {
   listAwardResults,
   listDataSources,
   listFinancialObservations,
+  listFranchises,
   listGameReleaseCalendar,
   listIngestionActivity,
   listMarketSecurities,
@@ -260,6 +261,29 @@ export default async function SectionRoute({ params, searchParams }: SectionPage
             run.startedAt.slice(0, 10),
             run.status,
             `${run.recordsCreated} created · ${run.recordsUpdated} updated`,
+          ],
+        })),
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        totalPages: result.totalPages,
+      };
+    } catch {
+      dataState = "unavailable";
+    }
+  } else if (isDatabaseConfigured() && section === "franchises") {
+    try {
+      const result = await listFranchises({ query: filters.q, page, pageSize: 20 });
+      dataState = "connected";
+      recordPage = {
+        records: result.items.map((franchise) => ({
+          id: franchise.id,
+          cells: [
+            franchise.canonicalName,
+            franchise.gameCount.toLocaleString("en-US"),
+            franchise.relationKinds.map((kind) => kind.replaceAll("_", " ")).join(", ") || "No relations",
+            franchise.firstReleaseDate ?? "No sourced date",
+            franchise.latestReleaseDate ?? "No sourced date",
           ],
         })),
         total: result.total,
