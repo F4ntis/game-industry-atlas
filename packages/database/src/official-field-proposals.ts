@@ -152,7 +152,7 @@ async function withTransaction<T>(work: (client: PoolClient) => Promise<T>): Pro
   }
 }
 
-async function eligibleCandidate(client: PoolClient, candidateId: string, lock = false) {
+async function eligibleCandidate(client: Queryable, candidateId: string, lock = false) {
   const suffix = lock ? " FOR UPDATE OF candidate, evidence, source" : "";
   const result = await client.query<{
     id: string;
@@ -247,8 +247,7 @@ export async function getEligibleOfficialPageSnapshot(
   executor: Queryable = getDatabasePool(),
 ) {
   const candidateId = readUuid(candidateIdInput, "candidateId");
-  const client = executor as PoolClient;
-  const candidate = await eligibleCandidate(client, candidateId);
+  const candidate = await eligibleCandidate(executor, candidateId);
   const fields: Record<string, string | null> = candidate.entity_kind === "game"
     ? {
         canonical_title: candidate.page_title,
@@ -307,7 +306,7 @@ export async function createOfficialFieldProposal(input: {
     const result = await client.query<{ id: string }>(
       "INSERT INTO gia.official_field_proposals " +
       "(candidate_id, entity_kind, entity_id, field_path, proposed_value, current_value, evidence_record_id, submitted_by_label, submitted_rationale) " +
-      "VALUES ($1::uuid, $2, $3::uuid, $4, to_jsonb($5::text), to_jsonb($6::text), $7::uuid, $8, $9) RETURNING id::text",
+      "VALUES ($1::uuid, $2, $3::uuid, $4, to_jsonb($5::text), COALESCE(to_jsonb($6::text), 'null'::jsonb), $7::uuid, $8, $9) RETURNING id::text",
       [candidate.id, candidate.entity_kind, candidate.entity_id, input.fieldPath, proposedValue, currentValue, candidate.evidence_record_id, submittedByLabel, submittedRationale],
     );
     const id = result.rows[0].id;
