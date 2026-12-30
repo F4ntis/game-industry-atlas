@@ -395,7 +395,7 @@ export function OfficialPageReview() {
                             <XCircle className="size-3.5" /> Reject snapshot
                           </button>
                         </div>
-                        <p className="text-[9px] leading-relaxed text-zinc-600">Accepting marks this single metadata snapshot's evidence as allowed. It does not update the canonical game/studio fields or publish an entity.</p>
+                        <p className="text-[9px] leading-relaxed text-zinc-600">Accepting marks this single metadata snapshot&apos;s evidence as allowed. It does not update the canonical game/studio fields or publish an entity.</p>
                       </div>
                     ) : (
                       <div className="mt-4 rounded-lg border border-white/[0.06] bg-white/[0.025] p-3">
