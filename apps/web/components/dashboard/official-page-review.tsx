@@ -86,7 +86,6 @@ function statusClass(status: Status) {
 }
 
 export function OfficialPageReview() {
-  const [token, setToken] = useState("");
   const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status | "all">("pending");
@@ -95,7 +94,6 @@ export function OfficialPageReview() {
   const [records, setRecords] = useState<Candidate[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [events, setEvents] = useState<Event[]>([]);
-  const [reviewerLabel, setReviewerLabel] = useState("");
   const [rationale, setRationale] = useState("");
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState<ApiResult<Candidate[]>["pagination"]>();
@@ -108,7 +106,6 @@ export function OfficialPageReview() {
       method,
       cache: "no-store",
       headers: {
-        Authorization: "Bearer " + token,
         ...(body ? { "Content-Type": "application/json" } : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
@@ -152,7 +149,7 @@ export function OfficialPageReview() {
     setNotice(null);
     try {
       await load();
-      setNotice({ kind: "success", text: "Official page review queue loaded. The token remains in page memory only." });
+      setNotice({ kind: "success", text: "Official page review queue loaded from your authenticated account." });
     } catch (error) {
       setConnected(false);
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "Connection failed." });
@@ -194,7 +191,6 @@ export function OfficialPageReview() {
         action: "review",
         candidateId: selected.id,
         decision,
-        reviewerLabel,
         rationale,
       });
       setRationale("");
@@ -244,24 +240,12 @@ export function OfficialPageReview() {
           </div>
         </div>
 
-        <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-          <label className="block text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-            Server review token
-            <input
-              type="password"
-              autoComplete="off"
-              value={token}
-              onChange={(event) => setToken(event.target.value)}
-              placeholder="GIA_REVIEW_TOKEN"
-              className={inputClass + " mt-1.5"}
-            />
-          </label>
-          <div className="flex items-end">
-            <button type="button" onClick={connect} disabled={busy || !token} className={buttonClass}>
-              {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <LockKeyhole className="size-3.5" />}
-              Connect
-            </button>
-          </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-white/[0.025] px-3 py-2.5">
+          <span className="text-[10px] text-zinc-500">Authenticated with your GitHub account. Reviewer permissions are checked by the server.</span>
+          <button type="button" onClick={connect} disabled={busy} className={buttonClass}>
+            {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+            Load review queue
+          </button>
         </div>
         {notice && (
           <div className={`mt-3 flex items-start gap-2 rounded-lg border px-3 py-2.5 text-[10px] ${notice.kind === "error" ? "border-red-500/20 bg-red-500/[0.05] text-red-200/80" : "border-emerald-500/20 bg-emerald-500/[0.05] text-emerald-200/80"}`}>
@@ -393,15 +377,11 @@ export function OfficialPageReview() {
                     {selected.reviewStatus === "pending" ? (
                       <div className="mt-4 space-y-3">
                         <label className="block text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-                          Reviewer label
-                          <input value={reviewerLabel} onChange={(event) => setReviewerLabel(event.target.value)} maxLength={120} className={inputClass + " mt-1.5"} placeholder="Self-declared reviewer label" />
-                        </label>
-                        <label className="block text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
                           Review rationale
                           <textarea rows={3} value={rationale} onChange={(event) => setRationale(event.target.value)} minLength={8} maxLength={2000} className={inputClass + " mt-1.5"} placeholder="Explain what the page proves and why it is relevant." />
                         </label>
                         <div className="flex flex-wrap gap-2">
-                          <button type="button" onClick={() => review("accepted")} disabled={busy || !reviewerLabel.trim() || rationale.trim().length < 8} className={buttonClass + " border-emerald-500/20 text-emerald-300"}>
+                          <button type="button" onClick={() => review("accepted")} disabled={busy || rationale.trim().length < 8} className={buttonClass + " border-emerald-500/20 text-emerald-300"}>
                             {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}
                             Accept evidence
                           </button>
