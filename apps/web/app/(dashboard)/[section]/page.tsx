@@ -150,7 +150,6 @@ export default async function SectionRoute({ params, searchParams }: SectionPage
     } catch {
       dataState = "unavailable";
     }
-  }
   } else if (isDatabaseConfigured() && section === "data-sources") {
     try {
       const result = await listDataSources();
