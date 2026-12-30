@@ -275,6 +275,21 @@ export async function stageOfficialPageObservationsOnClient(
     }
     if (!evidenceId) fail("evidence_write_failed", "The official page evidence record could not be stored.");
 
+    const existingCandidate = await client.query<{
+      entity_kind: EntityKind;
+      entity_id: string;
+    }>(
+      "SELECT entity_kind, entity_id FROM gia.official_page_candidates " +
+      "WHERE source_id = $1::uuid AND page_url = $2 AND content_sha256 = $3 FOR UPDATE",
+      [sourceId, item.pageUrl, item.contentSha256],
+    );
+    if (
+      existingCandidate.rows[0] &&
+      (existingCandidate.rows[0].entity_kind !== entityKind || existingCandidate.rows[0].entity_id !== entityId)
+    ) {
+      fail("entity_conflict", "This exact page snapshot is already associated with a different canonical entity.");
+    }
+
     const staged = await client.query<{
       id: string;
       inserted: boolean;
