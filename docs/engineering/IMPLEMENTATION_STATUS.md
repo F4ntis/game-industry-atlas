@@ -18,6 +18,7 @@
 - [x] MapLibre/OpenFreeMap attribution and optional style URL configuration.
 - [x] Transactional PostGIS smoke tests for organization/game directories and rights-gated map points.
 - [x] Wikidata WDQS v2 discovery worker with bounded keyset pagination, deterministic candidate normalization and evidence-linked staging.
+- [x] IGDB v4 secondary discovery connector for games and companies: server-side OAuth, serialized rate-limited requests, independent ID checkpoints, normalized/hash-stamped candidates, page-transactional staging and source-policy preflight; no canonical publication.
 - [x] Daily/manual GitHub Actions discovery workflow with schema/source-policy preflight; candidate staging only, no automatic publication.
 - [x] Candidate refresh preserves approved, rejected and duplicate review decisions.
 - [x] Explicit, transactional publication of human-approved candidates with source/evidence rights re-checks, duplicate linking, role evidence and audit events.
@@ -47,7 +48,7 @@
 
 ### Not implemented yet
 - [x] Optional, pinned ISO country reference importer with explicit source approval, evidence hashes, field-level provenance, safe conflict handling and idempotent ingestion.
-- [ ] Official company and game collectors / source connectors.
+- [ ] First-party official company and game collectors / source connectors; IGDB is a secondary discovery source only.
 - [x] Evidence-backed directed game-to-game lineage model and rights-gated display on both source and target game profiles (sequel, prequel, spin-off, remake, remaster and related kinds).
 - [x] Protected game-lineage curation UI and token-guarded API with searchable game/evidence selection, pending creation, approve/reject decisions and rights checks.
 - [x] Protected JSON bulk import for up to 250 lineage rows with dry-run preview, duplicate/invalid detection, transactional pending-only commit, per-row batch audit, and self-declared submitter/reviewer labels.
@@ -56,6 +57,7 @@
 - [ ] Scheduling and dead-letter monitoring for additional official/company/game connectors.
 - [ ] Detailed connector diagnostics and operator actions (retry, pause, re-run) behind role-based access.
 - [ ] Official storefront, award, financial and market data ingestion connectors; current dashboard modules read existing source-backed records only.
+- [ ] Generic IGDB candidate review interface and explicit publication/linking flow; current connector stages into a private research table only.
 - [ ] Scheduled article collectors, publication scheduling and monthly report generation / exports. The manual evidence-backed editorial workflow is implemented; automated news ingestion is not.
 - [ ] Authentication, user accounts, backups and production deployment.
 
