@@ -5,11 +5,12 @@ This document separates repository code completion from production activation. A
 ## Prepared in the 1.0.0 codebase
 
 - [x] Root, web, worker, database and Windows desktop package versions aligned at `1.0.0`.
-- [x] Static browser and desktop workspace with a black/white/red visual system, larger type, controls and navigation icons.
-- [x] Device-local create, edit, delete, search, filters, sorting, CSV export and JSON import/export.
+- [x] Static GitHub Pages website with a black/white/red visual system, larger type, controls and navigation icons.
+- [x] Device-local create, edit, delete, search, filters, sorting, CSV export and JSON import/export on the static website.
+- [x] Windows Tauri shell configured to open the separate HTTPS Next.js server application; desktop mutations use the shared PostgreSQL database and assigned account roles.
 - [x] Original project logo used for the Windows app, installer and uninstaller icon generation.
 - [x] Versioned, static public snapshot exporter with publication-rights checks, atomic replacement and truncation metadata.
-- [x] Scheduled public snapshot workflow configured for every 30 minutes; client checks the snapshot every 30 minutes while visible.
+- [x] Scheduled public snapshot workflow configured for every 30 minutes; the static website checks the snapshot every 30 minutes while visible. This schedule does not control desktop queries.
 - [x] Tauri signed-updater integration, app UI and release build path.
 - [x] Web, PostgreSQL/PostGIS, static-site, documentation and Windows build workflows defined in CI.
 
@@ -41,7 +42,7 @@ The checked-in fallback is deliberately `static-preview`. Without this secret, t
 
 ## Required server-backed application deployment
 
-GitHub Pages and the Windows static workspace do not host the Next.js API, PostgreSQL, authentication or worker process. To make protected review, shared writes and server-backed pages available, deploy the Next.js app and worker separately.
+GitHub Pages remains static and cannot host the Next.js API, PostgreSQL, authentication or worker process. The Windows application now points at the separate Next.js server runtime; the server and database must be deployed before desktop login, shared writes, protected review or live queries can work.
 
 The production web host needs:
 - Node.js 22.18 or newer and the repository's Next.js application.
@@ -55,6 +56,10 @@ The production web host needs:
 After deployment, verify login, pending-account behaviour, role assignment, source governance, review inbox, field proposals, official page review, canonical publication, lineage review, newsroom review and all protected API routes. Do not expose the database directly to a browser.
 
 The worker needs a persistent process or scheduled runner, the same database, its approved source credentials and monitoring. Keep its credentials server-side. Configure regular database backups, restore tests, logs and alerting before relying on scheduled ingestion.
+
+## Required desktop runtime variable
+
+In **Settings → Secrets and variables → Actions → Variables**, set `GIA_DESKTOP_APP_URL` to the canonical public HTTPS origin of the deployed Next.js application. The Windows release workflow rejects a missing, non-HTTPS, localhost or preview URL. Never point it at the GitHub Pages site.
 
 ## Required signed Windows 1.0.0 bootstrap
 
@@ -90,4 +95,4 @@ Do not call the project fully production-ready until all of these are true:
 - [ ] A later update has been installed from inside the Windows application.
 - [ ] Backup/restore, access control, monitoring and the documented manual review process have been exercised.
 
-Local catalogue entries are still device-specific. JSON import/export moves them between installations; they are not shared canonical records and are not published as verified facts.
+Local catalogue entries and JSON backup/restore apply only to the static GitHub Pages workspace. The Windows desktop app uses authenticated server operations and stores canonical changes in PostgreSQL; data is shared according to assigned roles and server authorization.
