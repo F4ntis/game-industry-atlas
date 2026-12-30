@@ -596,7 +596,7 @@
       <div class="map-stage ${large ? "large" : ""}">
         <div class="map-canvas" id="${id}" role="img" aria-label="Interactive world map showing public game industry locations"></div>
         <span class="map-corner-label">WORLD VIEW · WGS84</span>
-        <div class="map-overlay"><b>${count.toLocaleString("en-US")} verified locations</b>${count ? "Showing published snapshot locations and coordinates saved in this local workspace." : "The map is interactive. Add a studio with coordinates in the Developers or Publishers section to place a local marker."}</div>
+        <div class="map-overlay"><b>${count.toLocaleString("en-US")} locations on this map</b>${count ? "Showing published snapshot locations and coordinates saved in this local workspace." : "The map is interactive. Add a studio with coordinates in the Developers or Publishers section to place a local marker."}</div>
         <div class="map-error" id="${id}-error" hidden>Map tiles could not be loaded. Navigation and the rest of the atlas are still available.</div>
       </div>`;
   }
@@ -759,7 +759,7 @@
       const countryCode = String(record.countryCode || record.countryIso2 || "").toUpperCase();
       return (!query || cells.includes(query)) && (!country || countryCode === country);
     });
-    const supportsFilters = true;
+    const supportsFilters = slug !== "explore";
     const supportsCountryFilter = ["developers", "publishers", "games", "cities"].includes(slug);
     const action = slug === "explore"
       ? '<span class="chip"><span class="chip-dot"></span> MapLibre basemap</span>'
@@ -784,7 +784,7 @@
         ${mapMarkup}
         ${supportsFilters ? '<div class="directory-head"><div><div class="directory-title">Directory filters</div><div class="directory-count">Search and filter records from this device and the published snapshot.</div></div>' + filterMarkup + '</div>' : ""}
         ${slug === "data-sources" ? '<div class="notice-panel">' + icon("info") + '<span>Source status reflects the snapshot file only. A source must pass its policy and rights review before being enabled for ingestion or public display.</span></div>' : ""}
-        ${tableMarkup(config, filtered, slug)}
+        ${slug === "explore" ? "" : tableMarkup(config, filtered, slug)}
       </div>`;
   }
 
