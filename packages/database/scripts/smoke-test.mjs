@@ -1777,6 +1777,109 @@ try {
     "VALUES (9000000017, 'ci-newsroom-actor', 'active') RETURNING id::text AS id",
   );
 
+  const {
+    syncGitHubUser,
+    getGitHubUserAccess,
+    setAppUserRole,
+    setAppUserStatus,
+  } = await import("../src/user-access.ts");
+  const bootstrapAdmin = await syncGitHubUser({
+    githubUserId: "9000000018",
+    githubLogin: "ci-gia-admin",
+    displayName: "CI GIA Administrator",
+  }, true, client);
+  assert.equal(bootstrapAdmin.accountStatus, "active");
+  const bootstrapAccess = await getGitHubUserAccess("9000000018", client);
+  assert.deepEqual(bootstrapAccess?.roles, ["administrator"]);
+
+  const pendingAccount = await syncGitHubUser({
+    githubUserId: "9000000019",
+    githubLogin: "ci-gia-reviewer",
+    displayName: "CI GIA Reviewer",
+  }, false, client);
+  assert.equal(pendingAccount.accountStatus, "pending");
+  await assert.rejects(
+    () => setAppUserRole({
+      targetUserId: pendingAccount.id,
+      actorUserId: newsroomActorId,
+      roleKey: "reviewer",
+      enabled: true,
+      rationale: "Non-administrator must not grant roles.",
+    }, client),
+    (error) => error?.code === "actor_not_administrator",
+    "Only an active administrator may grant application roles",
+  );
+  await setAppUserRole({
+    targetUserId: pendingAccount.id,
+    actorUserId: bootstrapAdmin.id,
+    roleKey: "reviewer",
+    enabled: true,
+    rationale: "Assign reviewer access for the integration test.",
+  }, client);
+  await setAppUserRole({
+    targetUserId: pendingAccount.id,
+    actorUserId: bootstrapAdmin.id,
+    roleKey: "publisher",
+    enabled: true,
+    rationale: "Add publication access for permission coverage.",
+  }, client);
+  const reviewerAccess = await getGitHubUserAccess("9000000019", client);
+  assert.equal(reviewerAccess?.accountStatus, "active");
+  assert.deepEqual(reviewerAccess?.roles, ["publisher", "reviewer"]);
+  await assert.rejects(
+    () => setAppUserRole({
+      targetUserId: bootstrapAdmin.id,
+      actorUserId: bootstrapAdmin.id,
+      roleKey: "administrator",
+      enabled: false,
+      rationale: "An administrator must not revoke their own last access.",
+    }, client),
+    (error) => error?.code === "self_admin_revocation",
+    "The bootstrap administrator must not be able to revoke their own administrator role",
+  );
+  await assert.rejects(
+    () => setAppUserStatus({
+      targetUserId: bootstrapAdmin.id,
+      actorUserId: bootstrapAdmin.id,
+      accountStatus: "suspended",
+      rationale: "An administrator must not suspend their own account.",
+    }, client),
+    (error) => error?.code === "self_suspension",
+    "The bootstrap administrator must not be able to suspend their own account",
+  );
+  await setAppUserStatus({
+    targetUserId: pendingAccount.id,
+    actorUserId: bootstrapAdmin.id,
+    accountStatus: "suspended",
+    rationale: "Suspend the synthetic reviewer for account-state coverage.",
+  }, client);
+  assert.deepEqual((await getGitHubUserAccess("9000000019", client))?.roles, []);
+  await setAppUserStatus({
+    targetUserId: pendingAccount.id,
+    actorUserId: bootstrapAdmin.id,
+    accountStatus: "active",
+    rationale: "Reactivate the synthetic reviewer after suspension coverage.",
+  }, client);
+  assert.deepEqual((await getGitHubUserAccess("9000000019", client))?.roles, ["publisher", "reviewer"]);
+
+  const roleEvents = await client.query(
+    "SELECT action, role_key, actor_user_id::text FROM gia.app_user_role_events " +
+    "WHERE target_user_id = $1::uuid ORDER BY created_at, id",
+    [pendingAccount.id],
+  );
+  assert.ok(roleEvents.rows.some((event) => event.action === "role_granted" && event.role_key === "reviewer" && event.actor_user_id === bootstrapAdmin.id));
+  assert.ok(roleEvents.rows.some((event) => event.action === "role_granted" && event.role_key === "publisher" && event.actor_user_id === bootstrapAdmin.id));
+  await client.query("SAVEPOINT app_user_role_audit_immutable");
+  await assert.rejects(
+    () => client.query(
+      "UPDATE gia.app_user_role_events SET rationale = 'Tampered access audit' WHERE target_user_id = $1",
+      [pendingAccount.id],
+    ),
+    /append-only/i,
+    "User-role audit events must reject updates.",
+  );
+  await client.query("ROLLBACK TO SAVEPOINT app_user_role_audit_immutable");
+
   const pendingNewsDraft = await createPendingNewsItemOnClient(client, {
     actorUserId: newsroomActorId,
     evidenceRecordId: newsroomEvidenceId,
