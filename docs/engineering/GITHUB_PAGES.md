@@ -75,7 +75,7 @@ The workflow uses pinned official GitHub Pages Actions and least-privilege job p
 
 ## First-time repository setting
 
-GitHub Pages must be enabled once by a repository administrator. Open **Settings → Pages** and select **GitHub Actions** as the publishing source. The connected GitHub integration used for repository changes does not have repository-administration permission to change this setting automatically.
+GitHub Pages must be enabled once by a repository administrator. Open **Settings → Pages → Build and deployment** and select **GitHub Actions** as the publishing source. The Pages build and artifact upload are validated in Actions; the deploy step currently receives `404 Not Found` from the Pages API because no Pages site is configured yet. The workflow's `configure-pages` action SHA is valid and does not need replacing. Do not set `enablement: true` while the workflow uses the default `GITHUB_TOKEN`: first-time enablement requires a token with repository administration and Pages write permissions. The connected GitHub integration used for repository changes does not expose that repository-administration permission, so the one-time setting must be made by a repository administrator.
 
 After the setting is saved, a subsequent push to `main` or a manual workflow run from `main` will deploy the page. The deployment URL is shown in the Actions run and the `github-pages` environment.
 
