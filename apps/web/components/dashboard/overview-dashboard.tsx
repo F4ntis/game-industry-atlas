@@ -20,12 +20,25 @@ const metrics = [
   { label: "UPDATES TRACKED", value: "—", detail: "No source sync has run", icon: Activity },
 ];
 
-const sourceRows = [
-  { name: "IGDB", type: "Games & companies", state: "Not configured" },
-  { name: "Steam News", type: "Game announcements", state: "Not configured" },
-  { name: "Company sources", type: "Official websites", state: "Not configured" },
-  { name: "Market data", type: "Listed companies", state: "Rights review" },
-];
+type SourceHealthItem = {
+  id: string;
+  sourceKey: string;
+  displayName: string;
+  sourceCategory: string;
+  licenseName: string | null;
+  redistributionStatus: string;
+  enabled: boolean;
+  latestRunStatus: string | null;
+  latestRunAt: string | null;
+};
+
+function sourceState(source: SourceHealthItem) {
+  if (!source.enabled) return { label: "Disabled", className: "bg-white/[0.035] text-zinc-600" };
+  if (!source.latestRunStatus) return { label: "No run yet", className: "bg-amber-500/[0.07] text-amber-300/75" };
+  if (source.latestRunStatus === "succeeded") return { label: "Succeeded", className: "bg-emerald-500/[0.07] text-emerald-300/75" };
+  if (source.latestRunStatus === "running" || source.latestRunStatus === "queued") return { label: "Running", className: "bg-sky-500/[0.07] text-sky-300/75" };
+  return { label: source.latestRunStatus.replaceAll("_", " "), className: "bg-red-500/[0.07] text-red-300/75" };
+}
 
 function PanelTitle({ eyebrow, title, action }: { eyebrow: string; title: string; action?: string }) {
   return (
@@ -39,7 +52,7 @@ function PanelTitle({ eyebrow, title, action }: { eyebrow: string; title: string
   );
 }
 
-export function OverviewDashboard() {
+export function OverviewDashboard({ dataSources = [] }: { dataSources?: SourceHealthItem[] }) {
   return (
     <div className="space-y-7">
       <section className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
@@ -103,20 +116,28 @@ export function OverviewDashboard() {
             </span>
           </div>
           <div className="space-y-1">
-            {sourceRows.map((source) => (
-              <div key={source.name} className="flex items-center gap-3 rounded-lg px-2 py-3 transition hover:bg-white/[0.025]">
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.025] text-zinc-600">
-                  <Database className="size-3.5" />
+            {dataSources.length ? dataSources.slice(0, 5).map((source) => {
+              const state = sourceState(source);
+              return (
+                <div key={source.id} className="flex items-center gap-3 rounded-lg px-2 py-3 transition hover:bg-white/[0.025]">
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.025] text-zinc-600">
+                    <Database className="size-3.5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] font-medium text-zinc-300">{source.displayName}</div>
+                    <div className="mt-0.5 truncate text-[9px] text-zinc-600">{source.sourceCategory.replaceAll("_", " ")} · {source.licenseName ?? "Licence not specified"}</div>
+                  </div>
+                  <span className={`shrink-0 rounded-md px-2 py-1 text-[9px] ${state.className}`}>
+                    {state.label}
+                  </span>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-[11px] font-medium text-zinc-300">{source.name}</div>
-                  <div className="mt-0.5 truncate text-[9px] text-zinc-600">{source.type}</div>
-                </div>
-                <span className={`shrink-0 rounded-md px-2 py-1 text-[9px] ${source.state === "Rights review" ? "bg-amber-500/[0.07] text-amber-300/70" : "bg-white/[0.035] text-zinc-600"}`}>
-                  {source.state}
-                </span>
+              );
+            }) : (
+              <div className="rounded-lg border border-dashed border-white/[0.07] px-4 py-8 text-center">
+                <div className="text-[11px] font-medium text-zinc-400">Source registry not connected</div>
+                <p className="mt-1 text-[10px] leading-relaxed text-zinc-600">Connect the PostgreSQL database to inspect configured connectors and their latest runs.</p>
               </div>
-            ))}
+            )}
           </div>
           <div className="mt-4 rounded-lg border border-white/[0.06] bg-[#0c0c0f] p-3.5">
             <div className="flex items-center gap-2 text-[10px] font-medium text-zinc-400">
