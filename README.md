@@ -29,6 +29,7 @@ Implemented:
 - source registry, evidence model, companies/studios, locations, games and releases schema;
 - schema foundations for awards, storefronts, commercial terms, offers, listed securities, market observations, financial observations, newsroom and monthly reports;
 - read-only organization and game directory services and API routes, with search, filters and server-side pagination;
+- PostgreSQL-backed source registry and ingestion activity dashboard, with read-only APIs and sensitive diagnostic fields excluded;
 - Developers, Publishers and Games Library pages connected to PostgreSQL when configured;
 - interactive MapLibre world map with viewport loading, cluster expansion and developer/publisher filters;
 - PostGIS map-location API gated by approved coordinate evidence and source redistribution rights;
@@ -93,6 +94,7 @@ docs/engineering/         # implementation and validation status
 - [Database foundation](docs/engineering/DATABASE_FOUNDATION.md)
 - [Wikidata discovery and candidate review](docs/engineering/WIKIDATA_DISCOVERY.md)
 - [Protected candidate review inbox](docs/engineering/CANDIDATE_REVIEW.md)
+- [Operations dashboard and ingestion monitoring](docs/engineering/OPERATIONS_DASHBOARD.md)
 - [Directory API](docs/engineering/DIRECTORY_API.md)
 - [Interactive world map](docs/engineering/WORLD_MAP.md)
 - [GitHub Pages website and deployment](docs/engineering/GITHUB_PAGES.md)
