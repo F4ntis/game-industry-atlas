@@ -606,13 +606,12 @@ document.addEventListener("click",async event=>{
 document.addEventListener("change",event=>{
   const regionSelect=event.target.closest("#price-region");
   if (regionSelect) {
-    try {
-      buildPriceLookupParams([state.selectedPriceGames[0]?.id||"123e4567-e89b-42d3-a456-426614174000"],regionSelect.value);
+    if (PRICE_REGIONS.some(([code])=>code===regionSelect.value)) {
       state.priceRegion=regionSelect.value;
       requestGates.price.invalidate();
       const result=document.getElementById("price-result");
       if (result) result.innerHTML="";
-    } catch(error) {
+    } else {
       regionSelect.value=state.priceRegion;
     }
     return;
