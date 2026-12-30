@@ -73,6 +73,7 @@ export const navigationGroups: NavigationGroup[] = [
     items: [
       { label: "Data sources", href: "/data-sources", icon: Database, description: "Connectors, provenance and freshness" },
       { label: "Source governance", href: "/source-governance", icon: ShieldCheck, description: "Register sources and review rights before connector activation" },
+      { label: "Account access", href: "/access-control", icon: ShieldCheck, description: "Manage GitHub accounts and application roles" },
       { label: "Official page review", href: "/official-page-review", icon: FileCheck2, description: "Review metadata snapshots from registered official websites" },
       { label: "Field proposals", href: "/field-proposals", icon: FileCheck2, description: "Review and apply verified official-page field updates" },
       { label: "Data activity", href: "/data-activity", icon: Activity, description: "Imports, validation and review queue" },
