@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.9.0] - 2026-12-30
+
+### Added
+- Protected dashboard review inbox for Wikidata developer and publisher candidates.
+- Authenticated, no-store candidate list and review endpoints with server-side bearer-token protection.
+- Search, status filters, pagination, source rights metadata and reviewer notes.
+- Transactional database smoke coverage for listing candidates, approving/rejecting and preventing a second decision.
+
+### Changed
+- Application status and Wikidata discovery documentation distinguish review approval from canonical publication.
+- The review route is available as a dedicated System navigation module.
+
+### Security and data quality
+- Review access remains disabled unless `GIA_REVIEW_TOKEN` is configured with at least 32 characters.
+- The browser does not persist the token; the API does not expose review data without it.
+- Approved candidates remain outside public directories and map layers until a separate publishing workflow exists.
+
 All notable project changes are recorded here. This project follows Keep a Changelog conventions where practical.
 
 ## [0.8.0] - 2026-12-30
