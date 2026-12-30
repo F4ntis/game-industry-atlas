@@ -110,6 +110,7 @@ export default async function SectionRoute({ params, searchParams }: SectionPage
       recordPage = {
         records: result.items.map((organization) => ({
           id: organization.id,
+          href: "/" + section + "/" + encodeURIComponent(organization.slug ?? organization.id),
           cells: [
             organization.displayName,
             organization.countryName ?? "Not disclosed",
@@ -149,6 +150,7 @@ export default async function SectionRoute({ params, searchParams }: SectionPage
       recordPage = {
         records: result.items.map((game) => ({
           id: game.id,
+          href: "/games/" + encodeURIComponent(game.slug ?? game.id),
           cells: [
             game.title,
             game.developers.map((developer) => developer.name).join(", ") || "Not disclosed",
