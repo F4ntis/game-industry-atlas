@@ -51,6 +51,10 @@
     "./external-publication": {
       "types": "./src/external-publication.ts",
       "default": "./src/external-publication.ts"
+    },
+    "./official-field-proposals": {
+      "types": "./src/official-field-proposals.ts",
+      "default": "./src/official-field-proposals.ts"
     }
   },
   "scripts": {
