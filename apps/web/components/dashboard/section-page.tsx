@@ -47,7 +47,16 @@ export function SectionPage({
   const totalPages = recordPage?.totalPages ?? 0;
   const isGamesDirectory = config.title === "Games library";
   const isIngestionActivity = config.title === "Data activity";
-  const supportsDirectorySearch = ["Developers", "Publishers", "Games library", "Countries", "Cities", "Data activity"].includes(config.title);
+  const isReleaseCalendar = config.title === "Release calendar";
+  const isAwardResults = config.title === "Awards & recognition";
+  const isFinancialDirectory = config.title === "Financial insights";
+  const isMarketDirectory = config.title === "Public companies";
+  const supportsDirectorySearch = [
+    "Developers", "Publishers", "Games library", "Countries", "Cities", "Data activity",
+    "Release calendar", "Awards & recognition", "Industry recognition", "Stores & distribution",
+    "Financial insights", "Public companies", "Newsroom", "Game updates", "Monthly reports",
+  ].includes(config.title);
+  const supportsCountryFilter = ["Developers", "Publishers", "Games library", "Cities"].includes(config.title);
   const isCityDirectory = config.title === "Cities";
   const connected = dataState === "connected";
 
@@ -121,13 +130,13 @@ export function SectionPage({
                   type="search"
                   name="q"
                   defaultValue={filters.q ?? ""}
-                  placeholder={isIngestionActivity ? "Search source or connector…" : config.title === "Countries" ? "Search country or ISO code…" : isCityDirectory ? "Search city, region or country…" : "Search names and aliases…"}
+                  placeholder={isIngestionActivity ? "Search source or connector…" : config.title === "Countries" ? "Search country or ISO code…" : isCityDirectory ? "Search city, region or country…" : isReleaseCalendar ? "Search game or platform…" : isAwardResults ? "Search award, category or nominee…" : "Search records…" }
                   className="min-w-0 flex-1 bg-transparent text-[10px] text-zinc-300 outline-none placeholder:text-zinc-700"
                   aria-label="Search records"
                   maxLength={100}
                 />
               </label>
-              {!isIngestionActivity && config.title !== "Countries" ? (
+              {supportsCountryFilter ? (
                 <label className="flex h-9 items-center rounded-lg border border-white/[0.07] bg-[#0c0c0f] px-2.5">
                   <input
                     type="text"
@@ -180,6 +189,42 @@ export function SectionPage({
                   <option value="partial">Partial</option>
                   <option value="failed">Failed</option>
                   <option value="cancelled">Cancelled</option>
+                </select>
+              ) : isReleaseCalendar ? (
+                <select name="status" defaultValue={filters.status ?? ""} aria-label="Filter release status" className="h-9 rounded-lg border border-white/[0.07] bg-[#0c0c0f] px-2.5 text-[10px] text-zinc-400 outline-none">
+                  <option value="">All release statuses</option>
+                  <option value="announced">Announced</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="early_access">Early access</option>
+                  <option value="released">Released</option>
+                  <option value="delayed">Delayed</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              ) : isAwardResults ? (
+                <select name="status" defaultValue={filters.status ?? ""} aria-label="Filter award outcome" className="h-9 rounded-lg border border-white/[0.07] bg-[#0c0c0f] px-2.5 text-[10px] text-zinc-400 outline-none">
+                  <option value="">All outcomes</option>
+                  <option value="winner">Winner</option>
+                  <option value="nominee">Nominee</option>
+                  <option value="runner_up">Runner-up</option>
+                  <option value="shortlisted">Shortlisted</option>
+                  <option value="honorable_mention">Honourable mention</option>
+                </select>
+              ) : isFinancialDirectory ? (
+                <select name="status" defaultValue={filters.status ?? ""} aria-label="Filter measurement kind" className="h-9 rounded-lg border border-white/[0.07] bg-[#0c0c0f] px-2.5 text-[10px] text-zinc-400 outline-none">
+                  <option value="">All measurement types</option>
+                  <option value="actual">Actual</option>
+                  <option value="estimate">Estimate</option>
+                  <option value="forecast">Forecast</option>
+                  <option value="range">Range</option>
+                  <option value="not_disclosed">Not disclosed</option>
+                </select>
+              ) : isMarketDirectory ? (
+                <select name="status" defaultValue={filters.status ?? ""} aria-label="Filter listing status" className="h-9 rounded-lg border border-white/[0.07] bg-[#0c0c0f] px-2.5 text-[10px] text-zinc-400 outline-none">
+                  <option value="">All listing statuses</option>
+                  <option value="active">Active</option>
+                  <option value="suspended">Suspended</option>
+                  <option value="delisted">Delisted</option>
+                  <option value="unknown">Unknown</option>
                 </select>
               ) : null}
               <button type="submit" className="h-9 rounded-lg border border-white/[0.08] px-3 text-[10px] font-medium text-zinc-300 transition hover:border-white/20 hover:bg-white/[0.04]">
