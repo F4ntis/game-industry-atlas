@@ -1,79 +1,21 @@
-# Protected organization candidate review and publication
+# Candidate review and publication
 
-## Scope
+## Authentication
 
-The review inbox is the human moderation boundary for candidates discovered by the Wikidata WDQS v2 worker. It is an internal research tool, not a public directory and not a full account-management system.
+The interactive review queue at `/review-inbox` requires an active GitHub OAuth account with the `reviewer` role. Candidate publication is a separate action and requires the `publisher` role. New GitHub accounts start in `pending` status and do not receive access until an administrator grants a role.
 
-Open the dashboard at \`/review-inbox\`. Review and publication endpoints require a server-side \`GIA_REVIEW_TOKEN\`. When the variable is blank or shorter than 32 characters, protected endpoints remain disabled and return HTTP 503.
+Configure Auth.js using `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`, `AUTH_SECRET` and the callback URL `/api/auth/callback/github`. See [authentication and application access](AUTHENTICATION_AND_ACCESS.md) for initial administrator bootstrap and role setup.
 
-## Configure access
+## Review process
 
-1. Generate a unique random secret of at least 32 characters. Use a password manager or a cryptographically secure secret generator.
-2. Set \`GIA_REVIEW_TOKEN\` in the trusted Next.js server environment (or in local \`.env.local\` for development).
-3. Serve the dashboard only over HTTPS. Never put the token in source code, the static \`site/\` directory, a public build argument, a URL, a screenshot or a committed environment file.
-4. Open \`/review-inbox\`, paste the token and connect. The browser keeps it in component memory only; it is not written to local storage, cookies or persistent browser storage.
-5. Disconnect when finished and rotate the server token if it may have been exposed.
+The inbox lists source-backed organisation candidates staged by the Wikidata discovery worker. Candidates remain private research records and do not become public directory entities when reviewed. A reviewer can approve, reject or mark a candidate as a duplicate, add a rationale, and resolve it to an existing canonical organisation where appropriate.
 
-The API accepts the token in an \`Authorization: Bearer\` header. Token comparison uses \`timingSafeEqual\` after checking equal byte lengths. Review and publication POST routes check the browser Origin when supplied, validate candidate IDs, limit request content and return no-store responses.
+Every decision records the GitHub login obtained from the server-side session. Review metadata is stored with the candidate and an append-only event row; legacy decisions retain an explicit unknown-identity label rather than guessing who performed them.
 
-This is a single shared operator secret. It does **not** provide individual reviewer accounts, role-based permissions, MFA, reviewer attribution or a complete operator identity trail. It is suitable only as a limited MVP gate on a trusted HTTPS server. Do not expose it on a public/shared computer or use the static GitHub Pages host for review operations.
+Canonical publication is deliberately separate. A publisher must use the dedicated publication workflow and the source/evidence policy is rechecked before a canonical entity can be created or linked.
 
-## What the reviewer sees
+## API safety
 
-The inbox lists source candidates with:
-- canonical English label and Wikidata QID / entity URL;
-- developer and/or publisher class matches;
-- country and inception statements, clearly labelled as unverified Wikidata claims;
-- source name, licence, redistribution status and evidence observation time;
-- first/last-seen timestamps and any existing review note;
-- source-policy state, evidence rights and whether the candidate has already been published.
+The API uses the shared server-side session and role guard. Mutating requests enforce same-origin checks, bounded JSON bodies and no-store responses. The browser does not send an actor name or shared bearer token; the server supplies the authenticated GitHub identity to the database service.
 
-The list supports pending, approved, rejected, duplicate and all-status views, name/QID search and pagination.
-
-## Review decisions
-
-A pending candidate can receive exactly one moderation decision:
-- **Approve review** — mark the candidate as reviewed and eligible for a separate publishing action.
-- **Reject** — mark the candidate as unsuitable for the atlas.
-- **Mark duplicate** — mark the candidate as a duplicate research lead.
-
-A reviewer note of up to 1,000 characters is optional. Before approving, the inbox can search the current developer/publisher directories by name. Selecting an existing record attaches its organization ID to the review decision; the separate publication step then links the Wikidata identifier and adds any missing approved roles instead of creating a duplicate. Leaving the selection empty creates a new minimal organization during publication. The decision is one-way in this MVP: a second decision against an already-reviewed candidate returns HTTP 409.
-
-## Explicit publication step
-
-Approval is not publication. A second, separate action is available only for candidates whose review status is \`approved\`.
-
-The protected \`POST /api/candidate-publications\` endpoint accepts a candidate UUID. The publication operation:
-- locks the candidate row and runs all changes in one database transaction;
-- re-checks that the candidate is approved;
-- requires an enabled source, a reviewed source policy, source redistribution status \`allowed\`, and evidence rights status \`allowed\`;
-- creates a canonical organization unit with an unknown operating status and neutral \`other\` unit type, or links the Wikidata identifier to a pre-resolved existing organization;
-- adds the approved developer/publisher roles, source identifier, approved field evidence and publication audit event;
-- is idempotent: repeating publication for the same candidate returns the original publication result without creating a second organization.
-
-Only the reviewed candidate label and source-class roles are promoted. The workflow deliberately does **not** copy country-of-origin, inception date, website, legal form, operating status, parent company or office/location statements from Wikidata. It creates no address or map point. A newly created organization remains minimally described until separate evidence and review support additional fields.
-
-A source QID already attached to another entity type or another organization causes a conflict instead of silently reassigning the identifier. A generated-slug collision also blocks publication and requires an operator to resolve the existing organization first.
-
-Publication creates a \`gia.candidate_publication_events\` audit record and a corresponding \`gia.entity_change_events\` entry. The current shared-token MVP does not identify an individual operator.
-
-## API
-
-- \`GET /api/review-candidates?status=pending&q=...\` — list source candidates. Supported statuses: \`pending\`, \`approved\`, \`rejected\`, \`duplicate\`, \`all\`. Optional \`page\` and \`pageSize\` (maximum 50).
-- \`POST /api/review-candidates\` — save one decision. JSON fields: \`candidateId\`, \`reviewStatus\`, optional \`reviewNote\` and optional \`resolvedOrganizationUnitId\`.
-- \`POST /api/candidate-publications\` — publish an approved candidate. JSON field: \`candidateId\`.
-
-All endpoints require the bearer token. POST endpoints enforce same-origin requests when the Origin header is supplied. Responses use \`Cache-Control: no-store\`. Invalid requests are rejected before database access.
-
-## Data-quality rules
-
-- A Wikidata result is a research lead, not proof of company identity, current operating status, role or location.
-- Review the Wikidata entity and seek independent official evidence before promotion where possible.
-- Do not use a country-of-origin claim as an office location.
-- Never create map points from country or inception claims.
-- The worker's refresh operation must preserve reviewed decisions and notes.
-- No placeholder or synthetic candidate is inserted into production data.
-
-## Deployment boundary
-
-The review and publication actions require the Next.js server, PostgreSQL and the server-side secret. They cannot perform protected writes from a static GitHub Pages deployment. Pages remains a public, read-only snapshot interface; keep all administrative credentials and writes on the separately hosted server application.
+The static GitHub Pages build does not provide sign-in or database-backed moderation. Review tools require the separately hosted Next.js application and PostgreSQL.
