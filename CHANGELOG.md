@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.10] - 2026-12-30
+
+### Added
+- Protected game-lineage curation route and token-guarded API for staging and approving/rejecting relationships.
+- Searchable game and evidence selectors; manual UUID entry is no longer required in the editorial UI.
+- Transactional rights re-check during approval, plus integration coverage for staging, approval, rejection and blocked approvals.
+
 ## [0.9.9] - 2026-12-30
 
 ### Added
