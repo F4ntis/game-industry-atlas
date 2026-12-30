@@ -55,7 +55,7 @@ npm run wikidata:preview -- --limit 100 --pages 1
 npm run dev
 ```
 
-Open http://localhost:3000. The database health endpoint is http://localhost:3000/api/health. The world map uses the OpenFreeMap dark style by default; change `NEXT_PUBLIC_MAP_STYLE_URL` in `.env.local` to use another compatible style URL.
+Open http://localhost:3000. The database health endpoint is http://localhost:3000/api/health. The world map uses the OpenFreeMap dark style by default; change `NEXT_PUBLIC_MAP_STYLE_URL` in `.env.local` to use another compatible style URL. To use the internal review inbox locally, set `GIA_REVIEW_TOKEN` in `.env.local` to a unique random secret of at least 32 characters; keep it private and use HTTPS outside local development. See [candidate review setup](docs/engineering/CANDIDATE_REVIEW.md).
 
 The workspace lockfile is committed. Use `npm ci` for a reproducible installation.
 
