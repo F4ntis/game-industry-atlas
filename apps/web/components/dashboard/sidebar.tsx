@@ -9,11 +9,19 @@ import { navigationGroups } from "@/lib/navigation";
 export function Sidebar({
   mobileOpen,
   onClose,
+  isAdministrator,
 }: {
   mobileOpen: boolean;
   onClose: () => void;
+  isAdministrator: boolean;
 }) {
   const pathname = usePathname();
+  const visibleGroups = navigationGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => item.href !== "/access-control" || isAdministrator),
+    }))
+    .filter((group) => group.items.length > 0);
 
   return (
     <>
@@ -42,7 +50,7 @@ export function Sidebar({
         </div>
 
         <nav className="min-h-0 flex-1 space-y-6 overflow-y-auto px-3 py-5">
-          {navigationGroups.map((group) => (
+          {visibleGroups.map((group) => (
             <div key={group.label}>
               <div className="mb-2.5 px-3 text-[9px] font-semibold tracking-[0.19em] text-zinc-600">
                 {group.label}
