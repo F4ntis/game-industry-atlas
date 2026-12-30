@@ -446,6 +446,7 @@
   }
 
   window.GIAWorkspace = {
+    getSnapshot() { return snapshot; },
     getLocalRecords(slug) {
       const workspace = readLocalWorkspace();
       const collection = collectionForSection(slug);
@@ -580,6 +581,8 @@
   function publicLocationCount(role = "all") {
     return (snapshot.mapLocations || []).filter((location) => {
       if (role !== "all" && !(location.roles || []).includes(role)) return false;
+      if (location.longitude === null || location.longitude === undefined || String(location.longitude).trim() === "") return false;
+      if (location.latitude === null || location.latitude === undefined || String(location.latitude).trim() === "") return false;
       const longitude = Number(location.longitude);
       const latitude = Number(location.latitude);
       return Number.isFinite(longitude) && longitude >= -180 && longitude <= 180
@@ -760,7 +763,7 @@
     const supportsCountryFilter = ["developers", "publishers", "games", "cities"].includes(slug);
     const action = slug === "explore"
       ? '<span class="chip"><span class="chip-dot"></span> MapLibre basemap</span>'
-      : '<span class="chip warning"><span class="chip-dot"></span> Static preview</span>';
+      : '<span class="chip warning"><span class="chip-dot"></span> Local workspace</span>';
 
     const mapMarkup = config.map ? renderMapFilter(params) + mapPanel("section-map", true, params.get("role") || "all") : "";
     const filterMarkup = supportsFilters ? `
@@ -779,9 +782,9 @@
           <article class="info-card"><div class="info-label">MODULE FUNCTIONS</div><div class="capability-list">${config.capabilities.map((value) => '<div class="capability">' + escapeHtml(value) + '</div>').join("")}</div></article>
         </section>
         ${mapMarkup}
-        ${supportsFilters ? '<div class="directory-head"><div><div class="directory-title">Directory filters</div><div class="directory-count">Search and filter the available static snapshot records.</div></div>' + filterMarkup + '</div>' : ""}
+        ${supportsFilters ? '<div class="directory-head"><div><div class="directory-title">Directory filters</div><div class="directory-count">Search and filter records from this device and the published snapshot.</div></div>' + filterMarkup + '</div>' : ""}
         ${slug === "data-sources" ? '<div class="notice-panel">' + icon("info") + '<span>Source status reflects the snapshot file only. A source must pass its policy and rights review before being enabled for ingestion or public display.</span></div>' : ""}
-        ${slug === "data-activity" ? renderActivity(snapshot.activity || []) : tableMarkup(config, filtered, slug)}
+        ${tableMarkup(config, filtered, slug)}
       </div>`;
   }
 
@@ -924,7 +927,7 @@
         const locations = (snapshot.mapLocations || []).filter((location) => role === "all" || (location.roles || []).includes(role));
         const geojson = {
           type: "FeatureCollection",
-          features: locations.filter((location) => Number.isFinite(Number(location.longitude)) && Number.isFinite(Number(location.latitude)) && Number(location.longitude) >= -180 && Number(location.longitude) <= 180 && Number(location.latitude) >= -90 && Number(location.latitude) <= 90)
+          features: locations.filter((location) => location.longitude !== null && location.longitude !== undefined && String(location.longitude).trim() !== "" && location.latitude !== null && location.latitude !== undefined && String(location.latitude).trim() !== "" && Number.isFinite(Number(location.longitude)) && Number.isFinite(Number(location.latitude)) && Number(location.longitude) >= -180 && Number(location.longitude) <= 180 && Number(location.latitude) >= -90 && Number(location.latitude) <= 90)
             .map((location) => ({
               type: "Feature",
               geometry: { type: "Point", coordinates: [Number(location.longitude), Number(location.latitude)] },
