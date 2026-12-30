@@ -744,12 +744,6 @@ try {
   assert.deepEqual(newsroomEditorialEvents.rows.map((row) => row.action_kind), ["created", "approved", "published"]);
 
   await client.query(
-    "INSERT INTO gia.news_entity_relations (news_item_id, entity_kind, entity_id, relation_kind) " +
-    "VALUES ($1, 'game', $2, 'about')",
-    [newsId, gameId],
-  );
-
-  await client.query(
     "INSERT INTO gia.monthly_industry_reports (report_key, period_start, period_end, data_cutoff_at, " +
     "methodology_version, title, publication_status, approved_at, published_at) " +
     "VALUES ('2026-01', DATE '2026-01-01', DATE '2026-01-31', now(), " +
