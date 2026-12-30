@@ -355,16 +355,18 @@
     return `<article class="metric-card"><div class="metric-head"><span>${escapeHtml(label)}</span><span class="metric-icon">${icon(iconName)}</span></div><div class="metric-value">${escapeHtml(value)}</div><div class="metric-detail">${escapeHtml(detail)}</div></article>`;
   }
 
-  function mapPanel(id, large = false, role = "all") {
-    const locations = (snapshot.mapLocations || []).filter((location) =>
-      role === "all" || (location.roles || []).includes(role)
-    );
-    const count = locations.filter((location) => {
+  function publicLocationCount(role = "all") {
+    return (snapshot.mapLocations || []).filter((location) => {
+      if (role !== "all" && !(location.roles || []).includes(role)) return false;
       const longitude = Number(location.longitude);
       const latitude = Number(location.latitude);
       return Number.isFinite(longitude) && longitude >= -180 && longitude <= 180
         && Number.isFinite(latitude) && latitude >= -90 && latitude <= 90;
     }).length;
+  }
+
+  function mapPanel(id, large = false, role = "all") {
+    const count = publicLocationCount(role);
     return `
       <div class="map-stage ${large ? "large" : ""}">
         <div class="map-canvas" id="${id}" role="img" aria-label="Interactive world map showing public game industry locations"></div>
@@ -479,6 +481,7 @@
 
   function renderMapFilter(params) {
     const selected = params.get("role") || "all";
+    const count = publicLocationCount(selected);
     return `
       <div class="map-controls">
         <select class="control-select" id="map-role" aria-label="Organization role">
@@ -487,10 +490,9 @@
           <option value="publisher" ${selected === "publisher" ? "selected" : ""}>Publishers</option>
         </select>
         <button class="small-button" id="map-reset" type="button">${icon("refresh")} Reset view</button>
-        <span class="panel-meta">${(snapshot.mapLocations || []).length} verified public locations</span>
+        <span class="panel-meta">${count.toLocaleString("en-US")} verified public locations in this layer</span>
       </div>`;
   }
-
   function sectionPage(slug, params) {
     const config = sections[slug];
     if (!config) return '<div class="page-stack">' + pageHeader("NOT FOUND", "Module not found", "This route is not part of the current atlas workspace.") + '<a class="small-button" href="#/">Return to overview</a></div>';
