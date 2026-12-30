@@ -147,7 +147,7 @@ export async function PATCH(request: Request) {
       const data = await setDataSourceEnabled(
         parsed.sourceId,
         parsed.enabled,
-        parsed.actorLabel,
+        session.user.githubLogin,
         parsed.rationale,
       );
       return Response.json({ data }, { status: 200, headers: noStore });
