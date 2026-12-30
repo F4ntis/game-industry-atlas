@@ -177,6 +177,7 @@ const requiredDesktopFiles = [
   "package.json",
   "src-tauri/tauri.conf.json",
   "src-tauri/Cargo.toml",
+  "src-tauri/capabilities/default.json",
   "src-tauri/build.rs",
   "src-tauri/src/main.rs",
   "src-tauri/icons/icon.ico",
@@ -220,6 +221,7 @@ const workerPackage = JSON.parse(fs.readFileSync(path.join(worker, "package.json
 const desktopPackage = JSON.parse(fs.readFileSync(path.join(desktop, "package.json"), "utf8"));
 const desktopConfig = JSON.parse(fs.readFileSync(path.join(desktop, "src-tauri/tauri.conf.json"), "utf8"));
 const desktopCargo = fs.readFileSync(path.join(desktop, "src-tauri/Cargo.toml"), "utf8");
+const desktopCapabilities = JSON.parse(fs.readFileSync(path.join(desktop, "src-tauri/capabilities/default.json"), "utf8"));
 const desktopCargoLockPath = path.join(desktop, "src-tauri/Cargo.lock");
 const desktopCargoLock = fs.existsSync(desktopCargoLockPath)
   ? fs.readFileSync(desktopCargoLockPath, "utf8")
@@ -292,6 +294,19 @@ if (desktopConfig.bundle?.windows?.webviewInstallMode?.type !== "downloadBootstr
 }
 if (!desktopCargo.includes('tauri = { version = "2.13.1" }') || !desktopCargo.includes('tauri-build = { version = "2.8.1" }')) {
   errors.push("Tauri Rust dependencies must remain pinned to the audited 2.13.1 / 2.8.1 versions");
+}
+if (!desktopCargo.includes('tauri-plugin-updater = "2.14.1"')) {
+  errors.push("Desktop app must include the audited Tauri updater plugin 2.14.1");
+}
+if (desktopConfig.app?.withGlobalTauri !== true
+  || !desktopConfig.plugins?.updater?.pubkey
+  || !desktopConfig.plugins?.updater?.endpoints?.some((url) => url.endsWith("/latest.json"))
+  || typeof desktopConfig.bundle?.createUpdaterArtifacts !== "boolean") {
+  errors.push("Tauri updater configuration is incomplete");
+}
+if (!Array.isArray(desktopCapabilities.permissions)
+  || !desktopCapabilities.permissions.includes("updater:default")) {
+  errors.push("Desktop default capability must grant the signed updater permission");
 }
 if (desktopCargoLock && (!desktopCargoLock.includes('name = "tauri"') || !desktopCargoLock.includes('name = "tauri-build"'))) {
   errors.push("Desktop Cargo.lock must pin both Tauri runtime and build dependencies");
