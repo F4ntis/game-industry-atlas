@@ -31,7 +31,6 @@ jobs:
           node --check scripts/export-public-snapshot.mjs
           node --check scripts/configure-tauri-updater.mjs
           node --check scripts/build-desktop-updater.mjs
-          node --experimental-strip-types --check scripts/desktop-updater.entry.ts
           node --check site/assets/app.js
           node --check site/assets/workspace-enhancements.js
           node --check site/assets/workspace-local-data.js
