@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isDatabaseConfigured } from "@gia/database";
+import { listDataSources, listIngestionActivity, type IngestionRunStatus } from "@gia/database/operations";
 import {
   listGames,
   listOrganizations,
@@ -139,6 +140,62 @@ export default async function SectionRoute({ params, searchParams }: SectionPage
             game.publishers.map((publisher) => publisher.name).join(", ") || "Not disclosed",
             game.platforms.join(", ") || "Not disclosed",
             game.developmentStatus.replaceAll("_", " "),
+          ],
+        })),
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        totalPages: result.totalPages,
+      };
+    } catch {
+      dataState = "unavailable";
+    }
+  }
+  } else if (isDatabaseConfigured() && section === "data-sources") {
+    try {
+      const result = await listDataSources();
+      dataState = "connected";
+      recordPage = {
+        records: result.map((source) => ({
+          id: source.id,
+          cells: [
+            source.displayName,
+            source.sourceCategory.replaceAll("_", " "),
+            source.licenseName ?? "Not specified",
+            source.redistributionStatus.replaceAll("_", " "),
+            source.latestRunAt?.slice(0, 10) ?? "No sync yet",
+          ],
+        })),
+        total: result.length,
+        page: 1,
+        pageSize: Math.max(1, result.length),
+        totalPages: 1,
+      };
+    } catch {
+      dataState = "unavailable";
+    }
+  } else if (isDatabaseConfigured() && section === "data-activity") {
+    const runStatuses = new Set<IngestionRunStatus>(["queued", "running", "succeeded", "partial", "failed", "cancelled"]);
+    const runStatus = filters.status && runStatuses.has(filters.status as IngestionRunStatus)
+      ? filters.status as IngestionRunStatus
+      : undefined;
+    try {
+      const result = await listIngestionActivity({
+        status: runStatus,
+        query: filters.q,
+        page,
+        pageSize: 20,
+      });
+      dataState = "connected";
+      recordPage = {
+        records: result.items.map((run) => ({
+          id: run.id,
+          cells: [
+            run.connectorKey,
+            run.sourceName,
+            run.startedAt.slice(0, 10),
+            run.status,
+            `${run.recordsCreated} created · ${run.recordsUpdated} updated`,
           ],
         })),
         total: result.total,
