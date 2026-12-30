@@ -23,7 +23,10 @@
     "wikidata:test": "npm run test --workspace @gia/worker",
     "igdb:preview": "npm run igdb:preview --workspace @gia/worker --",
     "igdb:stage": "npm run igdb:stage --workspace @gia/worker --",
-    "igdb:test": "node --experimental-strip-types --test ./apps/worker/test/igdb-*.test.mjs"
+    "igdb:test": "node --experimental-strip-types --test ./apps/worker/test/igdb-*.test.mjs",
+    "official-sites:preview": "npm run official-sites:preview --workspace @gia/worker --",
+    "official-sites:stage": "npm run official-sites:stage --workspace @gia/worker --",
+    "official-sites:test": "node --experimental-strip-types --test ./apps/worker/test/official-sites.test.mjs"
   },
   "engines": {
     "node": ">=22.18.0"
