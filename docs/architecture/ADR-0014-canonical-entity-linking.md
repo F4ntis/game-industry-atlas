@@ -16,7 +16,7 @@ The operator selects:
 - separate first-party/manual evidence that proves the provider identifier belongs to that entity;
 - a self-declared reviewer label and optional note.
 
-The server checks the target, candidate state, evidence kind, source category, enabled/policy-reviewed state, rights and attribution. It rejects the IGDB candidate's own `reputable_secondary` evidence as link proof.
+The server checks the target, candidate state, the current IGDB source state, evidence kind, verification-source category, enabled/policy-reviewed state, rights and attribution. It rejects the IGDB candidate's own `reputable_secondary` evidence as link proof and stops linking if the IGDB source is disabled or no longer explicitly allowed.
 
 In one transaction, the service:
 - inserts the namespaced `igdb.game` / `igdb.company` identifier;
