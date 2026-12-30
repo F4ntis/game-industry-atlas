@@ -224,12 +224,13 @@ const migrationDirectory = path.join(database, "migrations");
 if (fs.existsSync(migrationDirectory)) {
   const migrations = fs.readdirSync(migrationDirectory).filter((name) => name.endsWith(".sql")).sort();
   if (
-    migrations.length !== 3 ||
+    migrations.length !== 4 ||
     migrations[0] !== "001_core.sql" ||
     migrations[1] !== "002_industry_intelligence.sql" ||
-    migrations[2] !== "003_source_import_candidates.sql"
+    migrations[2] !== "003_source_import_candidates.sql" ||
+    migrations[3] !== "004_franchise_graph.sql"
   ) {
-    errors.push("Expected exactly the three ordered foundation SQL migrations");
+    errors.push("Expected exactly four ordered foundation SQL migrations");
   }
   for (const name of migrations) {
     if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(name)) errors.push("Invalid migration filename: " + name);
