@@ -29,9 +29,13 @@
     "official-sites:test": "node --experimental-strip-types --test ./apps/worker/test/official-sites.test.mjs",
     "desktop:dev": "npm run dev --workspace @gia/desktop",
     "desktop:build": "npm run build --workspace @gia/desktop",
-    "snapshot:export": "node --experimental-strip-types scripts/export-public-snapshot.mjs"
+    "snapshot:export": "node --experimental-strip-types scripts/export-public-snapshot.mjs",
+    "updater:bundle": "node scripts/build-desktop-updater.mjs"
   },
   "engines": {
     "node": ">=22.18.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }
