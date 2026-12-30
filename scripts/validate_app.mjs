@@ -40,6 +40,7 @@ const requiredWebFiles = [
   "app/api/game-lineage/route.ts",
   "app/api/news-editorial/route.ts",
   "app/api/external-entity-review/route.ts",
+  "app/api/external-entity-publication/route.ts",
   "app/api/data-sources/route.ts",
   "app/api/countries/route.ts",
   "app/api/cities/route.ts",
@@ -53,6 +54,7 @@ const requiredWebFiles = [
   "app/(dashboard)/lineage-review/page.tsx",
   "app/(dashboard)/newsroom-review/page.tsx",
   "app/(dashboard)/external-entity-review/page.tsx",
+  "app/(dashboard)/canonical-publication/page.tsx",
   "components/dashboard/dashboard-shell.tsx",
   "components/dashboard/sidebar.tsx",
   "components/dashboard/command-search.tsx",
@@ -61,6 +63,7 @@ const requiredWebFiles = [
   "components/dashboard/game-lineage-review.tsx",
   "components/dashboard/newsroom-review.tsx",
   "components/dashboard/external-entity-review.tsx",
+  "components/dashboard/canonical-publication.tsx",
   "components/dashboard/section-page.tsx",
   "components/dashboard/profile-page.tsx",
   "components/dashboard/world-map-preview.tsx",
@@ -96,7 +99,9 @@ const requiredDatabaseFiles = [
   "migrations/010_igdb_discovery_candidates.sql",
   "migrations/011_external_entity_candidate_review_audit.sql",
   "migrations/012_external_entity_candidate_canonical_links.sql",
+  "migrations/013_external_entity_candidate_canonical_publication.sql",
   "src/external-candidates.ts",
+  "src/external-publication.ts",
 ];
 const requiredOperationExports = [
   "listAwardResults",
@@ -194,6 +199,9 @@ if (!databasePackage.exports?.["./game-lineage"]?.types || !databasePackage.expo
 if (!databasePackage.exports?.["./external-candidates"]?.types || !databasePackage.exports?.["./external-candidates"]?.default) {
   errors.push("Database external-candidates subpath exports are missing");
 }
+if (!databasePackage.exports?.["./external-publication"]?.types || !databasePackage.exports?.["./external-publication"]?.default) {
+  errors.push("Database external-publication subpath exports are missing");
+}
 if (workerPackage.name !== "@gia/worker" || workerPackage.dependencies?.["@gia/database"] !== "0.1.0") {
   errors.push("Worker workspace package name or database dependency is incorrect");
 }
@@ -288,7 +296,7 @@ const migrationDirectory = path.join(database, "migrations");
 if (fs.existsSync(migrationDirectory)) {
   const migrations = fs.readdirSync(migrationDirectory).filter((name) => name.endsWith(".sql")).sort();
   if (
-    migrations.length !== 12 ||
+    migrations.length !== 13 ||
     migrations[0] !== "001_core.sql" ||
     migrations[1] !== "002_industry_intelligence.sql" ||
     migrations[2] !== "003_source_import_candidates.sql" ||
@@ -300,9 +308,10 @@ if (fs.existsSync(migrationDirectory)) {
     migrations[8] !== "009_game_lineage_bulk_import.sql" ||
     migrations[9] !== "010_igdb_discovery_candidates.sql" ||
     migrations[10] !== "011_external_entity_candidate_review_audit.sql" ||
-    migrations[11] !== "012_external_entity_candidate_canonical_links.sql"
+    migrations[11] !== "012_external_entity_candidate_canonical_links.sql" ||
+    migrations[12] !== "013_external_entity_candidate_canonical_publication.sql"
   ) {
-    errors.push("Expected exactly twelve ordered foundation SQL migrations");
+    errors.push("Expected exactly thirteen ordered foundation SQL migrations");
   }
   for (const name of migrations) {
     if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(name)) errors.push("Invalid migration filename: " + name);
