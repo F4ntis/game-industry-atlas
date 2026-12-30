@@ -11,6 +11,7 @@ const APP_SHELL = [
   "./assets/workspace-refinement.css",
   "./assets/app.js",
   "./assets/workspace-enhancements.js",
+  "./assets/workspace-local-data.js",
   "./assets/pwa.js",
   "./assets/app-icon.svg",
   "./assets/logo.webp",
