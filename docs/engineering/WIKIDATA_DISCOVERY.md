@@ -58,6 +58,18 @@ Every staged candidate has a gia.evidence_records row and is initially pending. 
 
 The worker never approves or publishes a candidate. The existing public organization and map APIs do not query the candidate table. The Next.js dashboard provides a token-protected review inbox at `/review-inbox`. An operator can search existing organizations before approving a candidate, then explicitly publish it in a separate transaction. The publication operation re-checks the source/evidence rights policy, creates or links a minimal organization, adds the reviewed role(s), stores the external QID and writes an audit event. It deliberately omits unverified country, inception date, website, legal entity and location claims.
 
+## Automated discovery schedule
+
+The repository includes `.github/workflows/wikidata-discovery.yml`:
+- it runs daily at 03:15 UTC after the workflow is present on the default branch;
+- it can also be started manually with a page size of 1–500 entities and a maximum of 1–10 pages;
+- it requires the repository Actions secret `GIA_DATABASE_URL`, containing the PostgreSQL connection string;
+- it checks that the database migrations needed by the candidate worker are applied and that the Wikidata source is enabled, policy-reviewed and explicitly allowed for redistribution;
+- when the secret, schema or source policy is not ready, the run skips staging without making database writes;
+- it never applies production migrations and never publishes candidates as canonical organizations.
+
+Configure `GIA_DATABASE_URL` only after a production PostgreSQL database has been provisioned and secured. The secret must not be a public browser variable. Apply schema migrations through the normal deployment process before enabling this scheduled workflow. Candidate records created by the job remain pending and require manual review and explicit publication in the protected Next.js application.
+
 ## Run locally
 
 Requirements: Node.js 22.18+, dependencies installed, and a migrated PostgreSQL 18 / PostGIS 3.7 database for stage mode.
