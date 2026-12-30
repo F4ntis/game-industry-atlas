@@ -220,3 +220,278 @@ export async function stageExternalEntityCandidates(
     client.release();
   }
 }
+
+
+export type ExternalEntityCandidateReviewStatus = "pending" | "approved" | "rejected" | "duplicate";
+export type ExternalEntityCandidateKind = "game" | "organization_unit";
+export type ExternalEntityCandidateDecision = Exclude<ExternalEntityCandidateReviewStatus, "pending">;
+
+type ExternalEntityCandidateQueryable = Pick<Pool, "query">;
+
+export type ExternalEntityCandidateReviewFilters = {
+  reviewStatus?: ExternalEntityCandidateReviewStatus | "all";
+  entityKind?: ExternalEntityCandidateKind | "all";
+  query?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+export type ExternalEntityCandidateReviewItem = {
+  id: string;
+  entityKind: ExternalEntityCandidateKind;
+  sourceExternalId: string;
+  sourceUrl: string;
+  canonicalName: string;
+  candidateData: Record<string, unknown>;
+  candidateSha256: string;
+  reviewStatus: ExternalEntityCandidateReviewStatus;
+  reviewNote: string | null;
+  reviewedByLabel: string | null;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  reviewedAt: string | null;
+  firstSeenIngestionRunId: string;
+  lastSeenIngestionRunId: string;
+  sourceDisplayName: string;
+  licenseName: string | null;
+  redistributionStatus: string;
+  sourceEnabled: boolean;
+  sourcePolicyReviewed: boolean;
+  evidenceRightsStatus: string;
+  evidenceObservedAt: string;
+  resolvedGameId: string | null;
+  resolvedGameTitle: string | null;
+  resolvedOrganizationUnitId: string | null;
+  resolvedOrganizationName: string | null;
+};
+
+type ExternalEntityCandidateReviewRow = {
+  id: string;
+  entity_kind: ExternalEntityCandidateKind;
+  source_external_id: string;
+  source_url: string;
+  canonical_name: string;
+  candidate_data: Record<string, unknown>;
+  candidate_sha256: string;
+  review_status: ExternalEntityCandidateReviewStatus;
+  review_note: string | null;
+  reviewed_by_label: string | null;
+  first_seen_at: Date;
+  last_seen_at: Date;
+  reviewed_at: Date | null;
+  first_seen_ingestion_run_id: string;
+  last_seen_ingestion_run_id: string;
+  source_display_name: string;
+  license_name: string | null;
+  redistribution_status: string;
+  source_enabled: boolean;
+  source_policy_reviewed_at: Date | null;
+  evidence_rights_status: string;
+  evidence_observed_at: Date;
+  resolved_game_id: string | null;
+  resolved_game_title: string | null;
+  resolved_organization_unit_id: string | null;
+  resolved_organization_name: string | null;
+};
+
+function normalizeExternalCandidatePagination(page = 1, pageSize = 20) {
+  const safePage = Number.isSafeInteger(page) ? Math.min(10_000, Math.max(1, page)) : 1;
+  const safePageSize = Number.isSafeInteger(pageSize) ? Math.min(50, Math.max(1, pageSize)) : 20;
+  return { page: safePage, pageSize: safePageSize, offset: (safePage - 1) * safePageSize };
+}
+
+function mapExternalCandidateReviewRow(row: ExternalEntityCandidateReviewRow): ExternalEntityCandidateReviewItem {
+  return {
+    id: row.id,
+    entityKind: row.entity_kind,
+    sourceExternalId: row.source_external_id,
+    sourceUrl: row.source_url,
+    canonicalName: row.canonical_name,
+    candidateData: row.candidate_data,
+    candidateSha256: row.candidate_sha256.trim(),
+    reviewStatus: row.review_status,
+    reviewNote: row.review_note,
+    reviewedByLabel: row.reviewed_by_label,
+    firstSeenAt: row.first_seen_at.toISOString(),
+    lastSeenAt: row.last_seen_at.toISOString(),
+    reviewedAt: row.reviewed_at?.toISOString() ?? null,
+    firstSeenIngestionRunId: row.first_seen_ingestion_run_id,
+    lastSeenIngestionRunId: row.last_seen_ingestion_run_id,
+    sourceDisplayName: row.source_display_name,
+    licenseName: row.license_name,
+    redistributionStatus: row.redistribution_status,
+    sourceEnabled: row.source_enabled,
+    sourcePolicyReviewed: row.source_policy_reviewed_at !== null,
+    evidenceRightsStatus: row.evidence_rights_status,
+    evidenceObservedAt: row.evidence_observed_at.toISOString(),
+    resolvedGameId: row.resolved_game_id,
+    resolvedGameTitle: row.resolved_game_title,
+    resolvedOrganizationUnitId: row.resolved_organization_unit_id,
+    resolvedOrganizationName: row.resolved_organization_name,
+  };
+}
+
+export async function listExternalEntityCandidates(
+  filters: ExternalEntityCandidateReviewFilters = {},
+  executor: ExternalEntityCandidateQueryable = getDatabasePool(),
+): Promise<{
+  items: ExternalEntityCandidateReviewItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}> {
+  const status = filters.reviewStatus ?? "pending";
+  if (!["pending", "approved", "rejected", "duplicate", "all"].includes(status)) {
+    throw new ExternalEntityCandidateError("invalid_status", "Unsupported external candidate review status.");
+  }
+
+  const entityKind = filters.entityKind ?? "all";
+  if (!["game", "organization_unit", "all"].includes(entityKind)) {
+    throw new ExternalEntityCandidateError("invalid_entity_kind", "Entity kind must be game, organization_unit or all.");
+  }
+
+  const pagination = normalizeExternalCandidatePagination(filters.page, filters.pageSize);
+  const query = filters.query?.trim().slice(0, 100) || null;
+  const whereSql = [
+    "($1::text = 'all' OR candidate.review_status = $1)",
+    "AND ($2::text = 'all' OR candidate.entity_kind = $2)",
+    "AND ($3::text IS NULL OR position(lower($3) in lower(candidate.canonical_name)) > 0",
+    "  OR position(lower($3) in lower(candidate.source_external_id)) > 0)",
+  ].join("\\n");
+  const values = [status, entityKind, query];
+
+  const count = await executor.query<{ total: string }>(
+    "SELECT count(*)::text AS total FROM gia.external_entity_candidates candidate WHERE " + whereSql,
+    values,
+  );
+  const result = await executor.query<ExternalEntityCandidateReviewRow>(
+    "SELECT candidate.id::text, candidate.entity_kind, candidate.source_external_id, candidate.source_url, " +
+    "candidate.canonical_name, candidate.candidate_data, candidate.candidate_sha256, " +
+    "candidate.review_status, candidate.review_note, candidate.reviewed_by_label, " +
+    "candidate.first_seen_at, candidate.last_seen_at, candidate.reviewed_at, " +
+    "candidate.first_seen_ingestion_run_id::text, candidate.last_seen_ingestion_run_id::text, " +
+    "source.display_name AS source_display_name, source.license_name, source.redistribution_status, " +
+    "source.enabled AS source_enabled, source.policy_reviewed_at AS source_policy_reviewed_at, " +
+    "evidence.rights_status AS evidence_rights_status, evidence.observed_at AS evidence_observed_at, " +
+    "candidate.resolved_game_id::text, resolved_game.canonical_title AS resolved_game_title, " +
+    "candidate.resolved_organization_unit_id::text, resolved_org.display_name AS resolved_organization_name " +
+    "FROM gia.external_entity_candidates candidate " +
+    "JOIN gia.data_sources source ON source.id = candidate.source_id " +
+    "JOIN gia.evidence_records evidence ON evidence.id = candidate.evidence_record_id " +
+    "LEFT JOIN gia.games resolved_game ON resolved_game.id = candidate.resolved_game_id " +
+    "LEFT JOIN gia.organization_units resolved_org ON resolved_org.id = candidate.resolved_organization_unit_id " +
+    "WHERE " + whereSql +
+    " ORDER BY CASE candidate.review_status WHEN 'pending' THEN 0 ELSE 1 END, " +
+    "candidate.last_seen_at DESC, lower(candidate.canonical_name), candidate.id " +
+    "LIMIT $4 OFFSET $5",
+    [...values, pagination.pageSize, pagination.offset],
+  );
+
+  const total = Number(count.rows[0]?.total ?? 0);
+  return {
+    items: result.rows.map(mapExternalCandidateReviewRow),
+    total,
+    page: pagination.page,
+    pageSize: pagination.pageSize,
+    totalPages: Math.ceil(total / pagination.pageSize),
+  };
+}
+
+export type ExternalEntityCandidateReviewInput = {
+  candidateId: string;
+  reviewStatus: ExternalEntityCandidateDecision;
+  reviewerLabel: string;
+  reviewNote?: string | null;
+};
+
+function normalizeExternalCandidateReviewNote(value: string | null | undefined) {
+  const note = value?.trim() || null;
+  if (note && note.length > 1000) {
+    throw new ExternalEntityCandidateError("invalid_request", "Review note must not exceed 1,000 characters.");
+  }
+  return note;
+}
+
+function normalizeExternalCandidateReviewer(value: string) {
+  const label = value.trim();
+  if (!label || label.length > 120) {
+    throw new ExternalEntityCandidateError("invalid_request", "Reviewer label must contain 1–120 characters.");
+  }
+  return label;
+}
+
+export async function reviewExternalEntityCandidateOnClient(
+  client: PoolClient,
+  input: ExternalEntityCandidateReviewInput,
+): Promise<{ id: string; entityKind: ExternalEntityCandidateKind; reviewStatus: ExternalEntityCandidateDecision; reviewedAt: string; reviewerLabel: string }> {
+  if (!UUID_PATTERN.test(input.candidateId)) {
+    throw new ExternalEntityCandidateError("invalid_request", "candidateId must be a UUID.");
+  }
+  if (!["approved", "rejected", "duplicate"].includes(input.reviewStatus)) {
+    throw new ExternalEntityCandidateError("invalid_request", "A review decision must be approved, rejected or duplicate.");
+  }
+  const reviewerLabel = normalizeExternalCandidateReviewer(input.reviewerLabel);
+  const reviewNote = normalizeExternalCandidateReviewNote(input.reviewNote);
+
+  const selected = await client.query<{
+    id: string;
+    entity_kind: ExternalEntityCandidateKind;
+    review_status: ExternalEntityCandidateReviewStatus;
+  }>(
+    "SELECT candidate.id::text, candidate.entity_kind, candidate.review_status " +
+    "FROM gia.external_entity_candidates candidate " +
+    "WHERE candidate.id = $1::uuid FOR UPDATE OF candidate",
+    [input.candidateId],
+  );
+  const candidate = selected.rows[0];
+  if (!candidate) {
+    throw new ExternalEntityCandidateError("candidate_not_found", "The external entity candidate does not exist.");
+  }
+  if (candidate.review_status !== "pending") {
+    throw new ExternalEntityCandidateError("already_reviewed", "Only pending external entity candidates can be reviewed.");
+  }
+
+  const updated = await client.query<{ reviewed_at: Date }>(
+    "UPDATE gia.external_entity_candidates SET review_status = $2, review_note = $3, " +
+    "reviewed_by_label = $4, reviewed_at = now(), updated_at = now() " +
+    "WHERE id = $1::uuid AND review_status = 'pending' RETURNING reviewed_at",
+    [input.candidateId, input.reviewStatus, reviewNote, reviewerLabel],
+  );
+  if (!updated.rows[0]) {
+    throw new ExternalEntityCandidateError("already_reviewed", "The external entity candidate was reviewed by another request.");
+  }
+
+  await client.query(
+    "INSERT INTO gia.external_entity_candidate_review_events " +
+    "(candidate_id, from_status, to_status, reviewer_label, review_note) " +
+    "VALUES ($1::uuid, 'pending', $2, $3, $4)",
+    [input.candidateId, input.reviewStatus, reviewerLabel, reviewNote],
+  );
+
+  return {
+    id: input.candidateId,
+    entityKind: candidate.entity_kind,
+    reviewStatus: input.reviewStatus,
+    reviewedAt: updated.rows[0].reviewed_at.toISOString(),
+    reviewerLabel,
+  };
+}
+
+export async function reviewExternalEntityCandidate(
+  input: ExternalEntityCandidateReviewInput,
+  pool: Pool = getDatabasePool(),
+) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await reviewExternalEntityCandidateOnClient(client, input);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
