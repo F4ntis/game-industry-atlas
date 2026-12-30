@@ -33,6 +33,13 @@ const requiredWebFiles = [
   "eslint.config.mjs",
   "app/layout.tsx",
   "app/globals.css",
+  "auth.ts",
+  "next-auth.d.ts",
+  "lib/api-auth.ts",
+  "app/login/page.tsx",
+  "app/access-pending/page.tsx",
+  "app/api/auth/[...nextauth]/route.ts",
+  "app/api/access-control/route.ts",
   "app/api/health/route.ts",
   "app/api/organizations/route.ts",
   "app/api/review-candidates/route.ts",
@@ -61,6 +68,7 @@ const requiredWebFiles = [
   "app/(dashboard)/source-governance/page.tsx",
   "app/(dashboard)/official-page-review/page.tsx",
   "app/(dashboard)/field-proposals/page.tsx",
+  "app/(dashboard)/access-control/page.tsx",
   "components/dashboard/dashboard-shell.tsx",
   "components/dashboard/sidebar.tsx",
   "components/dashboard/command-search.tsx",
@@ -73,6 +81,7 @@ const requiredWebFiles = [
   "components/dashboard/source-governance.tsx",
   "components/dashboard/official-page-review.tsx",
   "components/dashboard/official-field-proposals.tsx",
+  "components/dashboard/access-control.tsx",
   "components/dashboard/section-page.tsx",
   "components/dashboard/profile-page.tsx",
   "components/dashboard/world-map-preview.tsx",
@@ -112,11 +121,14 @@ const requiredDatabaseFiles = [
   "migrations/014_data_source_policy_governance.sql",
   "migrations/015_official_page_discovery.sql",
   "migrations/016_official_field_proposals.sql",
+  "migrations/017_user_accounts_and_roles.sql",
+  "migrations/018_news_editorial_actor_identity.sql",
   "src/external-candidates.ts",
   "src/external-publication.ts",
   "src/source-governance.ts",
   "src/official-pages.ts",
   "src/official-field-proposals.ts",
+  "src/user-access.ts",
 ];
 const requiredOperationExports = [
   "listAwardResults",
@@ -301,7 +313,7 @@ const sectionSource = fs.readFileSync(path.join(web, "lib/sections.ts"), "utf8")
 const knownSections = new Set([
   "explore", "developers", "publishers", "countries", "cities", "games", "releases",
   "updates", "awards", "franchises", "financials", "markets", "stores", "newsroom",
-  "reports", "data-sources", "data-activity", "source-governance", "official-page-review", "field-proposals", "review-inbox", "external-entity-review", "canonical-publication", "lineage-review", "newsroom-review", "recognition",
+  "reports", "data-sources", "data-activity", "source-governance", "official-page-review", "field-proposals", "review-inbox", "external-entity-review", "canonical-publication", "lineage-review", "newsroom-review", "recognition", "access-control",
 ]);
 for (const match of navigationSource.matchAll(/href:\s*"\/([^"]*)"/g)) {
   const slug = match[1];
@@ -318,7 +330,7 @@ const migrationDirectory = path.join(database, "migrations");
 if (fs.existsSync(migrationDirectory)) {
   const migrations = fs.readdirSync(migrationDirectory).filter((name) => name.endsWith(".sql")).sort();
   if (
-    migrations.length !== 16 ||
+    migrations.length !== 18 ||
     migrations[0] !== "001_core.sql" ||
     migrations[1] !== "002_industry_intelligence.sql" ||
     migrations[2] !== "003_source_import_candidates.sql" ||
@@ -334,14 +346,14 @@ if (fs.existsSync(migrationDirectory)) {
     migrations[12] !== "013_external_entity_candidate_canonical_publication.sql" ||
     migrations[13] !== "014_data_source_policy_governance.sql" ||
     migrations[14] !== "015_official_page_discovery.sql" ||
-    migrations[15] !== "016_official_field_proposals.sql"
+    migrations[15] !== "016_official_field_proposals.sql" ||\n    migrations[16] !== "017_user_accounts_and_roles.sql" ||\n    migrations[17] !== "018_news_editorial_actor_identity.sql"
   ) {
-    errors.push("Expected exactly sixteen ordered foundation SQL migrations");
+    errors.push("Expected exactly eighteen ordered foundation SQL migrations");
   }
   for (const name of migrations) {
     if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(name)) errors.push("Invalid migration filename: " + name);
     const sql = fs.readFileSync(path.join(migrationDirectory, name), "utf8");
-    if (!sql.includes("CREATE TABLE gia.")) errors.push("Migration contains no gia schema tables: " + name);
+    if (!/\\b(?:CREATE TABLE|ALTER TABLE) gia\\./i.test(sql)) errors.push("Migration contains no gia schema changes: " + name);
   }
 }
 
