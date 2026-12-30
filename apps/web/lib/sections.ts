@@ -290,6 +290,17 @@ export const sectionConfigs: Record<string, SectionConfig> = {
     emptyTitle: "No official page snapshots await review",
     emptyDescription: "Run the official-site preview or staging command against an enabled, reviewed source to collect metadata-only snapshots. The connector does not retain HTML bodies or media.",
   },
+  "field-proposals": {
+    title: "Official field proposals",
+    eyebrow: "DATA QUALITY",
+    description: "Turn accepted official-page metadata into individually reviewed changes to existing canonical game and organization records.",
+    icon: FileCheck2,
+    dataScope: "Evidence-linked field proposals, independent approval/application and immutable decision events",
+    capabilities: ["Generate values only from accepted page title, description and URL metadata", "Require distinct submitter, reviewer and applier labels", "Apply changes only when the canonical field has not changed since submission"],
+    columns: ["Entity", "Field", "Current value", "Proposed value", "Review status"],
+    emptyTitle: "No field proposals have been staged",
+    emptyDescription: "Open an accepted item in Official page review and prepare a field proposal. Canonical values remain unchanged until the separate approval and application steps are complete.",
+  },
   "source-governance": {
     title: "Source governance",
     eyebrow: "SYSTEM",
