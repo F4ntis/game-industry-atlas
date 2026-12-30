@@ -631,7 +631,7 @@ export function ExternalEntityReview() {
                                 ))}
                               </div>
                             ) : evidenceResults[candidate.id] ? (
-                              <p className="text-[10px] text-zinc-600">No eligible verification evidence was found. IGDB's own candidate record is not eligible as matching proof.</p>
+                              <p className="text-[10px] text-zinc-600">No eligible verification evidence was found. IGDB&apos;s own candidate record is not eligible as matching proof.</p>
                             ) : null}
                             {selectedEvidence[candidate.id] ? (
                               <p className="break-all text-[10px] text-emerald-200/80">Selected evidence: {selectedEvidence[candidate.id].evidenceUrl}</p>
