@@ -20,6 +20,7 @@
 - [x] Wikidata WDQS v2 discovery worker with bounded keyset pagination, deterministic candidate normalization and evidence-linked staging.
 - [x] IGDB v4 secondary discovery connector for games and companies: server-side OAuth, serialized rate-limited requests, independent ID checkpoints, normalized/hash-stamped candidates, page-transactional staging and source-policy preflight; no canonical publication.
 - [x] Protected external-entity review inbox for IGDB game/company candidates with kind/status/search filters, evidence/rights display, approve/reject/duplicate decisions, self-declared reviewer labels and transactional audit events. Decisions remain private research metadata.
+- [x] One-time, evidence-backed linking from approved IGDB research candidates to existing canonical games and organization units, with first-party/manual evidence gates, external identifier registration, approved field provenance, reviewer audit and conflict protection. No candidate metadata is copied into canonical records.
 - [x] Daily/manual GitHub Actions discovery workflow with schema/source-policy preflight; candidate staging only, no automatic publication.
 - [x] Candidate refresh preserves approved, rejected and duplicate review decisions.
 - [x] Explicit, transactional publication of human-approved candidates with source/evidence rights re-checks, duplicate linking, role evidence and audit events.
@@ -58,7 +59,7 @@
 - [ ] Scheduling and dead-letter monitoring for additional official/company/game connectors.
 - [ ] Detailed connector diagnostics and operator actions (retry, pause, re-run) behind role-based access.
 - [ ] Official storefront, award, financial and market data ingestion connectors; current dashboard modules read existing source-backed records only.
-- [ ] Explicit, reviewed linking/publication flow from approved IGDB research candidates to canonical games and organization units; the current panel does not create or publish canonical entities.
+- [ ] Canonical creation/publication for unmatched IGDB research candidates and automatic import of verified game/company attributes; linking to existing entities is implemented, but this milestone intentionally does not create or enrich canonical records.
 - [ ] Scheduled article collectors, publication scheduling and monthly report generation / exports. The manual evidence-backed editorial workflow is implemented; automated news ingestion is not.
 - [ ] Authentication, user accounts, backups and production deployment.
 
