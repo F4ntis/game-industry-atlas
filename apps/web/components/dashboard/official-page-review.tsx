@@ -9,7 +9,6 @@ import {
   FileCheck2,
   History,
   LoaderCircle,
-  LockKeyhole,
   RefreshCw,
   Search,
   ShieldCheck,
