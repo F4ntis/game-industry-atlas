@@ -3,6 +3,12 @@
 ## [0.9.14] - 2026-12-30
 
 ### Added
+- Protected external game/company candidate inbox with search, entity/status filters, source/evidence rights display and approve/reject/duplicate decisions.
+- Self-declared reviewer attribution and immutable transition events for external candidate review; approval is research-only and does not create or publish canonical entities.
+- PostgreSQL integration coverage for external candidate queue reads, review decisions, audit events and one-time decision enforcement.
+
+
+### Added
 - IGDB v4 game and company discovery connector using server-side Twitch OAuth, bounded pagination, rate-limit-aware retries and deterministic candidate normalization.
 - Rights-gated external entity candidate staging for game/company research, evidence records, independent cursors and ingestion-run audit data.
 - IGDB source preflight and guarded scheduled/manual GitHub Actions workflow; the source is disabled with unknown redistribution rights by default.
