@@ -310,7 +310,6 @@ if (previewRuntime && (remoteUrls.length !== 0 || desktopCapabilities.local !== 
 if (desktopConfig.app?.security?.csp !== null) {
   errors.push("Remote desktop runtime must use server-delivered security headers rather than a bundled-site CSP.");
 }
-const nextConfigText = fs.readFileSync(path.join(web, "next.config.ts"), "utf8");
 for (const token of [
   'key: "Content-Security-Policy"',
   "default-src 'self'",
