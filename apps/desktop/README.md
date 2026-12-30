@@ -8,5 +8,5 @@ A dedicated Tauri desktop client. Its frontend lives in `ui/` and calls the sepa
 
 The desktop client includes live games, developer and publisher directories with pagination, status/platform/country filters, and evidence-backed record profiles. Platform filter options are loaded from the active database reference catalogue.
 
-The client never embeds the GG.deals API key. Live price requests go through the server-side `/api/desktop/prices` route and show official retail prices only. In the Price intelligence view, select up to 10 games across catalogue pages and compare their current and historical retail lows in a single API request; individual lookups remain available.
+The client never embeds the GG.deals API key. Live price requests go through the server-side `/api/desktop/prices` route and show official retail prices only. In the Price intelligence view, select up to 10 games across catalogue pages and compare their current and historical retail lows in a single API request, with a selectable GG.deals market; individual lookups remain available.
 
