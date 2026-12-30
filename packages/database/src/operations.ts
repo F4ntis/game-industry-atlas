@@ -934,3 +934,84 @@ export async function listGameReleaseCalendar(
     sourceUrl: safePublicUrl(row.source_url) ?? row.source_url,
   })), count.rows[0]?.total, pagination.page, pagination.pageSize);
 }
+
+
+export type FranchiseDirectoryItem = {
+  id: string;
+  franchiseKey: string;
+  canonicalName: string;
+  franchiseKind: string;
+  gameCount: number;
+  relationKinds: string[];
+  firstReleaseDate: string | null;
+  latestReleaseDate: string | null;
+};
+
+export async function listFranchises(
+  filters: { query?: string; page?: number; pageSize?: number } = {},
+  executor: Queryable = getDatabasePool(),
+): Promise<OperationPage<FranchiseDirectoryItem>> {
+  const pagination = normalizeOperationPage(filters.page, filters.pageSize);
+  const query = normalizeOperationQuery(filters.query);
+  const fromSql =
+    " FROM gia.game_franchises franchise " +
+    "JOIN gia.evidence_records franchise_evidence ON franchise_evidence.id = franchise.source_evidence_id " +
+    "JOIN gia.data_sources franchise_source ON franchise_source.id = franchise_evidence.source_id " +
+    "JOIN gia.franchise_game_relations relation ON relation.franchise_id = franchise.id " +
+    "JOIN gia.evidence_records relation_evidence ON relation_evidence.id = relation.source_evidence_id " +
+    "JOIN gia.data_sources relation_source ON relation_source.id = relation_evidence.source_id " +
+    "JOIN gia.games game ON game.id = relation.game_id ";
+  const whereSql =
+    "franchise_evidence.rights_status = 'allowed' " +
+    "AND franchise_source.redistribution_status = 'allowed' " +
+    "AND relation_evidence.rights_status = 'allowed' " +
+    "AND relation_source.redistribution_status = 'allowed' " +
+    "AND ($1::text IS NULL OR position(lower($1) in lower(franchise.canonical_name)) > 0 " +
+    "OR position(lower($1) in lower(franchise.franchise_key)) > 0)";
+  const count = await executor.query<{ total: string }>(
+    "SELECT count(DISTINCT franchise.id)::text AS total" + fromSql + "WHERE " + whereSql,
+    [query],
+  );
+  const result = await executor.query<{
+    id: string;
+    franchise_key: string;
+    canonical_name: string;
+    franchise_kind: string;
+    game_count: string;
+    relation_kinds: string;
+    first_release: Date | string | null;
+    latest_release: Date | string | null;
+  }>(
+    "SELECT franchise.id, franchise.franchise_key, franchise.canonical_name, franchise.franchise_kind, " +
+    "count(DISTINCT game.id)::text AS game_count, " +
+    "string_agg(DISTINCT relation.relation_kind, ', ' ORDER BY relation.relation_kind) AS relation_kinds, " +
+    "release_dates.first_release, release_dates.latest_release" +
+    fromSql +
+    "LEFT JOIN LATERAL (" +
+    " SELECT min(release.release_date) AS first_release, max(release.release_date) AS latest_release " +
+    " FROM gia.franchise_game_relations date_relation " +
+    " JOIN gia.evidence_records date_relation_evidence ON date_relation_evidence.id = date_relation.source_evidence_id " +
+    " JOIN gia.data_sources date_relation_source ON date_relation_source.id = date_relation_evidence.source_id " +
+    " JOIN gia.game_releases release ON release.game_id = date_relation.game_id " +
+    " JOIN gia.evidence_records release_evidence ON release_evidence.id = release.source_evidence_id " +
+    " JOIN gia.data_sources release_source ON release_source.id = release_evidence.source_id " +
+    " WHERE date_relation.franchise_id = franchise.id " +
+    " AND date_relation_evidence.rights_status = 'allowed' AND date_relation_source.redistribution_status = 'allowed' " +
+    " AND release_evidence.rights_status = 'allowed' AND release_source.redistribution_status = 'allowed'" +
+    ") release_dates ON true " +
+    "WHERE " + whereSql +
+    " GROUP BY franchise.id, release_dates.first_release, release_dates.latest_release " +
+    "ORDER BY lower(franchise.canonical_name), franchise.franchise_key LIMIT $2 OFFSET $3",
+    [query, pagination.pageSize, pagination.offset],
+  );
+  return buildOperationPage(result.rows.map((row) => ({
+    id: row.id,
+    franchiseKey: row.franchise_key,
+    canonicalName: row.canonical_name,
+    franchiseKind: row.franchise_kind,
+    gameCount: Number(row.game_count),
+    relationKinds: row.relation_kinds ? row.relation_kinds.split(", ") : [],
+    firstReleaseDate: toDateOnly(row.first_release),
+    latestReleaseDate: toDateOnly(row.latest_release),
+  })), count.rows[0]?.total, pagination.page, pagination.pageSize);
+}
