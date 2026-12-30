@@ -65,15 +65,18 @@ IGDB documentation currently states that API use is free for non-commercial proj
 - All pages are staged transactionally. A cursor advances only after the page's candidate writes commit.
 - No canonical entity is created and no candidate is automatically approved.
 - The protected dashboard page `/external-entity-review` lists pending/reviewed game and company candidates. It exposes evidence and source rights state, supports approve/reject/duplicate decisions, and records self-declared reviewer labels in an audit table.
-- An "approved" decision means accepted as an internal research candidate only. It does not create or publish a canonical game/company, game credit, release, office or map point.
+- An "approved" decision means accepted as an internal research candidate only. It does not by itself create or publish a canonical game/company, game credit, release, office or map point.
 - Approved candidates can be linked to an already existing canonical game/company through a separate one-time operation. The operator must select the target and a separate official/manual verification evidence record.
 - Link verification evidence must have an allowed evidence kind, allowed rights, an enabled and policy-reviewed source in the `official_api`, `official_website`, `public_register` or `manual` category, and allowed redistribution rights. IGDB's own secondary evidence is rejected.
 - A successful link registers `igdb.game` / `igdb.company` in `gia.external_identifiers`, creates approved field provenance and records a link audit. It changes no canonical descriptive fields and copies no candidate metadata.
 - The current IGDB source policy is re-checked at link time. A disabled, conditional, unknown or unreviewed IGDB source blocks the link even when separate first-party evidence is eligible.
 - Links are one-time. Legacy resolution pointers without the new link-verification audit require manual administrator review.
-- The shared `GIA_REVIEW_TOKEN` protects the UI/API. Reviewer labels are self-declared, not authenticated user identities.
+- Unmatched approved candidates can be submitted through the separate `/canonical-publication` workspace. The submitter writes canonical fields manually and maps every populated field to a separate official/manual evidence record; IGDB values are not copied into the draft.
+- Draft submission, independent review and publication are distinct steps. A reviewer label must differ from the submitter; a publisher label must differ from both submitter and reviewer. Labels remain self-declared rather than authenticated identities.
+- At publication time, the backend re-checks the candidate's approved/unmatched state, current IGDB source policy and every field's evidence rights. It creates a canonical record only after the separate publish action, then records field provenance, the IGDB external identifier and an audit event.
+- The shared `GIA_REVIEW_TOKEN` protects the review and publication UIs/APIs; full reviewer accounts and role-based access are future work.
 
-This workflow complements, but does not replace, the Wikidata organization inbox. It is not a first-party verification process. Unmatched candidates still require a separately reviewed canonical-creation workflow.
+This workflow complements, but does not replace, the Wikidata organization inbox. It remains manual curation, not an automated first-party verification process.
 
 ## Run locally
 
@@ -121,11 +124,11 @@ A missing secret, unreviewed/disabled source or missing migration causes a skip 
 
 ## Limitations and next work
 
-See [canonical entity linking](CANONICAL_ENTITY_LINKING.md) for the manual match evidence gate and audit contract.
+See [canonical entity linking](CANONICAL_ENTITY_LINKING.md) and [canonical creation/publication](CANONICAL_ENTITY_PUBLICATION.md) for the respective identity and field-evidence contracts.
 
 - IGDB is secondary discovery data and can contain incorrect, stale or incomplete records.
-- Candidate-to-canonical linking is deliberately manual; there is no fuzzy automatic match or auto-creation.
-- A generic candidate review inbox and manual link-to-existing-entity workflow are implemented; unmatched candidate creation/publication is not.
+- Candidate-to-canonical linking and canonical creation are deliberately manual; there is no fuzzy automatic match or auto-publication.
+- Manual canonical creation is available for unmatched, approved candidates, but there is no automated entity matching, data enrichment or ongoing official-source sync.
 - Official studio/publisher website connectors and first-party cross-checks remain future work.
 - No artwork, logos, screenshots, store descriptions or source article content are ingested.
 - The current shared review-token model elsewhere in the application is not replaced by individual reviewer accounts through this connector.
