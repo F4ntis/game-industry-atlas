@@ -31,6 +31,19 @@ All notable project changes are recorded here. This project follows Keep a Chang
 - The homepage source-health panel now reads configured sources from PostgreSQL when available.
 - Repository validators require the operational APIs and database query module.
 
+## [0.9.2] - 2026-12-30
+
+### Added
+- PostgreSQL-backed country and city directory query services, including ISO-code and administrative-region search.
+- Read-only `/api/countries` and `/api/cities` routes with validation, caching and pagination.
+- Dashboard country and city views with country filtering on the city directory.
+- Public-location aggregates that use the same coordinate evidence, source rights and attribution gates as the map.
+- Integration smoke coverage for ISO search, city search and rights-cleared location counts.
+
+### Changed
+- The dashboard now displays live database-derived overview metrics when PostgreSQL is configured, with a clear unavailable placeholder when it is not.
+- Source-health status and ingestion history use PostgreSQL read models rather than static sample rows.
+
 ## [0.8.0] - 2026-12-30
 
 ### Added
