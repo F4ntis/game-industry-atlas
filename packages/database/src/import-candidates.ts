@@ -379,8 +379,10 @@ export async function reviewImportCandidate(
     "candidate.candidate_roles, candidate.candidate_data, candidate.candidate_sha256, " +
     "candidate.review_status, candidate.review_note, candidate.resolved_organization_unit_id, " +
     "candidate.first_seen_at, candidate.last_seen_at, candidate.reviewed_at, " +
+    "candidate.publication_status, candidate.publication_action, candidate.published_organization_unit_id, candidate.published_at, " +
     "source.display_name AS source_display_name, source.license_name, source.redistribution_status, " +
-    "evidence.observed_at AS evidence_observed_at",
+    "source.enabled AS source_enabled, source.policy_reviewed_at AS source_policy_reviewed_at, " +
+    "evidence.rights_status AS evidence_rights_status, evidence.observed_at AS evidence_observed_at",
     [candidateId, decision.reviewStatus, reviewNote, resolvedId],
   );
   return result.rows[0] ? mapCandidateReviewRow(result.rows[0]) : null;
