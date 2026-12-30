@@ -112,7 +112,8 @@ export function OverviewDashboard({ dataSources = [] }: { dataSources?: SourceHe
           <div className="mb-5 flex items-center justify-between">
             <PanelTitle eyebrow="INGESTION MONITOR" title="Data source health" />
             <span className="flex items-center gap-1.5 rounded-md bg-amber-500/[0.07] px-2 py-1 text-[9px] font-medium text-amber-300/80">
-              <span className="size-1.5 rounded-full bg-amber-400" /> PENDING SETUP
+              <span className={`size-1.5 rounded-full ${dataSources.length ? "bg-emerald-400" : "bg-amber-400"}`} />
+              {dataSources.length ? `${dataSources.length} REGISTERED` : "PENDING SETUP"}
             </span>
           </div>
           <div className="space-y-1">
