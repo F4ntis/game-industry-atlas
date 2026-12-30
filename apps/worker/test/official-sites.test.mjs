@@ -95,7 +95,7 @@ test("noindex pages and malformed or oversized documents are detectable", () => 
   assert.equal(noindex.noindex, true);
   assert.throws(
     () => extractOfficialPageMetadata("x".repeat(513 * 1024), "https://studio.example.com/"),
-    /size limit/i,
+    /too large/i,
   );
   assert.throws(() => parseRobotsTxt("x".repeat(65 * 1024)), /too large/i);
 });
