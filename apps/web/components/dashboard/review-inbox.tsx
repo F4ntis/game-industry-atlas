@@ -13,7 +13,6 @@ import {
   RotateCw,
   Search,
   ShieldCheck,
-  ThumbsDown,
   X,
 } from "lucide-react";
 
