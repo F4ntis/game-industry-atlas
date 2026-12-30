@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "GAME INDUSTRY ATLAS",
+  "short_name": "Industry Atlas",
+  "description": "A source-first atlas of the global video game industry.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./assets/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

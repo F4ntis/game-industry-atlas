@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.22] - 2026-12-30
+
+### Added
+- Installable desktop PWA for the GitHub Pages workspace, with project-path-safe manifest, app icon and service-worker registration.
+- Offline cache for the public application shell and last valid snapshot, explicitly excluding API/authenticated requests and third-party map tiles.
+- GitHub Pages product/delivery plan covering static/backend boundaries, public snapshots, protected workflows, PWA behavior and release gates.
+- README instructions for installing the Pages app in Edge or Chrome.
+
+### Security
+- Service worker only caches same-origin GET resources; credentialed, Authorization-bearing, API and mutation requests remain network-only.
+
 ## [0.9.21] - 2026-12-30
 
 ### Fixed
