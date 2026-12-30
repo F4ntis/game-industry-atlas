@@ -95,6 +95,7 @@ const requiredDatabaseFiles = [
   "migrations/009_game_lineage_bulk_import.sql",
   "migrations/010_igdb_discovery_candidates.sql",
   "migrations/011_external_entity_candidate_review_audit.sql",
+  "migrations/012_external_entity_candidate_canonical_links.sql",
   "src/external-candidates.ts",
 ];
 const requiredOperationExports = [
@@ -287,7 +288,7 @@ const migrationDirectory = path.join(database, "migrations");
 if (fs.existsSync(migrationDirectory)) {
   const migrations = fs.readdirSync(migrationDirectory).filter((name) => name.endsWith(".sql")).sort();
   if (
-    migrations.length !== 11 ||
+    migrations.length !== 12 ||
     migrations[0] !== "001_core.sql" ||
     migrations[1] !== "002_industry_intelligence.sql" ||
     migrations[2] !== "003_source_import_candidates.sql" ||
@@ -298,9 +299,10 @@ if (fs.existsSync(migrationDirectory)) {
     migrations[7] !== "008_news_editorial_events.sql" ||
     migrations[8] !== "009_game_lineage_bulk_import.sql" ||
     migrations[9] !== "010_igdb_discovery_candidates.sql" ||
-    migrations[10] !== "011_external_entity_candidate_review_audit.sql"
+    migrations[10] !== "011_external_entity_candidate_review_audit.sql" ||
+    migrations[11] !== "012_external_entity_candidate_canonical_links.sql"
   ) {
-    errors.push("Expected exactly eleven ordered foundation SQL migrations");
+    errors.push("Expected exactly twelve ordered foundation SQL migrations");
   }
   for (const name of migrations) {
     if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(name)) errors.push("Invalid migration filename: " + name);
