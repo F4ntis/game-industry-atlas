@@ -19,6 +19,10 @@
     "./operations": {
       "types": "./src/operations.ts",
       "default": "./src/operations.ts"
+    },
+    "./profiles": {
+      "types": "./src/profiles.ts",
+      "default": "./src/profiles.ts"
     }
   },
   "scripts": {
