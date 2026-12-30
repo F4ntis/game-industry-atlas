@@ -1,13 +1,3 @@
-## [0.9.27] - 2026-12-30
-
-### Changed
-- Corrected the README release badge to match the actually published Windows release (`desktop-v0.1.0`).
-- Aligned the updater changelog entry with the prepared 0.2.0 bootstrap and its signing-key prerequisite.
-- Added explicit version 1.0 acceptance criteria for public clients, production backend, data coverage, source governance and operations.
-
-### Validation
-- Documentation, web and static-site checks are running against the updated feature branch.
-
 # Changelog
 
 ## [1.0.0] - 2026-12-30 (release candidate)
@@ -31,6 +21,17 @@
 - Publishing the updater-enabled desktop-v1.0.0 bootstrap requires TAURI_UPDATER_PUBLIC_KEY and TAURI_SIGNING_PRIVATE_KEY in GitHub Actions.
 - Public data updates require the GIA_DATABASE_URL Actions secret and a production database containing reviewed, rights-cleared canonical records.
 - The separately hosted Next.js backend, GitHub OAuth, production worker and operational backup/monitoring setup remain deployment gates. See the 1.0.0 production checklist: docs/engineering/RELEASE_1_0_CHECKLIST.md.
+
+## [0.9.27] - 2026-12-30
+
+### Changed
+- Corrected the README release badge to match the actually published Windows release (`desktop-v0.1.0`).
+- Aligned the updater changelog entry with the prepared 1.0.0 bootstrap and its signing-key prerequisite.
+- Added explicit version 1.0 acceptance criteria for public clients, production backend, data coverage, source governance and operations.
+
+### Validation
+- Documentation, web and static-site checks are running against the updated feature branch.
+
 ## [0.9.26] - 2026-12-30
 
 ### Added
