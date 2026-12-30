@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.14] - 2026-12-30
+
+### Added
+- IGDB v4 game and company discovery connector using server-side Twitch OAuth, bounded pagination, rate-limit-aware retries and deterministic candidate normalization.
+- Rights-gated external entity candidate staging for game/company research, evidence records, independent cursors and ingestion-run audit data.
+- IGDB source preflight and guarded scheduled/manual GitHub Actions workflow; the source is disabled with unknown redistribution rights by default.
+- Unit and database smoke coverage for OAuth requests, normalization, source-policy blocking, candidate staging and reviewed-state preservation.
+
+### Data quality and rights
+- IGDB results are secondary discovery candidates, not official first-party facts. No canonical entities are created or published by the connector.
+- The connector excludes artwork, logos, screenshots, trailers, raw payloads and long descriptions.
+
 ## [0.9.13] - 2026-12-30
 
 ### Added
