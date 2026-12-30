@@ -39,6 +39,7 @@ const requiredWebFiles = [
   "app/api/candidate-publications/route.ts",
   "app/api/game-lineage/route.ts",
   "app/api/news-editorial/route.ts",
+  "app/api/external-entity-review/route.ts",
   "app/api/data-sources/route.ts",
   "app/api/countries/route.ts",
   "app/api/cities/route.ts",
@@ -51,6 +52,7 @@ const requiredWebFiles = [
   "app/(dashboard)/[section]/[recordId]/page.tsx",
   "app/(dashboard)/lineage-review/page.tsx",
   "app/(dashboard)/newsroom-review/page.tsx",
+  "app/(dashboard)/external-entity-review/page.tsx",
   "components/dashboard/dashboard-shell.tsx",
   "components/dashboard/sidebar.tsx",
   "components/dashboard/command-search.tsx",
@@ -58,6 +60,7 @@ const requiredWebFiles = [
   "components/dashboard/review-inbox.tsx",
   "components/dashboard/game-lineage-review.tsx",
   "components/dashboard/newsroom-review.tsx",
+  "components/dashboard/external-entity-review.tsx",
   "components/dashboard/section-page.tsx",
   "components/dashboard/profile-page.tsx",
   "components/dashboard/world-map-preview.tsx",
@@ -266,7 +269,7 @@ const sectionSource = fs.readFileSync(path.join(web, "lib/sections.ts"), "utf8")
 const knownSections = new Set([
   "explore", "developers", "publishers", "countries", "cities", "games", "releases",
   "updates", "awards", "franchises", "financials", "markets", "stores", "newsroom",
-  "reports", "data-sources", "data-activity", "review-inbox", "lineage-review", "newsroom-review", "recognition",
+  "reports", "data-sources", "data-activity", "review-inbox", "external-entity-review", "lineage-review", "newsroom-review", "recognition",
 ]);
 for (const match of navigationSource.matchAll(/href:\s*"\/([^"]*)"/g)) {
   const slug = match[1];
