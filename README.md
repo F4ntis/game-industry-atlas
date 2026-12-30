@@ -6,7 +6,7 @@
 
 **An open-source global gaming industry intelligence platform for exploring studios, publishers, games, storefronts, awards, financial disclosures and industry history.**
 
-**Current milestone: source-backed discovery inbox.** The dashboard includes PostgreSQL-backed directories and a rights-gated MapLibre world map. A Wikidata WDQS v2 worker now discovers video game developer/publisher candidates and stages them for review; it does not auto-publish companies, offices or map points.
+**Current milestone: source-backed discovery inbox and protected human review.** The dashboard includes PostgreSQL-backed directories and a rights-gated MapLibre world map. A Wikidata WDQS v2 worker now discovers video game developer/publisher candidates and stages them for review; it does not auto-publish companies, offices or map points.
 
 **Project website:** [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/) — the full static dashboard workspace with all product modules, client-side navigation/search, directory filters and an interactive map. The original presentation page is available at [about.html](https://f4ntis.github.io/game-industry-atlas/about.html). GitHub Pages serves the browser interface and static data snapshot; the live Next.js API, PostgreSQL/PostGIS and background worker still require separate server hosting.
 
@@ -34,9 +34,10 @@ Implemented:
 - PostGIS map-location API gated by approved coordinate evidence and source redistribution rights;
 - database health endpoint at `/api/health`;
 - PostgreSQL/PostGIS integration smoke tests in GitHub Actions;
-- Wikidata WDQS v2 discovery worker with QID pagination, retry limits, deterministic normalization, evidence-linked candidate staging and review-decision preservation.
+- Wikidata WDQS v2 discovery worker with QID pagination, retry limits, deterministic normalization, evidence-linked candidate staging and review-decision preservation;
+- protected organization review inbox with source/evidence details, filtering, pagination and one-time pending-candidate decisions (no automatic publication).
 
-Not yet implemented: automated approval/publishing of reviewed candidates, verified country and game imports, production tile hosting with an SLA, scheduled worker orchestration, user accounts/admin review UI, live market feeds, newsroom publishing and production backups.
+Not yet implemented: canonical organization creation from approved candidates, verified country and game imports, production tile hosting with an SLA, scheduled worker orchestration, full user accounts and role management, live market feeds, newsroom publishing and production backups.
 
 ## Run locally
 
@@ -91,6 +92,7 @@ docs/engineering/         # implementation and validation status
 - [Pre-implementation audit](docs/product/AUDYT_PRZED_IMPLEMENTACJĄ.md)
 - [Database foundation](docs/engineering/DATABASE_FOUNDATION.md)
 - [Wikidata discovery and candidate review](docs/engineering/WIKIDATA_DISCOVERY.md)
+- [Protected candidate review inbox](docs/engineering/CANDIDATE_REVIEW.md)
 - [Directory API](docs/engineering/DIRECTORY_API.md)
 - [Interactive world map](docs/engineering/WORLD_MAP.md)
 - [GitHub Pages website and deployment](docs/engineering/GITHUB_PAGES.md)
