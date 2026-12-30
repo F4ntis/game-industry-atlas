@@ -3,6 +3,7 @@ import { closeDatabasePool, getDatabasePool } from "@gia/database";
 import { stageOfficialPageObservationsOnClient } from "@gia/database/official-pages";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import type { PoolClient } from "pg";
 import { fetchOfficialPagesMetadata, OfficialSiteError, validateOfficialPageUrl } from "../connectors/official-sites/client.ts";
 import { normalizeOfficialPage } from "../connectors/official-sites/normalize.ts";
 
@@ -133,7 +134,7 @@ async function main() {
   if (!entityResult.rows[0]) throw new Error("The canonical entity does not exist.");
   const pageUrls = options.urls.map((url) => validateOfficialPageUrl(url, source.base_url as string));
 
-  let client: Awaited<ReturnType<typeof pool.connect>> | null = null;
+  let client: PoolClient | null = null;
   let runId: string | null = null;
   let lockAcquired = false;
   try {
