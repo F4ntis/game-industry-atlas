@@ -1,6 +1,6 @@
 {
   "name": "@gia/desktop",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Windows desktop shell for GAME INDUSTRY ATLAS.",
   "scripts": {
@@ -10,5 +10,8 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.1"
+  },
+  "dependencies": {
+    "@tauri-apps/plugin-updater": "2.14.1"
   }
 }

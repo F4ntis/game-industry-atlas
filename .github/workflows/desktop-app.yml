@@ -6,11 +6,19 @@ on:
       - main
     paths:
       - "apps/desktop/**"
-      - "site/**"
+      - "apps/web/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "docker-compose.production.yml"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/desktop-app.yml"
       - "scripts/validate_app.mjs"
+      - "scripts/generate_desktop_icon.py"
+      - "scripts/configure-tauri-updater.mjs"
+      - "scripts/configure-desktop-target.mjs"
+      - "scripts/build-desktop-updater.mjs"
+      - "scripts/desktop-updater.entry.ts"
       - "scripts/validate_docs.py"
       - "README.md"
       - "CHANGELOG.md"
@@ -28,7 +36,7 @@ permissions:
 
 concurrency:
   group: desktop-app-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-test:
@@ -41,16 +49,17 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Prepare the bundled static workspace
+      - name: Generate the Windows application icon from the original project logo
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force site/assets | Out-Null
-          Copy-Item docs/product/assets/game-industry-atlas-logo.webp site/assets/logo.webp -Force
-          New-Item -ItemType File -Force site/.nojekyll | Out-Null
+          python -m pip install --disable-pip-version-check --quiet Pillow
+          python scripts/generate_desktop_icon.py
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      - name: Configure a non-production desktop preview target
+        run: node scripts/configure-desktop-target.mjs --preview
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
@@ -61,22 +70,19 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Generate the desktop Cargo lockfile
         run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Configure updater for the pull-request build
+        run: node scripts/configure-tauri-updater.mjs
+      - name: Bundle the native updater JavaScript API
+        run: npm run updater:bundle
       - name: Validate repository and desktop configuration
         run: |
           npm run validate:app
           npm run validate:docs
-      - name: Build NSIS installer
-        run: npm run desktop:build
-      - name: Upload Windows installer
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: GAME-INDUSTRY-ATLAS-Windows-Setup
-          path: apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
-          if-no-files-found: error
-          retention-days: 14
+      - name: Compile the Windows shell against the preview target
+        run: npm run desktop:build:preview
 
   desktop-lockfile:
-    name: Commit verified Rust lockfile
+    name: Commit original-logo desktop icon and Rust lockfile
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     needs:
       - build-test
@@ -90,23 +96,32 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 0
+      - name: Generate desktop icon from the original logo
+        run: |
+          python -m pip install --disable-pip-version-check --quiet Pillow
+          python scripts/generate_desktop_icon.py
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: stable
       - name: Generate the desktop Cargo lockfile
         run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
-      - name: Commit lockfile only when it changed
+      - name: Commit generated desktop assets when changed
         run: |
-          git add apps/desktop/src-tauri/Cargo.lock
-          if git diff --cached --quiet -- apps/desktop/src-tauri/Cargo.lock; then
-            echo "Cargo.lock is already synchronized."
+          git add apps/desktop/src-tauri/Cargo.lock apps/desktop/src-tauri/icons/icon.ico
+          if git diff --cached --quiet -- apps/desktop/src-tauri/Cargo.lock apps/desktop/src-tauri/icons/icon.ico; then
+            echo "Desktop lockfile and original-logo icon are already synchronized."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "build: sync Windows desktop Cargo lockfile"
-          git push
+          git commit -m "build: sync Windows desktop icon and Cargo lockfile"
+          branch="${{ github.event.pull_request.head.ref }}"
+          git push origin "HEAD:${branch}" || {
+            git fetch origin "${branch}"
+            git rebase FETCH_HEAD
+            git push origin "HEAD:${branch}"
+          }
   release:
     name: Publish Windows desktop release
     if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/desktop-v') || startsWith(github.ref, 'refs/heads/release-desktop-v'))
@@ -117,16 +132,19 @@ jobs:
     steps:
       - name: Checkout tagged source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Prepare the bundled static workspace
+      - name: Generate the Windows application icon from the original project logo
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force site/assets | Out-Null
-          Copy-Item docs/product/assets/game-industry-atlas-logo.webp site/assets/logo.webp -Force
-          New-Item -ItemType File -Force site/.nojekyll | Out-Null
+          python -m pip install --disable-pip-version-check --quiet Pillow
+          python scripts/generate_desktop_icon.py
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      - name: Configure the production Next.js runtime origin
+        env:
+          GIA_DESKTOP_APP_URL: ${{ vars.GIA_DESKTOP_APP_URL }}
+        run: node scripts/configure-desktop-target.mjs --release
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
@@ -135,12 +153,25 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Generate the desktop Cargo lockfile
         run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Configure signed in-app updates
+        env:
+          GIA_DESKTOP_APP_URL: ${{ vars.GIA_DESKTOP_APP_URL }}
+          TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: node scripts/configure-tauri-updater.mjs --release
+      - name: Bundle the signed native updater JavaScript API
+        run: npm run updater:bundle
+      - name: Check the updater bundle syntax
+        run: node --check apps/web/public/desktop/desktop-updater.bundle.js
       - name: Validate desktop release metadata
         run: npm run validate:app
       - name: Build and attach installer to GitHub Release
         uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # action-v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: apps/desktop
           tagName: desktop-v__VERSION__
@@ -150,8 +181,14 @@ jobs:
 
             Download **GAME-INDUSTRY-ATLAS-Setup.exe**, run it and follow the installer. By default it installs for the current Windows user and does not require administrator privileges.
 
-            The installer includes the public static workspace. Server-backed sign-in, live database queries and protected moderation tools require the separately hosted backend. Map tiles and the WebView2 bootstrapper may require internet access.
+            The installer is a native Tauri shell for the separate, authenticated GAME INDUSTRY ATLAS server application. It does not contain the GitHub Pages website, its static snapshot or a local copy of the catalogue.
+
+            At launch, the app opens the HTTPS runtime configured in the repository variable GIA_DESKTOP_APP_URL. The hosted Next.js application serves the desktop UI and its same-origin API. Directory and profile pages query current PostgreSQL/PostGIS data; protected actions use the existing GitHub OAuth session and role checks. A network connection and an active server deployment are required.
+
+            The public GitHub Pages website remains a separate static product. Its JSON snapshot and 30-minute publishing schedule do not control or delay Windows application data.
+
+            This release includes signed in-app update checks. Later releases can be checked, downloaded, signature-verified and installed from inside the Windows application. The Windows application icon is generated from the original project logo.
           releaseDraft: false
           prerelease: false
-          uploadUpdaterJson: false
+          uploadUpdaterJson: true
           releaseAssetNamePattern: "GAME-INDUSTRY-ATLAS-Setup[ext]"

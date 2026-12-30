@@ -81,12 +81,9 @@ export function Sidebar({
 
         <div className="border-t border-white/[0.07] p-3">
           <div className="mb-3 rounded-lg border border-white/[0.06] bg-white/[0.025] p-3">
-            <div className="flex items-center gap-2">
-              <span className="size-1.5 rounded-full bg-amber-400" />
-              <span className="text-[10px] font-semibold text-zinc-300">DEMO ENVIRONMENT</span>
-            </div>
+            <div className="text-[10px] font-semibold tracking-[0.12em] text-zinc-300">SERVER APPLICATION</div>
             <p className="mt-2 text-[10px] leading-relaxed text-zinc-600">
-              Live data connectors are not configured. Unverified values stay hidden.
+              Catalogue and profile views query the server application. Protected changes are checked against account roles and evidence rules.
             </p>
           </div>
           <a
@@ -99,7 +96,7 @@ export function Sidebar({
             <span>Open-source repository</span>
             <span className="ml-auto text-[9px] text-zinc-700">↗</span>
           </a>
-          <div className="px-3 pt-1 text-[9px] text-zinc-700">GIA · PREVIEW BUILD 0.1.0</div>
+          <div className="px-3 pt-1 text-[9px] text-zinc-700">GIA · SERVER WORKSPACE</div>
         </div>
       </aside>
     </>

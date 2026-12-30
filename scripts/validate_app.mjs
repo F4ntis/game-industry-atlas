@@ -71,6 +71,9 @@ const requiredWebFiles = [
   "app/(dashboard)/field-proposals/page.tsx",
   "app/(dashboard)/access-control/page.tsx",
   "components/dashboard/dashboard-shell.tsx",
+  "components/dashboard/runtime-status.tsx",
+  "public/desktop/updater-config.js",
+  "public/desktop/desktop-updater.js",
   "components/dashboard/sidebar.tsx",
   "components/dashboard/command-search.tsx",
   "components/dashboard/overview-dashboard.tsx",
@@ -177,6 +180,7 @@ const requiredDesktopFiles = [
   "package.json",
   "src-tauri/tauri.conf.json",
   "src-tauri/Cargo.toml",
+  "src-tauri/capabilities/default.json",
   "src-tauri/build.rs",
   "src-tauri/src/main.rs",
   "src-tauri/icons/icon.ico",
@@ -220,6 +224,7 @@ const workerPackage = JSON.parse(fs.readFileSync(path.join(worker, "package.json
 const desktopPackage = JSON.parse(fs.readFileSync(path.join(desktop, "package.json"), "utf8"));
 const desktopConfig = JSON.parse(fs.readFileSync(path.join(desktop, "src-tauri/tauri.conf.json"), "utf8"));
 const desktopCargo = fs.readFileSync(path.join(desktop, "src-tauri/Cargo.toml"), "utf8");
+const desktopCapabilities = JSON.parse(fs.readFileSync(path.join(desktop, "src-tauri/capabilities/default.json"), "utf8"));
 const desktopCargoLockPath = path.join(desktop, "src-tauri/Cargo.lock");
 const desktopCargoLock = fs.existsSync(desktopCargoLockPath)
   ? fs.readFileSync(desktopCargoLockPath, "utf8")
@@ -231,7 +236,7 @@ if (webPackage.dependencies?.next !== "16.5.2") errors.push("Next.js must remain
 if (webPackage.dependencies?.react !== "19.3.1" || webPackage.dependencies?.["react-dom"] !== "19.3.1") {
   errors.push("React and react-dom versions must be pinned and aligned");
 }
-if (webPackage.dependencies?.["@gia/database"] !== "0.1.0") errors.push("Web workspace must depend on @gia/database 0.1.0");
+if (webPackage.dependencies?.["@gia/database"] !== "1.0.0") errors.push("Web workspace must depend on @gia/database 1.0.0");
 if (webPackage.dependencies?.["maplibre-gl"] !== "6.23.1") {
   errors.push("MapLibre GL JS must remain pinned to the audited 6.23.1 release");
 }
@@ -256,7 +261,7 @@ if (!databasePackage.exports?.["./external-candidates"]?.types || !databasePacka
 if (!databasePackage.exports?.["./external-publication"]?.types || !databasePackage.exports?.["./external-publication"]?.default) {
   errors.push("Database external-publication subpath exports are missing");
 }
-if (workerPackage.name !== "@gia/worker" || workerPackage.dependencies?.["@gia/database"] !== "0.1.0") {
+if (workerPackage.name !== "@gia/worker" || workerPackage.dependencies?.["@gia/database"] !== "1.0.0") {
   errors.push("Worker workspace package name or database dependency is incorrect");
 }
 if (!workerPackage.scripts?.typecheck || !workerPackage.scripts?.test || !workerPackage.scripts?.["wikidata:stage"]) {
@@ -265,17 +270,67 @@ if (!workerPackage.scripts?.typecheck || !workerPackage.scripts?.test || !worker
 if (databasePackage.name !== "@gia/database" || databasePackage.dependencies?.pg !== "8.23.1") {
   errors.push("Database workspace package name or pg driver version is incorrect");
 }
-if (desktopPackage.name !== "@gia/desktop" || desktopPackage.version !== "0.1.0") {
-  errors.push("Desktop workspace package name or version is incorrect");
+const desktopCargoVersion = desktopCargo.split("\n").find((line) => line.startsWith('version = "'))?.split('"')[1];
+const desktopVersionParts = String(desktopPackage.version || "").split(".");
+const validDesktopVersion = desktopVersionParts.length === 3
+  && desktopVersionParts.every((part) => part.length > 0 && Number.isInteger(Number(part)) && String(Number(part)) === part);
+if (desktopPackage.name !== "@gia/desktop" || !validDesktopVersion) {
+  errors.push("Desktop workspace package name or semantic version is incorrect");
 }
 if (desktopPackage.devDependencies?.["@tauri-apps/cli"] !== "2.13.1") {
   errors.push("Desktop workspace must pin @tauri-apps/cli 2.13.1");
 }
-if (desktopConfig.version !== desktopPackage.version || desktopConfig.productName !== "GAME INDUSTRY ATLAS") {
-  errors.push("Tauri product metadata and desktop package version must match");
+if (desktopConfig.version !== desktopPackage.version || desktopCargoVersion !== desktopPackage.version || desktopConfig.productName !== "GAME INDUSTRY ATLAS") {
+  errors.push("Tauri config, Cargo crate and desktop package versions must match");
 }
-if (desktopConfig.identifier !== "com.f4ntis.gameindustryatlas" || desktopConfig.build?.frontendDist !== "../../../site") {
-  errors.push("Tauri identifier or bundled static frontend path is incorrect");
+let desktopRuntimeUrl = null;
+try {
+  desktopRuntimeUrl = new URL(desktopConfig.build?.frontendDist || "");
+} catch {
+  errors.push("Tauri must use an external HTTPS desktop runtime URL, not a local/static site path.");
+}
+if (
+  desktopConfig.identifier !== "com.f4ntis.gameindustryatlas" ||
+  !desktopRuntimeUrl ||
+  desktopRuntimeUrl.protocol !== "https:" ||
+  !desktopConfig.build?.devUrl?.startsWith("http://localhost:3000") ||
+  desktopConfig.build?.beforeDevCommand?.script !== "npm run dev --workspace @gia/web" ||
+  desktopConfig.build?.beforeDevCommand?.cwd !== "../../.."
+) {
+  errors.push("Tauri must load the HTTPS Next.js runtime and start the same Next.js server for local development.");
+}
+const previewRuntime = desktopRuntimeUrl?.hostname === "preview.invalid";
+const remoteUrls = desktopCapabilities.remote?.urls || [];
+if (!previewRuntime && (!remoteUrls.includes(desktopRuntimeUrl.origin + "/*") || desktopCapabilities.local !== false)) {
+  errors.push("Production Tauri native permissions must be limited to the exact HTTPS runtime origin; local file/asset URLs must not inherit them.");
+}
+if (previewRuntime && (remoteUrls.length !== 0 || desktopCapabilities.local !== true)) {
+  errors.push("Preview Tauri builds must not grant remote native permissions and must retain only local development permissions.");
+}
+if (desktopConfig.app?.security?.csp !== null) {
+  errors.push("Remote desktop runtime must use server-delivered security headers rather than a bundled-site CSP.");
+}
+const nextConfigText = fs.readFileSync(path.join(web, "next.config.ts"), "utf8");
+for (const token of [
+  'key: "Content-Security-Policy"',
+  "process.env.NODE_ENV === \"production\"",
+  "productionSecurityHeaders",
+  "default-src 'self'",
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  "connect-src 'self'",
+  "ipc:",
+  "http://ipc.localhost",
+  "worker-src 'self' blob:",
+]) {
+  if (!nextConfigText.includes(token)) {
+    errors.push("Next.js runtime is missing a required desktop/web security policy directive: " + token);
+  }
+}
+const updaterConfigText = fs.readFileSync(path.join(web, "public/desktop/updater-config.js"), "utf8");
+const updaterLoaderText = fs.readFileSync(path.join(web, "public/desktop/desktop-updater.js"), "utf8");
+if (!updaterConfigText.includes("enabled: true") || !updaterLoaderText.includes("__TAURI_INTERNALS__")) {
+  errors.push("The hosted Next.js runtime must deliver the updater bridge, enabled only when running inside Tauri.");
 }
 if (!desktopConfig.bundle?.targets?.includes("nsis")) {
   errors.push("Windows desktop bundle must include the NSIS installer target");
@@ -289,12 +344,71 @@ if (desktopConfig.bundle?.windows?.webviewInstallMode?.type !== "downloadBootstr
 if (!desktopCargo.includes('tauri = { version = "2.13.1" }') || !desktopCargo.includes('tauri-build = { version = "2.8.1" }')) {
   errors.push("Tauri Rust dependencies must remain pinned to the audited 2.13.1 / 2.8.1 versions");
 }
+if (desktopPackage.dependencies?.["@tauri-apps/plugin-updater"] !== "2.14.1") {
+  errors.push("Desktop app must include the official @tauri-apps/plugin-updater JavaScript guest package 2.14.1");
+}
+for (const requiredFile of ["scripts/build-desktop-updater.mjs", "scripts/desktop-updater.entry.ts"]) {
+  if (!fs.existsSync(path.join(root, requiredFile))) errors.push("Missing updater build source: " + requiredFile);
+}
+if (!packageJson.devDependencies?.esbuild || !packageJson.scripts?.["updater:bundle"]) {
+  errors.push("Root esbuild dependency and updater:bundle command are required");
+}
+if (!desktopCargo.includes('tauri-plugin-updater = "2.14.1"')) {
+  errors.push("Desktop app must include the audited Tauri updater plugin 2.14.1");
+}
+if (!desktopCargo.includes('serde_json = "1"')) {
+  errors.push("Desktop app must include serde_json for the Tauri context macro");
+}
+if (desktopConfig.app?.withGlobalTauri !== true
+  || !desktopConfig.plugins?.updater?.pubkey
+  || !desktopConfig.plugins?.updater?.endpoints?.some((url) => url.endsWith("/latest.json"))
+  || typeof desktopConfig.bundle?.createUpdaterArtifacts !== "boolean") {
+  errors.push("Tauri updater configuration is incomplete");
+}
+if (!Array.isArray(desktopCapabilities.permissions)
+  || !desktopCapabilities.permissions.includes("updater:default")) {
+  errors.push("Desktop default capability must grant the signed updater permission");
+}
 if (desktopCargoLock && (!desktopCargoLock.includes('name = "tauri"') || !desktopCargoLock.includes('name = "tauri-build"'))) {
   errors.push("Desktop Cargo.lock must pin both Tauri runtime and build dependencies");
 }
 if (desktopPackage.scripts?.tauri !== "tauri" || !desktopPackage.scripts?.build || !desktopPackage.scripts?.dev) {
   errors.push("Desktop Tauri, build or dev scripts are missing");
 }
+if (
+  !packageJson.scripts?.["desktop:build"]?.includes("configure-desktop-target.mjs --release") ||
+  !packageJson.scripts?.["desktop:build:preview"]?.includes("configure-desktop-target.mjs --preview")
+) {
+  errors.push("Root desktop build commands must explicitly configure a live-release or preview runtime target.");
+}
+for (const relative of [
+  "scripts/configure-desktop-target.mjs",
+  "Dockerfile",
+  ".dockerignore",
+  "docker-compose.production.yml",
+  "docs/engineering/DESKTOP_LIVE_RUNTIME.md",
+]) {
+  if (!fs.existsSync(path.join(root, relative))) {
+    errors.push("Missing live desktop runtime file: " + relative);
+  }
+}
+if (!nextConfigText.includes('output: "standalone"') || !nextConfigText.includes("outputFileTracingRoot")) {
+  errors.push("Next.js must be configured for standalone server deployment.");
+}
+const productionDockerfile = fs.readFileSync(path.join(root, "Dockerfile"), "utf8");
+const productionCompose = fs.readFileSync(path.join(root, "docker-compose.production.yml"), "utf8");
+if (
+  !productionDockerfile.includes("npm run updater:bundle") ||
+  !productionDockerfile.includes("USER nextjs") ||
+  !productionDockerfile.includes("packages/database/scripts/migrate.mjs") ||
+  !productionCompose.includes("postgis/postgis:18-3.7") ||
+  !productionCompose.includes("127.0.0.1:") ||
+  !productionCompose.includes("/api/health")
+) {
+  errors.push("Production deployment must ship the updater, run as non-root, apply migrations, and health-check a private PostGIS service.");
+}
+
+
 if (!packageJson.scripts?.["desktop:dev"] || !packageJson.scripts?.["desktop:build"]) {
   errors.push("Root desktop development and build commands are missing");
 }

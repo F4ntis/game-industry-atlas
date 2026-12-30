@@ -48,11 +48,18 @@ The public workspace provides the navigation and interactive interface for these
 
 ## How the platform works
 
-GIA separates public browsing from protected data operations. The web and Windows clients use a public-only snapshot; the server runtime handles authentication, database operations and controlled publication.
+GAME INDUSTRY ATLAS ships **two separate products**:
+
+- **Public website:** `site/` is a static HTML/CSS/JavaScript website on GitHub Pages. It reads a public-only JSON snapshot. It has no login, server runtime or direct database access.
+- **Windows desktop application:** the Tauri installer opens the separately hosted `apps/web` Next.js application. That server application uses the live API, GitHub OAuth and PostgreSQL/PostGIS. The installer does not contain the GitHub Pages site or its snapshot.
+
+The products share the canonical data model, but have independent interfaces and delivery paths. The Pages snapshot publisher does not refresh, cache or delay desktop data. Desktop pages request current server data when opened; protected changes are validated and audited by the backend.
 
 <p align="center">
-  <img src="docs/product/assets/gia-platform-architecture.svg" alt="GAME INDUSTRY ATLAS platform architecture: public web and Windows clients, server runtime, source connectors and the public snapshot boundary" width="100%">
+  <img src="docs/product/assets/gia-platform-architecture.svg" alt="GAME INDUSTRY ATLAS architecture: static GitHub Pages website and separate live Windows desktop app connect to the governed data platform through different paths" width="100%">
 </p>
+
+
 
 ### Evidence before publication
 
@@ -74,44 +81,44 @@ These rules are part of the product architecture, not just presentation guidelin
 
 ## Download the Windows application
 
-<blockquote>
-  <strong>GAME INDUSTRY ATLAS Desktop v0.1.0</strong><br>
-  Windows 10/11 · 64-bit · NSIS installer · Per-user installation
-  <br><br>
-  <a href="https://github.com/F4ntis/game-industry-atlas/releases/latest/download/GAME-INDUSTRY-ATLAS-Setup.exe"><strong>Download GAME-INDUSTRY-ATLAS-Setup.exe</strong></a>
-  · <a href="https://github.com/F4ntis/game-industry-atlas/releases/tag/desktop-v0.1.0">Release notes and assets</a>
-</blockquote>
+<p><strong>Current published Windows build: v0.1.0.</strong> The live-runtime 1.0.0 candidate is being prepared; do not install it as a production app until the hosted Next.js runtime, OAuth and signed updater are configured and tested.</p>
 
-1. Download `GAME-INDUSTRY-ATLAS-Setup.exe` using the link above.
-2. Run the installer and follow the setup steps.
-3. The application installs for the current Windows user by default; administrator privileges are not normally required.
-4. Launch **GAME INDUSTRY ATLAS** from the Windows Start menu.
+<a href="https://github.com/F4ntis/game-industry-atlas/releases/latest/download/GAME-INDUSTRY-ATLAS-Setup.exe"><strong>Download the latest GAME-INDUSTRY-ATLAS-Setup.exe</strong></a>
 
-The installer includes the public workspace and uses the Microsoft Edge WebView2 runtime. If WebView2 is missing, its bootstrapper is downloaded during setup, so an internet connection may be required. Map styles and map tiles also require an internet connection.
+The installer targets Windows 10/11 x64, installs for the current user and uses the Microsoft Edge WebView2 runtime. If WebView2 is missing, its bootstrapper is downloaded during setup. Map styles and tiles require an internet connection.
 
-**Windows security notice:** this release is not signed with a commercial code-signing certificate. Windows may display a SmartScreen or unknown-publisher warning. Download the installer only from the official repository release linked above.
+**Windows security notice:** the published installer is not signed with a commercial code-signing certificate. Windows may display a SmartScreen or unknown-publisher warning. Download it only from the official repository Releases page.
 
-To update the application, run the installer from a newer release. Version 0.1.0 does not include automatic in-app updates.
-
+Versions 0.1.x do not contain the updater. The first live-runtime, updater-enabled release is planned as **v1.0.0**. It must open the separately hosted Next.js application rather than the GitHub Pages website. A release must not be published until the production runtime URL and signing keys are configured and tested. See the [one-time updater signing setup](docs/engineering/TAURI_UPDATER_SETUP.md).
 ### Browser version
 
 The same public workspace is available at [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/). It can also be installed as a desktop PWA through Microsoft Edge or Google Chrome.
 
+### Static website data refresh
+
+This section applies **only to the GitHub Pages website**. Its checked-in `site/data/snapshot.json` is a static preview. When `GIA_DATABASE_URL` is configured, GitHub Actions exports a rights-cleared public snapshot on the 30-minute schedule and during normal site deployments. GitHub Pages never connects directly to PostgreSQL. GitHub Actions cron timing is best-effort, not a real-time guarantee.
+
+The Windows application does not read this snapshot. It uses the hosted Next.js API and database through the separately configured `GIA_DESKTOP_APP_URL`. A website snapshot refresh cannot make desktop records stale or delay a desktop query.
+
+### Local workspace features
+
+Device-local create/edit/delete and JSON portability belong to the static website workspace. They do not provide shared persistence. The Windows application uses authenticated server operations and stores canonical changes in PostgreSQL; authorized users see the shared records through the backend.
+
 ## Current availability and scope
 
-The following distinction is important: the repository contains server-side application and data-management foundations, but the public GitHub Pages and Windows builds are static clients.
+The products are intentionally separate. GitHub Pages serves static files; the Windows application opens the hosted Next.js runtime and uses its live API.
 
 | Component | Current state |
 | --- | --- |
-| Public web workspace | Published on GitHub Pages. |
-| Windows desktop app | **v0.1.0 installer available** in GitHub Releases. |
-| Public data snapshot | Uses `static-preview` mode. Catalogue arrays remain empty until reviewed records are approved for publication. |
-| Next.js API and authentication | Application code is in the repository; production hosting and connection to the public clients are separate deployment work. |
-| PostgreSQL / PostGIS | Database schema, migrations and integration tests are included; production data is not bundled with the desktop app. |
-| Discovery worker | Connector and review foundations are included; provider credentials, source approvals and worker hosting must be configured separately. |
-| Protected review and publishing tools | Require the separately hosted, authenticated backend. They are not available as offline desktop features. |
+| Public web workspace | Static GitHub Pages site with its own public-only JSON snapshot and device-local editing tools. |
+| Windows desktop app | Tauri shell configured to open the separately hosted Next.js application; it does not bundle `site/` or the Pages snapshot. |
+| Next.js runtime and API | Server-rendered, authenticated application with dynamic data access. Production hosting must be configured at the HTTPS URL in `GIA_DESKTOP_APP_URL`. |
+| PostgreSQL / PostGIS | Schema, migrations and integration tests are included. A production database must be provisioned and populated with approved records. |
+| GitHub OAuth and roles | Implemented in the Next.js runtime; production OAuth credentials and callback URL must be configured. |
+| Discovery worker | Connector and review foundations exist; provider credentials, source approvals and worker scheduling require separate configuration. |
+| Protected review and publishing tools | Available only through the authenticated server application, never through the static Pages website. |
 
-**The desktop installer does not contain a private database, production API, provider credentials or the ingestion worker.** It does not simulate server functionality. The current public snapshot is intentionally empty rather than populated with unverified sample companies, games or financial figures.
+The public website is not a fallback runtime for Windows. The desktop client requires the configured HTTPS server and does not silently switch to a stale snapshot when the backend is offline. The current public Windows release remains `desktop-v0.1.0`; the new live-runtime installer is not ready to publish until its production host, OAuth configuration and updater signing have been verified.
 
 ## Technology
 
@@ -171,7 +178,7 @@ The NSIS setup executable is generated under:
 
 `apps/desktop/src-tauri/target/release/bundle/nsis/`
 
-See the [Windows desktop application guide](docs/engineering/WINDOWS_DESKTOP_APP.md) for build details, WebView2 requirements and release procedures.
+See the [Windows desktop application guide](docs/engineering/WINDOWS_DESKTOP_APP.md) for build details, WebView2 requirements and release procedures. For signing keys and the in-app updater, read the [Tauri updater setup](docs/engineering/TAURI_UPDATER_SETUP.md).
 
 ### Useful checks
 
@@ -196,7 +203,7 @@ apps/
   desktop/                Tauri Windows desktop wrapper
 packages/
   database/               PostgreSQL/PostGIS schema, migrations and queries
-site/                     Public static workspace for GitHub Pages and desktop
+site/                     Static public website for GitHub Pages only
 docs/
   architecture/           Architecture decisions
   engineering/            Implementation and operational guides
@@ -207,11 +214,13 @@ scripts/                  Validation scripts
 
 ## Documentation
 
+- [Version 1.0 release criteria](docs/product/V1.0_RELEASE_CRITERIA.md)
 - [Product specification](docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md)
 - [Product and GitHub Pages delivery plan](docs/product/GITHUB_PAGES_PRODUCT_PLAN.md)
 - [Architecture decisions](docs/architecture/README.md)
 - [Database foundation](docs/engineering/DATABASE_FOUNDATION.md)
 - [Windows desktop application](docs/engineering/WINDOWS_DESKTOP_APP.md)
+- [Live desktop runtime deployment](docs/engineering/DESKTOP_LIVE_RUNTIME.md)
 - [GitHub Pages deployment](docs/engineering/GITHUB_PAGES.md)
 - [Authentication and application roles](docs/engineering/AUTHENTICATION_AND_ACCESS.md)
 - [Source governance](docs/engineering/SOURCE_GOVERNANCE.md)

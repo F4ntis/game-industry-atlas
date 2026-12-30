@@ -1,10 +1,15 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "GAME INDUSTRY ATLAS",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "identifier": "com.f4ntis.gameindustryatlas",
   "build": {
-    "frontendDist": "../../../site"
+    "devUrl": "http://localhost:3000",
+    "beforeDevCommand": {
+      "script": "npm run dev --workspace @gia/web",
+      "cwd": "../../.."
+    },
+    "frontendDist": "https://preview.invalid/"
   },
   "app": {
     "windows": [
@@ -19,18 +24,23 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' tauri: asset:; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; connect-src ipc: http://ipc.localhost https:; img-src 'self' asset: http://asset.localhost https: data: blob:; font-src 'self' data: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self';"
-    }
+      "csp": null
+    },
+    "withGlobalTauri": true
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "category": "Business",
     "shortDescription": "Explore the global video game industry.",
     "longDescription": "A source-first atlas for exploring game studios, publishers, games, geography and industry intelligence.",
     "publisher": "F4ntis",
     "copyright": "GAME INDUSTRY ATLAS",
-    "icon": ["icons/icon.ico"],
+    "icon": [
+      "icons/icon.ico"
+    ],
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper",
@@ -39,9 +49,24 @@
       "nsis": {
         "installMode": "currentUser",
         "displayLanguageSelector": false,
-        "languages": ["English", "Polish"],
+        "languages": [
+          "English",
+          "Polish"
+        ],
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico"
+      }
+    },
+    "createUpdaterArtifacts": false
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "__GIA_UPDATER_PUBLIC_KEY_NOT_CONFIGURED__",
+      "endpoints": [
+        "https://github.com/F4ntis/game-industry-atlas/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

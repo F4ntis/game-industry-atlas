@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="760" viewBox="0 0 1440 760" role="img" aria-labelledby="title desc">
   <title id="title">GAME INDUSTRY ATLAS platform architecture</title>
-  <desc id="desc">The public web and Windows desktop clients use a static, reviewed data snapshot. A separately hosted server provides authenticated APIs, PostgreSQL and PostGIS. Data connectors stage evidence for human review before publication.</desc>
+  <desc id="desc">The GitHub Pages website is static and reads a reviewed snapshot. The Windows Tauri app loads a separate hosted Next.js runtime that queries PostgreSQL/PostGIS through authenticated APIs. Data connectors stage evidence for human review before publication.</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#151519"/><stop offset="1" stop-color="#09090c"/></linearGradient>
     <linearGradient id="red" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d92d32"/><stop offset="1" stop-color="#f06b70"/></linearGradient>
@@ -21,26 +21,26 @@
   <rect x="34" y="34" width="1372" height="692" rx="16" fill="none" stroke="#29292f"/>
   <rect x="34" y="34" width="7" height="692" rx="3.5" fill="url(#red)"/>
   <text x="78" y="92" class="eyebrow">PLATFORM ARCHITECTURE</text>
-  <text x="78" y="132" class="heading" style="font-size:31px">One public workspace. A separately hosted data platform.</text>
-  <text x="78" y="163" class="sub">The desktop and web clients share the same public interface without exposing private services or credentials.</text>
+  <text x="78" y="132" class="heading" style="font-size:31px">Two separate products. One governed data platform.</text>
+  <text x="78" y="163" class="sub">GitHub Pages reads a static snapshot; Windows loads the separately hosted server application over HTTPS.</text>
 
   <rect x="78" y="211" width="372" height="250" rx="13" fill="#111115" stroke="#414149"/>
   <rect x="78" y="211" width="372" height="5" rx="2.5" fill="#d94a50"/>
-  <text x="108" y="252" class="small">PUBLIC CLIENTS</text>
-  <text x="108" y="286" class="cardtitle">Explore the atlas</text>
+  <text x="108" y="252" class="small">SEPARATE CLIENTS</text>
+  <text x="108" y="286" class="cardtitle">Independent interfaces</text>
   <rect x="108" y="310" width="145" height="55" rx="8" fill="#1a1a20" stroke="#3b3b44"/>
   <rect x="267" y="310" width="153" height="55" rx="8" fill="#1a1a20" stroke="#3b3b44"/>
   <text x="180" y="334" text-anchor="middle" class="pill">WEB</text>
   <text x="180" y="351" text-anchor="middle" class="body">GitHub Pages</text>
   <text x="343" y="334" text-anchor="middle" class="pill">WINDOWS</text>
-  <text x="343" y="351" text-anchor="middle" class="body">Tauri installer</text>
-  <text x="108" y="400" class="body">Dashboard, directories, profiles, map</text>
-  <text x="108" y="423" class="body">and a versioned public data snapshot.</text>
+  <text x="343" y="351" text-anchor="middle" class="body">Live Next.js app</text>
+  <text x="108" y="400" class="body">Website: static files + public snapshot</text>
+  <text x="108" y="423" class="body">Desktop: authenticated API + live database.</text>
   <rect x="108" y="435" width="139" height="18" rx="9" fill="#332024"/>
-  <text x="177" y="448" text-anchor="middle" class="pill" style="fill:#f08b8f;font-size:9px">PUBLIC DATA ONLY</text>
+  <text x="177" y="448" text-anchor="middle" class="pill" style="fill:#f08b8f;font-size:9px">WEBSITE IS STATIC</text>
 
   <path d="M450 337H510" stroke="#777780" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
-  <text x="480" y="318" text-anchor="middle" class="small">READ</text>
+  <text x="480" y="318" text-anchor="middle" class="small">DESKTOP API</text>
 
   <rect x="524" y="211" width="390" height="250" rx="13" fill="#111115" stroke="#414149"/>
   <rect x="524" y="211" width="390" height="5" rx="2.5" fill="#777780"/>
@@ -79,10 +79,10 @@
 
   <rect x="78" y="535" width="1282" height="132" rx="13" fill="#101014" stroke="#3a3a43"/>
   <text x="108" y="574" class="small">PUBLICATION BOUNDARY</text>
-  <text x="108" y="610" class="cardtitle">Reviewed facts become a versioned public snapshot</text>
+  <text x="108" y="610" class="cardtitle">Reviewed facts feed the live database and the public snapshot</text>
   <text x="108" y="638" class="body">Evidence, source permissions and publication status are checked before a record enters the public dataset.</text>
   <rect x="1050" y="569" width="276" height="58" rx="9" fill="#2b171b" stroke="#77343a"/>
   <text x="1188" y="592" text-anchor="middle" class="pill" style="fill:#f08b8f">REVIEWED + RIGHTS-CHECKED</text>
-  <text x="1188" y="611" text-anchor="middle" class="body">Public snapshot export</text>
+  <text x="1188" y="611" text-anchor="middle" class="body">Static Pages export</text>
   <text x="78" y="696" class="small">PUBLIC DATA IS REDISTRIBUTED ONLY WHEN SOURCE RIGHTS ALLOW IT.</text>
 </svg>

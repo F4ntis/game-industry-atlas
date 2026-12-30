@@ -34,7 +34,7 @@
   }
 
   function recordLabel(record) {
-    return record.displayName || record.title || record.name || record.countryName || record.cityName || "Unnamed record";
+    return record.displayName || record.title || record.name || record.countryName || record.cityName || record.cells?.[0] || "Unnamed record";
   }
 
   function recordText(record) {
@@ -48,7 +48,19 @@
       { slug: "publishers", label: "Publisher", records: organizations.filter((row) => Array.isArray(row.roles) && row.roles.includes("publisher")) },
       { slug: "games", label: "Game", records: Array.isArray(data?.games) ? data.games : [] },
       { slug: "countries", label: "Country", records: Array.isArray(data?.countries) ? data.countries : [] },
-      { slug: "cities", label: "City", records: Array.isArray(data?.cities) ? data.cities : [] }
+      { slug: "cities", label: "City", records: Array.isArray(data?.cities) ? data.cities : [] },
+      { slug: "releases", label: "Release", records: Array.isArray(data?.releases) ? data.releases : [] },
+      { slug: "updates", label: "Game update", records: Array.isArray(data?.updates) ? data.updates : [] },
+      { slug: "awards", label: "Award", records: Array.isArray(data?.awards) ? data.awards : [] },
+      { slug: "franchises", label: "Franchise", records: Array.isArray(data?.franchises) ? data.franchises : [] },
+      { slug: "financials", label: "Financial record", records: Array.isArray(data?.financials) ? data.financials : [] },
+      { slug: "markets", label: "Public company", records: Array.isArray(data?.markets) ? data.markets : [] },
+      { slug: "stores", label: "Store", records: Array.isArray(data?.stores) ? data.stores : [] },
+      { slug: "newsroom", label: "News item", records: Array.isArray(data?.newsroom) ? data.newsroom : [] },
+      { slug: "reports", label: "Report", records: Array.isArray(data?.reports) ? data.reports : [] },
+      { slug: "recognition", label: "Recognition", records: Array.isArray(data?.recognition) ? data.recognition : [] },
+      { slug: "data-sources", label: "Data source", records: Array.isArray(data?.sources) ? data.sources : [] },
+      { slug: "data-activity", label: "Data activity", records: Array.isArray(data?.activity) ? data.activity : [] }
     ];
   }
 
@@ -98,7 +110,8 @@
       const moduleMatches = MODULES.filter((module) =>
         (module.label + " " + module.group).toLocaleLowerCase().includes(query)
       ).slice(0, 5);
-      const recordMatches = searchSets(data).flatMap((set) => set.records.map((record) => ({
+      const latestData = window.GIAWorkspace?.getSnapshot?.() || data;
+      const recordMatches = searchSets(latestData).flatMap((set) => set.records.map((record) => ({
         slug: set.slug,
         kind: set.label,
         label: recordLabel(record),
@@ -154,6 +167,7 @@
       table.dataset.giaEnhanced = "true";
 
       table.querySelectorAll("thead th").forEach((heading, index) => {
+        if (heading.hasAttribute("data-no-sort")) return;
         const label = heading.textContent.trim();
         heading.textContent = "";
         const button = document.createElement("button");
@@ -211,9 +225,11 @@
   function exportTable(button) {
     const table = button.closest(".directory-panel")?.querySelector(".data-table");
     if (!table || !table.tBodies[0] || !table.tBodies[0].rows.length) return;
-    const headers = Array.from(table.tHead?.rows[0]?.cells || []).map((cell) => cell.querySelector(".table-sort span:first-child")?.textContent?.trim() || cell.textContent.trim());
+    const exportableHeaders = Array.from(table.tHead?.rows[0]?.cells || []).filter((cell) => !cell.hasAttribute("data-no-export"));
+    const exportableIndexes = exportableHeaders.map((cell) => Array.from(cell.parentElement.children).indexOf(cell));
+    const headers = exportableHeaders.map((cell) => cell.querySelector(".table-sort span:first-child")?.textContent?.trim() || cell.textContent.trim());
     const rows = Array.from(table.tBodies[0].rows).map((row) =>
-      Array.from(row.cells).map((cell) => cell.textContent.trim())
+      exportableIndexes.map((index) => row.cells[index]?.textContent.trim() || "")
     );
     const quote = (value) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
     const csv = [headers, ...rows].map((row) => row.map(quote).join(",")).join("\r\n");
@@ -261,17 +277,28 @@
       snapshot = data;
       bindGlobalSearch(snapshot);
     } catch (error) {
-      const input = document.querySelector("#global-search");
-      const results = document.querySelector("#search-results");
-      if (input && results) {
-        input.addEventListener("input", () => {
-          if (!input.value.trim()) return;
-          results.innerHTML = '<div class="search-results-label">DATA STATUS</div><div class="search-result">Public records are unavailable. Module navigation is still available.</div>';
-          results.classList.add("is-open");
-          input.setAttribute("aria-expanded", "true");
-        });
+      const localSnapshot = window.GIAWorkspace?.getSnapshot?.();
+      if (localSnapshot) {
+        snapshot = localSnapshot;
+        bindGlobalSearch(snapshot);
+      } else {
+        const input = document.querySelector("#global-search");
+        const results = document.querySelector("#search-results");
+        if (input && results) {
+          input.addEventListener("input", () => {
+            if (!input.value.trim()) {
+              results.classList.remove("is-open");
+              results.replaceChildren();
+              input.setAttribute("aria-expanded", "false");
+              return;
+            }
+            results.innerHTML = '<div class="search-results-label">DATA STATUS</div><div class="search-result">Public records are unavailable. Module navigation is still available.</div>';
+            results.classList.add("is-open");
+            input.setAttribute("aria-expanded", "true");
+          });
+        }
       }
-      console.warn("GAME INDUSTRY ATLAS: public snapshot tools unavailable.", error);
+      console.warn("GAME INDUSTRY ATLAS: using available local data because the public snapshot could not be fetched.", error);
     }
   }
 

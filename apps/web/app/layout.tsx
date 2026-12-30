@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import type { ReactNode } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./globals.css";
@@ -24,7 +25,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body>{children}</body>
+      <body>
+        <Script src="/desktop/updater-config.js" strategy="beforeInteractive" />
+        <Script src="/desktop/desktop-updater.js" strategy="afterInteractive" />
+        {children}
+      </body>
     </html>
   );
 }

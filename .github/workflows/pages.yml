@@ -6,9 +6,14 @@ on:
       - main
     paths:
       - "site/**"
+      - "scripts/export-public-snapshot.mjs"
+      - "scripts/configure-tauri-updater.mjs"
+      - "scripts/validate_site.py"
       - "docs/product/assets/game-industry-atlas-logo.webp"
       - ".github/workflows/pages.yml"
       - "scripts/validate_site.py"
+      - "scripts/export-public-snapshot.mjs"
+      - ".github/workflows/publish-public-snapshot.yml"
       - "README.md"
       - "docs/engineering/GITHUB_PAGES.md"
   pull_request:
@@ -27,8 +32,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: github-pages-${{ github.ref }}
-  cancel-in-progress: true
+  group: gia-static-publication-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -45,12 +50,47 @@ jobs:
           mkdir -p site/assets
           cp docs/product/assets/game-industry-atlas-logo.webp site/assets/logo.webp
           touch site/.nojekyll
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Install workspace dependencies
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund
+      - name: Refresh approved data when the publication database is configured
+        env:
+          DATABASE_URL: ${{ secrets.GIA_DATABASE_URL }}
+          SNAPSHOT_OUTPUT: site/data/snapshot.json
+          SNAPSHOT_MAX_RECORDS: "10000"
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "GIA_DATABASE_URL is not configured; trying to preserve the last deployed snapshot."
+            previous="$RUNNER_TEMP/previous-public-snapshot.json"
+            if curl --fail --silent --show-error --location "https://f4ntis.github.io/game-industry-atlas/data/snapshot.json" --output "$previous"; then
+              if python3 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); sys.exit(0 if d.get("schemaVersion") == 1 and d.get("mode") in ("static-preview", "static-published") else 1)' "$previous"; then
+                cp "$previous" site/data/snapshot.json
+                echo "Retained the last deployed public snapshot."
+              else
+                echo "::warning::The previously deployed snapshot failed schema validation; using the checked-in preview."
+              fi
+            else
+              echo "No previous public snapshot could be downloaded; using the checked-in preview."
+            fi
+          else
+            npm run db:status
+            npm run snapshot:export
+          fi
       - name: Validate static site
         run: python3 scripts/validate_site.py
       - name: Check dashboard JavaScript syntax
         run: |
+          node --check scripts/export-public-snapshot.mjs
           node --check site/assets/app.js
           node --check site/assets/workspace-enhancements.js
+          node --check site/assets/workspace-local-data.js
+          node --check site/assets/updater-config.js
+          node --check site/assets/desktop-updater.js
           node --check site/assets/pwa.js
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4

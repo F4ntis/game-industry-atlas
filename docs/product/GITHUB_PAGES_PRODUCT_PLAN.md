@@ -1,7 +1,7 @@
 # GitHub Pages product and delivery plan
 
-**Status:** architecture baseline prepared; the full visual rebuild has not started.  
-**Decision:** GitHub Pages is the public static application and installable PWA. The existing Next.js application, PostgreSQL/PostGIS database and worker stay on server hosting.
+**Status:** this plan covers only the static GitHub Pages website. The Windows desktop application is a separate Tauri product that opens the hosted Next.js runtime and uses live API/database queries.  
+**Decision:** GitHub Pages remains static and reads only its public snapshot. The desktop installer must never bundle `site/` or the Pages snapshot. The Next.js application, PostgreSQL/PostGIS database and worker stay on server hosting.
 
 ## 1. Product goal
 
@@ -68,38 +68,39 @@ The browser reads a versioned, public-only snapshot. The publishing pipeline mus
 2. include only approved evidence whose current source policy permits display and redistribution;
 3. exclude pending/rejected candidates, private moderation queues, account details, audit-only diagnostics, raw provider payloads and secrets;
 4. validate every record and relationship against a versioned schema;
-5. add `schemaVersion`, `generatedAt`, `snapshotVersion` and clear data-mode metadata;
+5. add `schemaVersion`, `generatedAt`, `snapshotVersion`, `refreshIntervalMinutes`, counts and truncation metadata;
 6. publish atomically so a failed export never replaces the last known-good snapshot;
-7. retain the last good snapshot when the database or a provider is unavailable.
+7. retain the last good snapshot when the database or a provider is unavailable;
+8. run the public snapshot workflow on a 30-minute schedule and during normal site deployments when database access is configured.
 
-The current `site/data/snapshot.json` is deliberately a `static-preview` with empty catalogue arrays. It must remain that way until reviewed records exist. A workflow must not fabricate seed studios, games, offices, market observations or awards to make the dashboard look populated.
+The checked-in `site/data/snapshot.json` remains an intentionally empty `static-preview` fallback. When `GIA_DATABASE_URL` is configured, `scripts/export-public-snapshot.mjs` queries the canonical public directory and operations services and produces `static-published` data. The scheduled workflow deploys a new static artifact every 30 minutes; if the database secret is missing or export/validation fails, it skips deployment and preserves the last published Pages build. The open client polls the JSON snapshot every 30 minutes and when a suspended page becomes visible again. A manual refresh action is also available.
 
-Large catalogues should not be loaded as one unbounded JSON file. Split snapshots by domain or add bounded public API queries after measuring the real dataset size. Keep the public snapshot small enough for quick first load and offline caching.
+This publication cycle does not mean every upstream source is fetched every 30 minutes. Provider ingestion stays governed by the source-specific schedules, quotas, terms and review states already defined by the worker. The public snapshot republishes the latest canonical records in the database; it never exposes newly discovered candidates before review.
 
-## 5. Desktop installation and offline behaviour
+Large catalogues must remain bounded. The current exporter pages query results in batches and caps standard collections at 10,000 rows, with a separate 500-location map cap. It writes `truncated` flags into the snapshot so limits are visible rather than silently presenting a partial set as complete. Measure the real snapshot size before raising those limits or introducing split-by-domain files.
 
-Provide two desktop entry points:
+## 5. PWA installation and offline behaviour
 
-**Native Windows application**
-- The Tauri 2 wrapper in `apps/desktop/` bundles the public `site/` workspace and produces an NSIS `.exe` setup installer for 64-bit Windows.
-- The installer uses a current-user install by default and installs the WebView2 runtime through its bootstrapper if needed.
-- Users download the latest `GAME-INDUSTRY-ATLAS-Setup.exe` from GitHub Releases and launch the app from the Windows Start menu.
-- The application contains the public static interface and published snapshot; it does not bundle Next.js, PostgreSQL, credentials or workers.
-- Map styles/tiles and server-connected features still need internet access. Automatic desktop updates and code signing are later release-hardening tasks.
+The GitHub Pages website may be installed as a browser PWA through Microsoft Edge or Google Chrome:
+- the service worker caches only the same-origin static site shell and last valid public snapshot;
+- local browser records remain local to the browser profile;
+- live backend operations, OAuth, protected moderation and third-party map tiles are unavailable in the static site;
+- the PWA is not the Windows desktop application.
 
-**Browser PWA**
-- Users may still install the GitHub Pages website from Microsoft Edge or Google Chrome.
-- The service worker caches the same-origin public app shell and last valid public snapshot.
-- Live backend requests, OAuth, protected moderation and third-party map tiles remain online-only.
-- Authenticated API responses, mutation requests, third-party tiles and private data must never be cached.
+The native Windows application is a separate product:
+- Tauri opens the hosted `apps/web` Next.js runtime at `GIA_DESKTOP_APP_URL`;
+- the desktop app uses the server's live API and PostgreSQL/PostGIS, with GitHub OAuth and role-based permissions;
+- it does not bundle this site's HTML, JavaScript, CSS, service worker or snapshot;
+- it needs an internet connection and the server runtime to operate;
+- it has a separate installer and signed updater workflow.
 
-The PWA and native application are distribution shells for the public interface; neither replaces the separately hosted backend.
+The two products have separate interfaces and release paths. The Pages snapshot refresh schedule has no effect on desktop data freshness.
 
 ## 6. User experience requirements
 
 ### Public modules
 
-Every module in the navigation must have a purposeful page, not just a generic list of proposed capabilities. Each page needs:
+The workspace uses one restrained visual system: near-black surfaces, white primary text, neutral greys and red for active controls or important states. Typography, row height, control hit areas and icons must remain readable at normal desktop viewing distance. Avoid gradients, decorative card grids and ambiguous placeholder graphics. Every module in the navigation must have a purposeful page, not just a generic list of proposed capabilities. Each page needs:
 - a concise description of what its records represent;
 - a visible data status (live, published snapshot, delayed, empty or unavailable);
 - working search and filters appropriate to that domain;
@@ -129,6 +130,8 @@ The public Pages experience may link to these server-backed workspaces. It must 
 - Pin external library versions and keep map attribution visible.
 - Use lazy loading for expensive views and map initialization; avoid blocking the first render on map tiles.
 - Cache only same-origin public files in the service worker. Never intercept `/api/` requests or mutation methods.
+- Refresh the static snapshot every 30 minutes from the client when visible; on a failed request, keep the last good data and preserve device-local records.
+- Display the snapshot generation time, mode and stale/error status to the user.
 - Use explicit snapshot versions and cache invalidation; preserve a usable previous snapshot on fetch failure.
 - Keep the 404 page and sitemap in sync with the public routes.
 - Do not depend on Next.js server features from the Pages workflow.
@@ -147,13 +150,15 @@ The public Pages experience may link to these server-backed workspaces. It must 
 
 ### Static/PWA checks
 
-- Validate HTML references, manifest JSON, icon files, worker registration, worker scope and snapshot schema.
+- Validate HTML references, manifest JSON, icon files, worker registration, worker scope and both preview/published snapshot schemas.
+- Validate the exporter and scheduled publication workflow, including an atomic-failure path and missing-secret skip.
 - Run `node --check` for every browser JavaScript entry point.
 - Verify every internal asset and PWA URL works below `/game-industry-atlas/`.
 - Test the initial online load, reload, offline app-shell launch and stale-snapshot fallback.
 - Verify the service worker does not cache API/auth/mutation responses or external tiles.
 - Run browser smoke tests at desktop and mobile breakpoints; check navigation, keyboard use, directory filters, map fallback and all module routes.
-- Verify the install flow and app icon in current Chrome and Edge releases.
+- Verify the install flow and original project logo icon in current Chrome and Edge releases.
+- Verify the signed Tauri update check, user confirmation, download/install progress and signature rejection for invalid packages. Keep updater keys in GitHub Actions variables/secrets, never in the repository.
 
 ### Backend/integration checks
 
@@ -168,9 +173,10 @@ The public Pages experience may link to these server-backed workspaces. It must 
 The release is complete only when:
 1. the Pages URL serves the whole public application without broken project-base paths;
 2. every public module has working navigation and real data behaviour or a clearly explained empty state;
-3. the PWA installs on desktop and its documented offline behaviour is verified;
+3. the PWA installs on desktop, refreshes the static snapshot on its 30-minute cycle and retains the last valid data offline;
 4. all protected capabilities are reachable through a real authenticated server workspace;
 5. no private data, secrets, unreviewed claims or disallowed assets are published;
+6. the Windows v1.0.0 bootstrap can install later signed updates from inside the application;
 6. CI validates the exact artifact that is deployed.
 
 ## 10. Delivery phases

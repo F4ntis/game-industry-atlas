@@ -1,5 +1,53 @@
 # Changelog
 
+## [1.0.0] - 2026-12-30 (release candidate)
+
+### Added
+- Split the products: GitHub Pages is a static site; the Windows Tauri app opens the separately hosted Next.js application.
+- Configured Tauri to use a required HTTPS desktop runtime URL and excluded the Pages assets and JSON snapshot from the installer.
+- Added a live API/PostgreSQL health indicator to the server application.
+- Moved the signed updater bridge into the Next.js public runtime and restricted remote native permissions to the configured HTTPS origin.
+- Added a standalone Next.js Docker image and production Compose definition for PostgreSQL/PostGIS.
+
+### Validation
+- Web lint, TypeScript, Next.js production build, PostgreSQL/PostGIS integration tests, static-site validation and documentation checks are run in CI.
+- The Windows preview build compiles against a non-production URL; it is not a user-installable release.
+- The Docker image build is included in web CI.
+
+### Release status
+- The repository source is a 1.0.0 release candidate; the only published Windows installer remains `desktop-v0.1.0`.
+- A production installer requires `GIA_DESKTOP_APP_URL`, GitHub OAuth, a connected PostgreSQL/PostGIS deployment, and updater signing keys.
+- The static website data publisher and its 30-minute snapshot cadence are independent of live desktop queries.
+- Production data coverage, source ingestion, backup/restore and monitoring remain explicit release gates. See [DESKTOP_LIVE_RUNTIME.md](docs/engineering/DESKTOP_LIVE_RUNTIME.md) and [V1.0_RELEASE_CRITERIA.md](docs/product/V1.0_RELEASE_CRITERIA.md).
+
+
+
+## [0.9.27] - 2026-12-30
+
+### Changed
+- Corrected the README release badge to match the actually published Windows release (`desktop-v0.1.0`).
+- Aligned the updater changelog entry with the prepared 1.0.0 bootstrap and its signing-key prerequisite.
+- Added explicit version 1.0 acceptance criteria for public clients, production backend, data coverage, source governance and operations.
+
+### Validation
+- Documentation, web and static-site checks are running against the updated feature branch.
+
+## [0.9.26] - 2026-12-30
+
+### Added
+- Persistent device-local workspace records for developers, publishers, games, countries, cities and the other catalogue modules.
+- Local record creation, editing and deletion, JSON import/export backups, directory filtering, sortable columns and CSV export.
+- Local studio coordinates are added to the interactive map without being represented as reviewed or publicly verified records.
+- Windows application and installer icon are generated from the original GAME INDUSTRY ATLAS logo.
+- Prepared the updater-enabled Windows bootstrap at version 0.2.0; publication remains blocked until the repository updater signing variable and secret are configured.
+
+### Validation
+- Static workspace validation checks local data controls, PWA shell caching and JavaScript syntax.
+- Desktop CI regenerates the multi-resolution Windows ICO from the original WebP logo before packaging.
+
+### Scope
+- Local records remain on the device and are not synchronized or published. Live API, authentication, moderation and ingestion still require the separately hosted backend.
+
 ## [0.9.25] - 2026-12-30
 
 ### Changed

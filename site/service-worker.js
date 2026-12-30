@@ -2,15 +2,19 @@
 "use strict";
 
 const CACHE_PREFIX = "gia-pages-";
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}v3`;
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./assets/app.css",
   "./assets/workspace-refinement.css",
+  "./assets/workspace-design.css",
   "./assets/app.js",
   "./assets/workspace-enhancements.js",
+  "./assets/workspace-local-data.js",
+  "./assets/updater-config.js",
+  "./assets/desktop-updater.js",
   "./assets/pwa.js",
   "./assets/app-icon.svg",
   "./assets/logo.webp",

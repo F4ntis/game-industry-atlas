@@ -1,6 +1,6 @@
 {
   "name": "@gia/worker",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,7 +14,7 @@
     "official-sites:stage": "node --experimental-strip-types ./src/commands/official-site-discovery.ts --stage"
   },
   "dependencies": {
-    "@gia/database": "0.1.0",
+    "@gia/database": "1.0.0",
     "pg": "8.23.1"
   },
   "devDependencies": {

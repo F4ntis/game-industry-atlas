@@ -27,4 +27,13 @@ jobs:
       - name: Validate static project website
         run: python3 scripts/validate_site.py
       - name: Check dashboard JavaScript syntax
-        run: node --check site/assets/app.js
+        run: |
+          node --check scripts/export-public-snapshot.mjs
+          node --check scripts/configure-tauri-updater.mjs
+          node --check scripts/build-desktop-updater.mjs
+          node --check site/assets/app.js
+          node --check site/assets/workspace-enhancements.js
+          node --check site/assets/workspace-local-data.js
+          node --check site/assets/updater-config.js
+          node --check site/assets/desktop-updater.js
+          node --check site/assets/pwa.js

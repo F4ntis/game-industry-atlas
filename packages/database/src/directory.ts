@@ -362,7 +362,7 @@ export async function listMapLocations(
   filters: MapLocationFilters = {},
   executor: Queryable = getDatabasePool(),
 ): Promise<{ items: MapLocationItem[]; truncated: boolean }> {
-  const limit = Math.min(500, Math.max(1, Math.trunc(filters.limit ?? 250)));
+  const limit = Math.min(5000, Math.max(1, Math.trunc(filters.limit ?? 250)));
   const role = filters.role ?? null;
   const countryCode = filters.countryCode ?? null;
   const query = normalizeQuery(filters.query);

@@ -141,7 +141,7 @@
       description: "Track official game announcements, patches, hotfixes, expansions and post-launch updates.",
       icon: "updates", scope: "Source-backed game news and update events.",
       capabilities: ["Global update feed", "Per-game history", "Publication and detection timestamps", "Duplicate detection"],
-      columns: ["Game", "Update", "Type", "Published", "Source"],
+      columns: ["Game", "Update", "Summary", "Published", "Source"],
       emptyTitle: "Update collectors are not connected",
       emptyDescription: "The feed will show source-backed announcements only, with an explicit publication date."
     },
@@ -159,7 +159,7 @@
       description: "Explore game series, fictional universes, sequels, prequels, remakes and spin-offs.",
       icon: "franchises", scope: "Game-to-franchise and game-to-game relationships.",
       capabilities: ["Series timelines", "Relationship graphs", "Remake and remaster lineage", "Connected game profiles"],
-      columns: ["Franchise", "Games", "Primary developer", "First release", "Last release"],
+      columns: ["Franchise", "Games", "Relations", "First release", "Last release"],
       emptyTitle: "Franchise relations are not available yet",
       emptyDescription: "Series and game relationships will be created from source-backed evidence rather than title similarity alone."
     },
@@ -168,7 +168,7 @@
       description: "Separate, source-backed information about game sales, revenue, budgets and company results.",
       icon: "financials", scope: "Financial observations, periods, currencies and methodology.",
       capabilities: ["Official results and estimates clearly separated", "Currency and reporting-period filters", "Financial source and methodology notes", "Explicit undisclosed states"],
-      columns: ["Entity / game", "Metric", "Value", "Period", "Evidence status"],
+      columns: ["Entity / game", "Metric", "Value", "Period", "Source"],
       emptyTitle: "No verified financial observations",
       emptyDescription: "The platform will not estimate undisclosed profit or present owner estimates as sold copies. Financial information requires a source and method."
     },
@@ -186,7 +186,7 @@
       description: "Compare PC, console and mobile storefronts, publishing terms, distribution options and public fee schedules.",
       icon: "stores", scope: "Storefronts, publishing programmes, fees, regions and offer metadata.",
       capabilities: ["Store profiles", "Publicly documented revenue shares", "Pricing and regional availability", "Commercial terms and effective dates"],
-      columns: ["Store", "Platforms", "Public fee", "Regions", "Last checked"],
+      columns: ["Store", "Store type", "Public fee", "Regions", "Last checked"],
       emptyTitle: "Store terms have not been verified yet",
       emptyDescription: "Fees and commercial conditions will be recorded with a source and effective date. Private contract terms will remain undisclosed."
     },
@@ -195,7 +195,7 @@
       description: "An editorial layer for verified announcements, industry developments and source-linked explainers.",
       icon: "newsroom", scope: "Editorial drafts, source events and publication records.",
       capabilities: ["Source-linked news cards", "Human-reviewed articles", "Topic and company filters", "Publication date and provenance"],
-      columns: ["Headline", "Topic", "Related entity", "Published", "Editorial status"],
+      columns: ["Headline", "Summary", "Related entity", "Published", "Source"],
       emptyTitle: "The newsroom is awaiting verified source events",
       emptyDescription: "Automation may prepare drafts, but narrative articles will not be published without editorial approval."
     },
@@ -204,7 +204,7 @@
       description: "Monthly summaries of notable releases, studio activity, awards, market disclosures and industry trends.",
       icon: "reports", scope: "Period snapshots, verified metrics and editorial analysis.",
       capabilities: ["Monthly industry summaries", "Transparent methods and coverage notes", "Downloadable report archive", "Documented data cutoff"],
-      columns: ["Report", "Period", "Topics", "Data cutoff", "Review status"],
+      columns: ["Report", "Period", "Methodology", "Data cutoff", "Publication"],
       emptyTitle: "No monthly reports have been generated",
       emptyDescription: "Reports will be built from a documented data cutoff and methodology, then reviewed before publication."
     },
@@ -231,7 +231,7 @@
       description: "A cross-project view of the awards, honours and milestones recorded across the games industry.",
       icon: "recognition", scope: "Award ceremonies, nomination records and recognized entities.",
       capabilities: ["Explore award programmes", "Filter by year and category", "Link organizations and games", "Verify ceremony records"],
-      columns: ["Programme", "Year", "Category", "Recipient", "Outcome"],
+      columns: ["Programme", "Latest year", "Organizer", "Editions", "Website"],
       emptyTitle: "Recognition records are not loaded",
       emptyDescription: "The recognition overview will aggregate the same verified award records used by the awards directory."
     }
@@ -244,8 +244,242 @@
     { name: "Market data", category: "Listed companies and financial observations", status: "review_required", rights: "Commercial use and redistribution must be confirmed" }
   ];
 
-  let snapshot = { organizations: [], games: [], countries: [], cities: [], mapLocations: [], sources: defaultSources, activity: [] };
+  const LOCAL_WORKSPACE_KEY = "gia-local-workspace-v1";
+  const LOCAL_COLLECTIONS = [
+    "organizations", "games", "countries", "cities", "mapLocations",
+    "sources", "activity", "releases", "updates", "awards", "franchises",
+    "financials", "markets", "stores", "newsroom", "reports", "recognition"
+  ];
+  let baseSnapshot = {
+    organizations: [], games: [], countries: [], cities: [], mapLocations: [],
+    sources: defaultSources, activity: []
+  };
+  let snapshot = { ...baseSnapshot };
   let mapInstance = null;
+
+  function readLocalWorkspace() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(LOCAL_WORKSPACE_KEY) || "null");
+      if (parsed && parsed.schemaVersion === 1 && parsed.records && typeof parsed.records === "object") {
+        return parsed;
+      }
+    } catch (error) {
+      console.warn("Local workspace data could not be read.", error);
+    }
+    return { schemaVersion: 1, updatedAt: null, records: {} };
+  }
+
+  function writeLocalWorkspace(workspace) {
+    try {
+      workspace.schemaVersion = 1;
+      workspace.updatedAt = new Date().toISOString();
+      localStorage.setItem(LOCAL_WORKSPACE_KEY, JSON.stringify(workspace));
+      return { ok: true };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : "Local storage is unavailable or full."
+      };
+    }
+  }
+
+  function collectionForSection(slug) {
+    if (slug === "developers" || slug === "publishers") return "organizations";
+    if (slug === "data-sources") return "sources";
+    if (slug === "data-activity") return "activity";
+    return slug;
+  }
+
+  function validLocalId() {
+    return window.crypto?.randomUUID
+      ? window.crypto.randomUUID()
+      : "gia-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  }
+
+  function refreshSnapshotFromLocal() {
+    const local = readLocalWorkspace();
+    snapshot = { ...baseSnapshot };
+
+    for (const key of LOCAL_COLLECTIONS) {
+      const published = Array.isArray(baseSnapshot[key]) ? baseSnapshot[key] : [];
+      const localRows = Array.isArray(local.records[key]) ? local.records[key] : [];
+      snapshot[key] = [...published, ...localRows];
+    }
+
+    const localOrganizations = Array.isArray(local.records.organizations) ? local.records.organizations : [];
+    const localLocations = localOrganizations
+      .filter((record) => record.longitude !== null && record.longitude !== undefined && String(record.longitude).trim() !== "")
+      .filter((record) => record.latitude !== null && record.latitude !== undefined && String(record.latitude).trim() !== "")
+      .filter((record) => Number.isFinite(Number(record.longitude)) && Number.isFinite(Number(record.latitude)))
+      .filter((record) => Number(record.longitude) >= -180 && Number(record.longitude) <= 180)
+      .filter((record) => Number(record.latitude) >= -90 && Number(record.latitude) <= 90)
+      .map((record) => ({
+        id: record.id + "-location",
+        organizationId: record.id,
+        displayName: record.displayName || record.name || "Local organization",
+        cityName: record.cityName || null,
+        countryName: record.countryName || null,
+        countryCode: record.countryCode || null,
+        longitude: Number(record.longitude),
+        latitude: Number(record.latitude),
+        roles: Array.isArray(record.roles) ? record.roles : [],
+        sourceName: "Local workspace"
+      }));
+
+    snapshot.mapLocations = [
+      ...(Array.isArray(baseSnapshot.mapLocations) ? baseSnapshot.mapLocations : []),
+      ...(Array.isArray(local.records.mapLocations) ? local.records.mapLocations : []),
+      ...localLocations
+    ];
+  }
+
+  function createLocalRecord(slug, record) {
+    const workspace = readLocalWorkspace();
+    const collection = collectionForSection(slug);
+    workspace.records[collection] = Array.isArray(workspace.records[collection]) ? workspace.records[collection] : [];
+    const next = { ...record, id: record.id || validLocalId(), local: true };
+    if (collection === "organizations") {
+      const role = slug === "publishers" ? "publisher" : "developer";
+      next.roles = Array.isArray(next.roles) ? [...new Set(next.roles)] : [role];
+      if (!next.roles.includes(role)) next.roles.push(role);
+    }
+    workspace.records[collection].push(next);
+    const saved = writeLocalWorkspace(workspace);
+    if (!saved.ok) return saved;
+    refreshSnapshotFromLocal();
+    renderPage();
+    return { ok: true, record: next };
+  }
+
+  function updateLocalRecord(slug, id, updates) {
+    const workspace = readLocalWorkspace();
+    const collection = collectionForSection(slug);
+    const records = Array.isArray(workspace.records[collection]) ? workspace.records[collection] : [];
+    const index = records.findIndex((record) => record.id === id);
+    if (index < 0) return { ok: false, error: "This record is not stored locally on this device." };
+    records[index] = { ...records[index], ...updates, id, local: true };
+    const saved = writeLocalWorkspace(workspace);
+    if (!saved.ok) return saved;
+    refreshSnapshotFromLocal();
+    renderPage();
+    return { ok: true, record: records[index] };
+  }
+
+  function deleteLocalRecord(slug, id) {
+    const workspace = readLocalWorkspace();
+    const collection = collectionForSection(slug);
+    const records = Array.isArray(workspace.records[collection]) ? workspace.records[collection] : [];
+    const index = records.findIndex((record) => record.id === id);
+    if (index < 0) return { ok: false, error: "This record is not stored locally on this device." };
+    if (collection === "organizations") {
+      const role = slug === "publishers" ? "publisher" : "developer";
+      const remainingRoles = (records[index].roles || []).filter((value) => value !== role);
+      if (remainingRoles.length) records[index] = { ...records[index], roles: remainingRoles };
+      else records.splice(index, 1);
+    } else {
+      records.splice(index, 1);
+    }
+    const saved = writeLocalWorkspace(workspace);
+    if (!saved.ok) return saved;
+    refreshSnapshotFromLocal();
+    renderPage();
+    return { ok: true };
+  }
+
+  function importLocalData(payload) {
+    const incoming = payload && typeof payload === "object"
+      ? (payload.records && typeof payload.records === "object" ? payload.records : payload)
+      : null;
+    if (!incoming) return { ok: false, error: "The selected file is not a valid JSON data export." };
+
+    const workspace = readLocalWorkspace();
+    const allowed = new Set(LOCAL_COLLECTIONS);
+    const nextRecords = {};
+    let imported = 0;
+
+    for (const key of Object.keys(incoming)) {
+      if (!allowed.has(key) || !Array.isArray(incoming[key])) continue;
+      nextRecords[key] = incoming[key].filter((row) => row && typeof row === "object").map((row) => ({
+        ...row,
+        id: row.id || validLocalId(),
+        local: true
+      }));
+      imported += nextRecords[key].length;
+    }
+
+    if (Array.isArray(incoming.developers) || Array.isArray(incoming.publishers)) {
+      const organizations = [...(nextRecords.organizations || workspace.records.organizations || [])];
+      for (const [key, role] of [["developers", "developer"], ["publishers", "publisher"]]) {
+        for (const row of incoming[key] || []) {
+          if (!row || typeof row !== "object") continue;
+          organizations.push({
+            ...row,
+            id: row.id || validLocalId(),
+            roles: [...new Set([...(Array.isArray(row.roles) ? row.roles : []), role])],
+            local: true
+          });
+          imported += 1;
+        }
+      }
+      nextRecords.organizations = organizations;
+      delete nextRecords.developers;
+      delete nextRecords.publishers;
+    }
+
+    if (!imported) return { ok: false, error: "No supported record collections were found in this JSON file." };
+    const mergedRecords = { ...workspace.records };
+    for (const [key, rows] of Object.entries(nextRecords)) {
+      const existing = Array.isArray(mergedRecords[key]) ? mergedRecords[key] : [];
+      const byId = new Map(existing.map((record) => [record.id, record]));
+      for (const row of rows) byId.set(row.id, row);
+      mergedRecords[key] = Array.from(byId.values());
+    }
+    workspace.records = mergedRecords;
+    const saved = writeLocalWorkspace(workspace);
+    if (!saved.ok) return saved;
+    refreshSnapshotFromLocal();
+    renderPage();
+    return { ok: true, imported };
+  }
+
+  function exportLocalData() {
+    const workspace = readLocalWorkspace();
+    return JSON.stringify({
+      application: "GAME INDUSTRY ATLAS",
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      records: workspace.records
+    }, null, 2);
+  }
+
+  window.GIAWorkspace = {
+    getSnapshot() { return snapshot; },
+    getLocalRecords(slug) {
+      const workspace = readLocalWorkspace();
+      const collection = collectionForSection(slug);
+      const rows = Array.isArray(workspace.records[collection]) ? workspace.records[collection] : [];
+      return slug === "developers"
+        ? rows.filter((record) => (record.roles || []).includes("developer"))
+        : slug === "publishers"
+          ? rows.filter((record) => (record.roles || []).includes("publisher"))
+          : rows;
+    },
+    addRecord: createLocalRecord,
+    updateRecord: updateLocalRecord,
+    deleteRecord: deleteLocalRecord,
+    importData: importLocalData,
+    exportData: exportLocalData,
+    clearLocalData() {
+      try {
+        localStorage.removeItem(LOCAL_WORKSPACE_KEY);
+        refreshSnapshotFromLocal();
+        renderPage();
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : "Local storage could not be cleared." };
+      }
+    }
+  };
 
   function parseRoute() {
     const raw = window.location.hash.slice(1) || "/";
@@ -300,7 +534,7 @@
           </div>
           <nav class="sidebar-nav" aria-label="Workspace sections">${navMarkup(active)}</nav>
           <div class="sidebar-foot">
-            <div class="demo-card"><div class="demo-head"><span class="demo-dot"></span> STATIC PREVIEW</div><p>The interface and map are available. Live catalogue data requires the separate API and database deployment.</p></div>
+            <div class="demo-card"><div class="demo-head"><span class="demo-dot"></span> LOCAL WORKSPACE</div><p>Records you add are saved on this device. Use JSON import and export to move data between installations. Shared live data needs a hosted backend.</p></div>
             <a class="repo-link" href="${REPO_URL}" target="_blank" rel="noreferrer">${icon("external")}<span>Open-source repository</span><span class="external">↗</span></a>
             <div class="sidebar-version">GIA · WORKSPACE 0.7.0</div>
           </div>
@@ -318,7 +552,13 @@
               <div class="search-results" id="search-results" role="listbox" aria-label="Search results"></div>
             </div>
             <div class="topbar-spacer"></div>
-            <div class="static-status"><span class="demo-dot"></span>Static preview</div>
+            <div class="snapshot-status" id="snapshot-status" title="The public data snapshot is refreshed by the scheduled publisher.">
+              <span class="snapshot-status-dot" aria-hidden="true"></span>
+              <span id="snapshot-status-label">Static snapshot</span>
+              <strong id="snapshot-status-time">Loading data status…</strong>
+            </div>
+            <button type="button" class="small-button snapshot-refresh-control" id="snapshot-refresh">Refresh data</button>
+            <button type="button" class="small-button desktop-update-check" id="desktop-update-check" hidden>Check for updates</button>
             <span class="topbar-separator"></span>
             <span class="topbar-project">OPEN DATA · SOURCE FIRST</span>
             <div class="avatar" aria-label="Game Industry Atlas">GIA</div>
@@ -346,8 +586,8 @@
   function sourceRows() {
     const sources = snapshot.sources?.length ? snapshot.sources : defaultSources;
     return sources.map((source) => {
-      const [label, klass] = statusLabel(source.status);
-      return `<div class="source-row"><div><div class="source-name">${escapeHtml(source.name)}</div><div class="source-type">${escapeHtml(source.category || source.connector || "")}</div></div><span class="source-state ${klass}">${label}</span></div>`;
+      const [status, klass] = source.local ? ["LOCAL ENTRY", "review"] : statusLabel(source.status);
+      return `<div class="source-row"><div><div class="source-name">${escapeHtml(source.name)}</div><div class="source-type">${escapeHtml(source.category || source.connector || "")}</div></div><span class="source-state ${klass}">${status}</span></div>`;
     }).join("");
   }
 
@@ -358,6 +598,8 @@
   function publicLocationCount(role = "all") {
     return (snapshot.mapLocations || []).filter((location) => {
       if (role !== "all" && !(location.roles || []).includes(role)) return false;
+      if (location.longitude === null || location.longitude === undefined || String(location.longitude).trim() === "") return false;
+      if (location.latitude === null || location.latitude === undefined || String(location.latitude).trim() === "") return false;
       const longitude = Number(location.longitude);
       const latitude = Number(location.latitude);
       return Number.isFinite(longitude) && longitude >= -180 && longitude <= 180
@@ -371,7 +613,7 @@
       <div class="map-stage ${large ? "large" : ""}">
         <div class="map-canvas" id="${id}" role="img" aria-label="Interactive world map showing public game industry locations"></div>
         <span class="map-corner-label">WORLD VIEW · WGS84</span>
-        <div class="map-overlay"><b>${count.toLocaleString("en-US")} verified locations</b>${count ? "Showing source-approved public locations from the selected snapshot layer." : "Basemap is interactive. No reviewed public coordinates match this layer yet."}</div>
+        <div class="map-overlay"><b>${count.toLocaleString("en-US")} locations on map</b>${count ? "Published public coordinates and device-local markers are shown together." : "The map is interactive. Public markers appear after location evidence is approved; local markers appear after you save coordinates."}</div>
         <div class="map-error" id="${id}-error" hidden>Map tiles could not be loaded. Navigation and the rest of the atlas are still available.</div>
       </div>`;
   }
@@ -379,15 +621,14 @@
     const organizations = snapshot.organizations?.length ?? 0;
     const games = snapshot.games?.length ?? 0;
     const countries = snapshot.countries?.length ?? 0;
-    const sourcesActive = (snapshot.sources || []).filter((source) => source.status === "active").length;
     return `
       <div class="page-stack">
-        ${pageHeader("GLOBAL GAMING INDUSTRY", "Industry overview", "A connected view of the companies, games, markets and people behind the global gaming industry.", '<span class="chip"><span class="chip-dot"></span> Static data snapshot</span><span class="chip warning"><span class="chip-dot"></span> No live API</span>')}
+        ${pageHeader("GLOBAL GAMING INDUSTRY", "Industry overview", "A connected view of the companies, games, markets and people behind the global gaming industry.", '<span class="chip"><span class="chip-dot"></span> Static public snapshot</span><span class="chip warning"><span class="chip-dot"></span> 30-minute publication cycle</span>')}
         <section class="metrics-grid">
-          ${metric("COMPANIES INDEXED", organizations ? organizations.toLocaleString("en-US") : "—", organizations ? "Records in static snapshot" : "Awaiting verified records", "building")}
-          ${metric("GAMES IN LIBRARY", games ? games.toLocaleString("en-US") : "—", games ? "Records in static snapshot" : "Catalogue import not active", "games")}
-          ${metric("COUNTRIES COVERED", countries ? countries.toLocaleString("en-US") : "—", countries ? "Reference records loaded" : "Geography data not loaded", "countries")}
-          ${metric("ACTIVE SOURCES", String(sourcesActive), sourcesActive ? "Enabled source connectors" : "No scheduled sources", "sources")}
+          ${metric("COMPANIES IN WORKSPACE", organizations ? organizations.toLocaleString("en-US") : "—", organizations ? "Published and local entries" : "Add a local record to begin", "building")}
+          ${metric("GAMES IN WORKSPACE", games ? games.toLocaleString("en-US") : "—", games ? "Published and local entries" : "Add a local game record to begin", "games")}
+          ${metric("COUNTRIES IN WORKSPACE", countries ? countries.toLocaleString("en-US") : "—", countries ? "Published and local entries" : "Add a country record to begin", "countries")}
+          ${metric("SOURCES LISTED", String((snapshot.sources || []).length), "Published and local registry entries", "sources")}
         </section>
 
         <section class="content-grid">
@@ -429,7 +670,7 @@
   function renderActivity(items) {
     if (!items.length) return '<div class="activity-empty"><strong>No activity recorded</strong></div>';
     return '<div class="source-list">' + items.map((item) => {
-      const [state, klass] = statusLabel(item.status);
+      const [state, klass] = item.local ? ["LOCAL NOTE", "review"] : statusLabel(item.status);
       return `<div class="source-row"><div><div class="source-name">${escapeHtml(item.source || item.connector || "Import run")}</div><div class="source-type">${escapeHtml(item.startedAt || item.createdAt || "Date not recorded")}</div></div><span class="source-state ${klass}">${state}</span></div>`;
     }).join("") + '</div>';
   }
@@ -458,22 +699,51 @@
       return [record.name, record.category, record.rights || "Not reviewed", record.lastSyncAt || "No sync", state];
     }
     if (slug === "data-activity") {
-      return [record.id || "Run", record.source || record.connector, record.startedAt || "Not recorded", String(record.recordsSeen ?? "—"), statusLabel(record.status)[0]];
+      return [record.id || "Run", record.source || record.connector, record.startedAt || "Not recorded", String(record.recordsSeen ?? "—"), record.local ? "LOCAL NOTE" : statusLabel(record.status)[0]];
     }
     return record.cells || [record.name || record.title || "Not disclosed", record.countryName || record.country || "—", record.status || "—", record.source || "—"];
   }
 
   function tableMarkup(config, rows, slug) {
     const filteredRows = rows.map((row) => recordCells(row, slug));
+    const localRows = rows.filter((row) => row.local).length;
+    const toolbar = `
+      <div class="directory-local-tools">
+        <span class="local-storage-note">LOCAL WORKSPACE · saved on this device</span>
+        <button class="small-button" type="button" data-local-add="${escapeHtml(slug)}">+ Add record</button>
+        <button class="small-button" type="button" data-local-import>Import JSON</button>
+        <button class="small-button" type="button" data-local-export>Export JSON</button>
+        <button class="small-button local-reset-button" type="button" data-local-reset>Clear local data</button>
+      </div>`;
     return `
-      <div class="directory-panel">
-        <div class="directory-head"><div><div class="directory-title">Records</div><div class="directory-count">${filteredRows.length.toLocaleString("en-US")} records in this snapshot</div></div></div>
+      <div class="directory-panel" data-directory="${escapeHtml(slug)}" data-columns="${escapeHtml(JSON.stringify(config.columns))}">
+        <div class="directory-head">
+          <div>
+            <div class="directory-title">Records</div>
+            <div class="directory-count">${filteredRows.length.toLocaleString("en-US")} records · ${localRows.toLocaleString("en-US")} saved locally</div>
+          </div>
+          ${toolbar}
+        </div>
         <div class="table-wrap">
           ${filteredRows.length ? `
-            <table class="data-table"><thead><tr>${config.columns.map((column) => '<th>' + escapeHtml(column) + '</th>').join("")}</tr></thead>
-            <tbody>${filteredRows.map((cells) => '<tr>' + config.columns.map((_, index) => '<td>' + escapeHtml(cells[index] ?? "Not disclosed") + '</td>').join("") + '</tr>').join("")}</tbody></table>
+            <table class="data-table">
+              <thead><tr>${config.columns.map((column) => '<th>' + escapeHtml(column) + '</th>').join("")}<th scope="col" data-no-export data-no-sort>Local actions</th></tr></thead>
+              <tbody>${rows.map((row, rowIndex) => {
+                const cells = filteredRows[rowIndex];
+                const actions = row.local
+                  ? '<button class="row-action" type="button" data-local-edit="' + escapeHtml(row.id) + '" data-local-section="' + escapeHtml(slug) + '">Edit</button><button class="row-action danger" type="button" data-local-delete="' + escapeHtml(row.id) + '" data-local-section="' + escapeHtml(slug) + '">Delete</button>'
+                  : '<span class="row-origin">Published</span>';
+                return '<tr data-record-id="' + escapeHtml(row.id || "") + '">' + config.columns.map((_, index) => '<td>' + escapeHtml(cells[index] ?? "Not disclosed") + '</td>').join("") + '<td class="table-actions" data-no-export>' + actions + '</td></tr>';
+              }).join("")}</tbody>
+            </table>
           ` : `
-            <div class="empty-state"><div class="empty-icon">${icon(config.icon)}</div><h3>${escapeHtml(config.emptyTitle)}</h3><p>${escapeHtml(config.emptyDescription)}</p><a href="${REPO_URL}/blob/main/docs/engineering/GITHUB_PAGES.md" target="_blank" rel="noreferrer">How the static preview works ↗</a></div>
+            <div class="empty-state">
+              <div class="empty-icon">${icon(config.icon)}</div>
+              <h3>${escapeHtml(config.emptyTitle)}</h3>
+              <p>${escapeHtml(config.emptyDescription)}</p>
+              <p class="local-empty-note">You can add your own records here. They are stored locally and are not published to the public database.</p>
+              <button class="small-button" type="button" data-local-add="${escapeHtml(slug)}">+ Add the first record</button>
+            </div>
           `}
         </div>
       </div>`;
@@ -490,7 +760,7 @@
           <option value="publisher" ${selected === "publisher" ? "selected" : ""}>Publishers</option>
         </select>
         <button class="small-button" id="map-reset" type="button">${icon("refresh")} Reset view</button>
-        <span class="panel-meta">${count.toLocaleString("en-US")} verified public locations in this layer</span>
+        <span class="panel-meta">${count.toLocaleString("en-US")} locations in this layer</span>
       </div>`;
   }
   function sectionPage(slug, params) {
@@ -505,16 +775,17 @@
       const countryCode = String(record.countryCode || record.countryIso2 || "").toUpperCase();
       return (!query || cells.includes(query)) && (!country || countryCode === country);
     });
-    const supportsFilters = ["developers", "publishers", "games", "countries", "cities"].includes(slug);
+    const supportsFilters = slug !== "explore";
+    const supportsCountryFilter = ["developers", "publishers", "games", "cities"].includes(slug);
     const action = slug === "explore"
       ? '<span class="chip"><span class="chip-dot"></span> MapLibre basemap</span>'
-      : '<span class="chip warning"><span class="chip-dot"></span> Static preview</span>';
+      : '<span class="chip warning"><span class="chip-dot"></span> Local workspace</span>';
 
     const mapMarkup = config.map ? renderMapFilter(params) + mapPanel("section-map", true, params.get("role") || "all") : "";
     const filterMarkup = supportsFilters ? `
       <form class="directory-tools" id="directory-filters">
         <input class="control-input" type="search" name="q" value="${escapeHtml(params.get("q") || "")}" placeholder="Search records…" aria-label="Search records">
-        <input class="control-input" style="min-width:100px;width:115px;flex:0 0 auto" name="country" value="${escapeHtml(country)}" maxlength="2" placeholder="Country code" aria-label="ISO country code">
+        ${supportsCountryFilter ? '<input class="control-input" style="min-width:100px;width:115px;flex:0 0 auto" name="country" value="' + escapeHtml(country) + '" maxlength="2" placeholder="Country code" aria-label="ISO country code">' : ""}
         <button class="small-button" type="submit">${icon("search")} Apply filters</button>
         <button class="small-button" type="button" id="clear-filters">Clear</button>
       </form>` : "";
@@ -524,12 +795,12 @@
         <div><div class="breadcrumb"><a href="#/">Overview</a><span>›</span><span>${escapeHtml(config.eyebrow)}</span></div>${pageHeader(config.eyebrow, config.title, config.description, action)}</div>
         <section class="info-grid">
           <article class="info-card"><div class="info-label">DATA SCOPE</div><p class="info-copy">${escapeHtml(config.scope)}</p></article>
-          <article class="info-card"><div class="info-label">PLANNED CAPABILITIES</div><div class="capability-list">${config.capabilities.map((value) => '<div class="capability">' + escapeHtml(value) + '</div>').join("")}</div></article>
+          <article class="info-card"><div class="info-label">MODULE FUNCTIONS</div><div class="capability-list">${config.capabilities.map((value) => '<div class="capability">' + escapeHtml(value) + '</div>').join("")}</div></article>
         </section>
         ${mapMarkup}
-        ${supportsFilters ? '<div class="directory-head"><div><div class="directory-title">Directory filters</div><div class="directory-count">Search and filter the available static snapshot records.</div></div>' + filterMarkup + '</div>' : ""}
-        ${slug === "data-sources" ? '<div class="notice-panel">' + icon("info") + '<span>Source status reflects the snapshot file only. A source must pass its policy and rights review before being enabled for ingestion or public display.</span></div>' : ""}
-        ${slug === "data-activity" ? renderActivity(snapshot.activity || []) : tableMarkup(config, filtered, slug)}
+        ${supportsFilters ? '<div class="directory-head"><div><div class="directory-title">Directory filters</div><div class="directory-count">Search and filter records from this device and the published snapshot.</div></div>' + filterMarkup + '</div>' : ""}
+        ${slug === "data-sources" ? '<div class="notice-panel">' + icon("info") + '<span>This registry combines published source metadata with entries saved locally on this device. A local status label does not activate a connector or approve provider rights.</span></div>' : ""}
+        ${slug === "explore" ? "" : tableMarkup(config, filtered, slug)}
       </div>`;
   }
 
@@ -567,6 +838,7 @@
     if (route.slug === "explore") bindMap("section-map", true, route.params.get("role") || "all");
     if (route.slug === "overview") bindMap("overview-map", false, "all");
     bindSection(route.slug);
+    syncSnapshotStatus();
   }
 
   function bindShell() {
@@ -672,7 +944,7 @@
         const locations = (snapshot.mapLocations || []).filter((location) => role === "all" || (location.roles || []).includes(role));
         const geojson = {
           type: "FeatureCollection",
-          features: locations.filter((location) => Number.isFinite(Number(location.longitude)) && Number.isFinite(Number(location.latitude)) && Number(location.longitude) >= -180 && Number(location.longitude) <= 180 && Number(location.latitude) >= -90 && Number(location.latitude) <= 90)
+          features: locations.filter((location) => location.longitude !== null && location.longitude !== undefined && String(location.longitude).trim() !== "" && location.latitude !== null && location.latitude !== undefined && String(location.latitude).trim() !== "" && Number.isFinite(Number(location.longitude)) && Number.isFinite(Number(location.latitude)) && Number(location.longitude) >= -180 && Number(location.longitude) <= 180 && Number(location.latitude) >= -90 && Number(location.latitude) <= 90)
             .map((location) => ({
               type: "Feature",
               geometry: { type: "Point", coordinates: [Number(location.longitude), Number(location.latitude)] },
@@ -766,25 +1038,95 @@
     }
   }
 
-  async function loadSnapshot() {
-    try {
-      const response = await fetch(DATA_URL, { cache: "no-cache", headers: { Accept: "application/json" } });
-      if (!response.ok) throw new Error("snapshot unavailable");
-      const data = await response.json();
-      if (data && data.schemaVersion === 1) {
-        snapshot = {
-          organizations: Array.isArray(data.organizations) ? data.organizations : [],
-          games: Array.isArray(data.games) ? data.games : [],
-          countries: Array.isArray(data.countries) ? data.countries : [],
-          cities: Array.isArray(data.cities) ? data.cities : [],
-          mapLocations: Array.isArray(data.mapLocations) ? data.mapLocations : [],
-          sources: Array.isArray(data.sources) ? data.sources : defaultSources,
-          activity: Array.isArray(data.activity) ? data.activity : []
-        };
-      }
-    } catch {
-      snapshot = { organizations: [], games: [], countries: [], cities: [], mapLocations: [], sources: defaultSources, activity: [] };
+  const SNAPSHOT_REFRESH_INTERVAL = 30 * 60 * 1000;
+  let snapshotRefreshInFlight = false;
+  let snapshotRefreshState = "loading";
+  let snapshotLastCheckedAt = null;
+
+  function normalizeSnapshot(data) {
+    if (!data || data.schemaVersion !== 1) throw new Error("Unsupported public snapshot schema.");
+    return {
+      ...data,
+      organizations: Array.isArray(data.organizations) ? data.organizations : [],
+      games: Array.isArray(data.games) ? data.games : [],
+      countries: Array.isArray(data.countries) ? data.countries : [],
+      cities: Array.isArray(data.cities) ? data.cities : [],
+      mapLocations: Array.isArray(data.mapLocations) ? data.mapLocations : [],
+      sources: Array.isArray(data.sources) ? data.sources : defaultSources,
+      activity: Array.isArray(data.activity) ? data.activity : []
+    };
+  }
+
+  function snapshotVersion(data) {
+    return String(data?.snapshotVersion || data?.generatedAt || data?.mode || "unknown");
+  }
+
+  function syncSnapshotStatus() {
+    const label = document.querySelector("#snapshot-status-label");
+    const time = document.querySelector("#snapshot-status-time");
+    const status = document.querySelector("#snapshot-status");
+    if (!label || !time || !status) return;
+
+    const published = baseSnapshot.mode === "static-published" && Boolean(baseSnapshot.generatedAt);
+    const date = baseSnapshot.generatedAt ? new Date(baseSnapshot.generatedAt) : null;
+    const validDate = date && Number.isFinite(date.getTime());
+    const truncated = Object.values(baseSnapshot.truncated || {}).some(Boolean);
+    label.textContent = published ? "PUBLIC DATA" : "PREVIEW DATA";
+    if (validDate) {
+      time.textContent = "Updated " + new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date)
+        + (truncated ? " · Partial catalogue" : "");
+      status.title = "Snapshot generated " + date.toISOString() + ". Scheduled publication interval: 30 minutes.";
+    } else {
+      time.textContent = "Awaiting first publication";
+      status.title = "This is the checked-in static preview. No generated database snapshot has been published yet.";
     }
+    status.dataset.state = snapshotRefreshState === "error" || truncated ? "warning" : snapshotRefreshState;
+    if (truncated) status.title += " One or more collections reached their export limit; see snapshot metadata for details.";
+    if (snapshotRefreshState === "error") status.title += " Latest refresh attempt failed; the last available snapshot is kept.";
+  }
+
+  function applySnapshot(data) {
+    baseSnapshot = normalizeSnapshot(data);
+    refreshSnapshotFromLocal();
+  }
+
+  async function refreshSnapshot({ initial = false } = {}) {
+    if (snapshotRefreshInFlight || document.querySelector(".local-record-dialog[open]")) return false;
+    snapshotRefreshInFlight = true;
+    try {
+      const response = await fetch(DATA_URL, {
+        cache: "no-store",
+        headers: { Accept: "application/json", "Cache-Control": "no-cache" }
+      });
+      if (!response.ok) throw new Error("Public snapshot request returned HTTP " + response.status + ".");
+      const incoming = normalizeSnapshot(await response.json());
+      const changed = snapshotVersion(incoming) !== snapshotVersion(baseSnapshot);
+      snapshotLastCheckedAt = new Date();
+      snapshotRefreshState = "current";
+      if (changed || initial) {
+        applySnapshot(incoming);
+        renderPage();
+      } else {
+        syncSnapshotStatus();
+      }
+      return true;
+    } catch (error) {
+      snapshotLastCheckedAt = new Date();
+      snapshotRefreshState = "error";
+      console.warn("The latest public snapshot could not be fetched; keeping the last available data.", error);
+      syncSnapshotStatus();
+      return false;
+    } finally {
+      snapshotRefreshInFlight = false;
+    }
+  }
+
+  async function loadSnapshot() {
+    const response = await fetch(DATA_URL, { cache: "no-store", headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error("snapshot unavailable");
+    applySnapshot(await response.json());
+    snapshotRefreshState = "current";
+    snapshotLastCheckedAt = new Date();
   }
 
   document.addEventListener("click", (event) => {
@@ -806,6 +1148,42 @@
     }
   });
 
+  document.addEventListener("click", async (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const button = target.closest("#snapshot-refresh");
+    if (!button) return;
+    button.disabled = true;
+    button.textContent = "Refreshing…";
+    await refreshSnapshot();
+    const currentButton = document.querySelector("#snapshot-refresh");
+    if (currentButton) {
+      currentButton.disabled = false;
+      currentButton.textContent = "Refresh data";
+    }
+  });
+
   window.addEventListener("hashchange", renderPage);
-  loadSnapshot().finally(renderPage);
+  loadSnapshot()
+    .catch((error) => {
+      snapshotRefreshState = "error";
+      console.warn("Public snapshot is not available; starting with an empty local workspace.", error);
+      baseSnapshot = {
+        organizations: [], games: [], countries: [], cities: [], mapLocations: [],
+        sources: defaultSources, activity: [], mode: "static-preview"
+      };
+      refreshSnapshotFromLocal();
+    })
+    .finally(() => {
+      renderPage();
+      window.setInterval(() => {
+        if (!document.hidden) void refreshSnapshot();
+      }, SNAPSHOT_REFRESH_INTERVAL);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && snapshotLastCheckedAt
+          && Date.now() - snapshotLastCheckedAt.getTime() >= SNAPSHOT_REFRESH_INTERVAL) {
+          void refreshSnapshot();
+        }
+      });
+    });
 })();
