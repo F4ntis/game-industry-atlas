@@ -1,6 +1,6 @@
 # GitHub Pages product and delivery plan
 
-**Status:** the static workspace has local catalogue operations, a redesigned black/white/red interface, a rights-aware snapshot exporter and a 30-minute publishing workflow. Actual public data refresh requires the repository `GIA_DATABASE_URL` secret. The signed in-app updater is implemented as a bootstrap release path, but its signing variable/secret must be configured before v0.2.0 can be published.  
+**Status:** the static workspace has local catalogue operations, a redesigned black/white/red interface, a rights-aware snapshot exporter and a 30-minute publishing workflow. Actual public data refresh requires the repository `GIA_DATABASE_URL` secret. The signed in-app updater is implemented as a bootstrap release path, but its signing variable/secret must be configured before v1.0.0 can be published.  
 **Decision:** GitHub Pages is the public static application and installable PWA. The existing Next.js application, PostgreSQL/PostGIS database and worker stay on server hosting.
 
 ## 1. Product goal
@@ -88,7 +88,7 @@ Provide two desktop entry points:
 - The installer uses a current-user install by default and installs the WebView2 runtime through its bootstrapper if needed.
 - Users download the latest `GAME-INDUSTRY-ATLAS-Setup.exe` from GitHub Releases and launch the app from the Windows Start menu.
 - The application contains the public static interface and the latest downloaded public snapshot; it does not bundle Next.js, PostgreSQL, credentials or workers.
-- The 0.2.0 bootstrap adds a signed Tauri updater. Users install that bootstrap once, then check, download and install subsequent signed versions inside the application. Versions 0.1.x do not contain the updater.
+- The 1.0.0 bootstrap adds a signed Tauri updater. Users install that bootstrap once, then check, download and install subsequent signed versions inside the application. Versions 0.1.x do not contain the updater.
 - Map styles/tiles and server-connected features still need internet access.
 
 **Browser PWA**
@@ -179,7 +179,7 @@ The release is complete only when:
 3. the PWA installs on desktop, refreshes the static snapshot on its 30-minute cycle and retains the last valid data offline;
 4. all protected capabilities are reachable through a real authenticated server workspace;
 5. no private data, secrets, unreviewed claims or disallowed assets are published;
-6. the Windows v0.2.0 bootstrap can install later signed updates from inside the application;
+6. the Windows v1.0.0 bootstrap can install later signed updates from inside the application;
 6. CI validates the exact artifact that is deployed.
 
 ## 10. Delivery phases
