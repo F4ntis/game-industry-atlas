@@ -144,7 +144,7 @@ def check_readme_visuals() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     for relative in README_ILLUSTRATIONS:
         path = ROOT / relative
-        if f"({relative})" not in readme:
+        if 'src="' + relative + '"' not in readme and f"({relative})" not in readme:
             fail(f"README.md: illustration is not embedded: {relative}")
         try:
             svg_root = ET.parse(path).getroot()
