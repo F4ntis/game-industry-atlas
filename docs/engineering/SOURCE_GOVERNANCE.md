@@ -61,15 +61,15 @@ Migration: `014_data_source_policy_governance.sql`.
 - `disabled`;
 - `legacy_backfill`.
 
-Each event stores the source ID, actor label, rationale, previous policy snapshot, next policy snapshot and event timestamp. A database trigger rejects updates and deletes.
+Each event stores the source ID, authenticated GitHub login, rationale, previous policy snapshot, next policy snapshot and event timestamp. A database trigger rejects updates and deletes.
 
 Existing source rows receive a `legacy_backfill` snapshot during migration. The actor is explicitly recorded as `migration:014`; the rationale states that the original registration identity and historical policy changes were not retained by the previous schema. The backfill does not change any source's current enabled or redistribution status.
 
-Actor labels are self-declared metadata. They are not authenticated user identities, and the shared `GIA_REVIEW_TOKEN` is not a role-based access-control system. A future identity/permissions milestone is still required for production multi-user governance.
+The server supplies the actor login from the authenticated GitHub session; the browser cannot choose the audit identity. Source registration, policy review and activation/deactivation require the `source_manager` role (or administrator access).
 
 ## Protected API
 
-All endpoints are served by `/api/source-governance` and require the server-side `GIA_REVIEW_TOKEN` (minimum 32 characters). Mutations require same-origin requests. Responses are marked `no-store`, request bodies are bounded, and detailed database errors are not returned.
+All endpoints are served by `/api/source-governance` and require an active GitHub OAuth session with the `source_manager` role (or administrator access). Mutations require same-origin requests. Responses are marked `no-store`, request bodies are bounded, and detailed database errors are not returned. Configure OAuth and the first administrator as described in [authentication and application access](AUTHENTICATION_AND_ACCESS.md).
 
 | Method | Operation | Purpose |
 |---|---|---|
