@@ -39,6 +39,12 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Prepare the bundled static workspace
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force site/assets | Out-Null
+          Copy-Item docs/product/assets/game-industry-atlas-logo.webp site/assets/logo.webp -Force
+          New-Item -ItemType File -Force site/.nojekyll | Out-Null
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
