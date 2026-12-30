@@ -34,9 +34,7 @@ async function main() {
   });
 
   try {
-    const schema = await pool.query<{
-      migrations_table: string | null;
-    }>(
+    const schema = await pool.query(
       "SELECT to_regclass('gia.schema_migrations')::text AS migrations_table",
     );
     if (!schema.rows[0]?.migrations_table) {
@@ -44,7 +42,7 @@ async function main() {
       return;
     }
 
-    const appliedRows = await pool.query<{ migration_id: string }>(
+    const appliedRows = await pool.query(
       "SELECT migration_id FROM gia.schema_migrations WHERE migration_id = ANY($1::text[])",
       [requiredMigrations],
     );
@@ -55,11 +53,7 @@ async function main() {
       return;
     }
 
-    const sourceResult = await pool.query<{
-      enabled: boolean;
-      redistribution_status: string;
-      policy_reviewed_at: Date | string | null;
-    }>(
+    const sourceResult = await pool.query(
       "SELECT enabled, redistribution_status, policy_reviewed_at " +
       "FROM gia.data_sources WHERE source_key = $1 LIMIT 1",
       ["wikidata-wdqs-v2"],
