@@ -46,6 +46,10 @@ A missing or unreviewed Steam mapping produces no price result. Do not insert gu
 
 The UI must keep a visible GG.deals attribution link on every view that displays price data. Product links use the GG.deals URL returned by the API; GIA does not turn these into direct retailer or keyshop links.
 
+## Desktop batch comparison
+
+The desktop Price intelligence view allows the user to select up to 10 catalogue games, including selections retained while paging through results. One request sends the selected GIA UUIDs to the existing `/api/desktop/prices` endpoint; the server still verifies every Steam app mapping and applies the same atomic provider usage limits. The client presents each selected title, current lowest official-retail price, historical retail low and validated GG.deals source link. Games without a returned price record are explicitly marked as unavailable; they are never assigned a zero price. Individual one-game lookups remain supported.
+
 ## Product separation
 
 GitHub Pages remains a static website. It does not receive or call the GG.deals key and does not embed live prices. The Tauri desktop app is a separate client which calls the separately deployed GIA backend. The backend owns provider credentials, database access, evidence checks, caching and price requests.
