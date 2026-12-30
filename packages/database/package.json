@@ -35,6 +35,10 @@
     "./newsroom-editorial": {
       "types": "./src/newsroom-editorial.ts",
       "default": "./src/newsroom-editorial.ts"
+    },
+    "./external-candidates": {
+      "types": "./src/external-candidates.ts",
+      "default": "./src/external-candidates.ts"
     }
   },
   "scripts": {
