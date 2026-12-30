@@ -15,6 +15,10 @@
     "./imports": {
       "types": "./src/import-candidates.ts",
       "default": "./src/import-candidates.ts"
+    },
+    "./operations": {
+      "types": "./src/operations.ts",
+      "default": "./src/operations.ts"
     }
   },
   "scripts": {
