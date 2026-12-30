@@ -99,6 +99,7 @@ const requiredDatabaseFiles = [
   "src/import-candidates.ts",
   "src/operations.ts",
   "src/profiles.ts",
+  "src/api-usage.ts",
   "src/country-reference.ts",
   "src/game-lineage.ts",
   "src/newsroom-editorial.ts",
@@ -125,6 +126,7 @@ const requiredDatabaseFiles = [
   "migrations/017_user_accounts_and_roles.sql",
   "migrations/018_news_editorial_actor_identity.sql",
   "migrations/019_wikidata_candidate_review_identity.sql",
+  "migrations/020_api_usage_buckets.sql",
   "src/external-candidates.ts",
   "src/external-publication.ts",
   "src/source-governance.ts",
@@ -393,7 +395,7 @@ const migrationDirectory = path.join(database, "migrations");
 if (fs.existsSync(migrationDirectory)) {
   const migrations = fs.readdirSync(migrationDirectory).filter((name) => name.endsWith(".sql")).sort();
   if (
-    migrations.length !== 19 ||
+    migrations.length !== 20 ||
     migrations[0] !== "001_core.sql" ||
     migrations[1] !== "002_industry_intelligence.sql" ||
     migrations[2] !== "003_source_import_candidates.sql" ||
@@ -412,9 +414,10 @@ if (fs.existsSync(migrationDirectory)) {
     migrations[15] !== "016_official_field_proposals.sql" ||
     migrations[16] !== "017_user_accounts_and_roles.sql" ||
     migrations[17] !== "018_news_editorial_actor_identity.sql" ||
-    migrations[18] !== "019_wikidata_candidate_review_identity.sql"
+    migrations[18] !== "019_wikidata_candidate_review_identity.sql" ||
+    migrations[19] !== "020_api_usage_buckets.sql"
   ) {
-    errors.push("Expected exactly nineteen ordered foundation SQL migrations");
+    errors.push("Expected exactly twenty ordered foundation SQL migrations");
   }
   for (const name of migrations) {
     if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(name)) errors.push("Invalid migration filename: " + name);
