@@ -976,18 +976,21 @@ try {
   assert.equal(gameProfile.developersAndPublishers.length, 1);
   assert.equal(gameProfile.releases.length, 1);
   assert.equal(gameProfile.franchises.length, 1);
-  assert.equal(gameProfile.lineage.length, 2, "Only approved relations with rights-cleared evidence should be shown");
-  const sequelRelation = gameProfile.lineage.find((relation) => relation.relationKind === "sequel");
+  assert.equal(gameProfile.lineage.length, 3, "Only approved relations with rights-cleared evidence should be shown");
+  const sequelRelation = gameProfile.lineage.find((relation) => relation.relationKind === "sequel" && relation.direction === "outgoing");
+  const importedIncomingSequel = gameProfile.lineage.find((relation) => relation.relationKind === "sequel" && relation.direction === "incoming");
   const prequelRelation = gameProfile.lineage.find((relation) => relation.relationKind === "prequel");
   assert.equal(sequelRelation?.relatedGameTitle, "Synthetic CI Sequel");
   assert.equal(sequelRelation?.direction, "outgoing");
   assert.equal(sequelRelation?.source.sourceName, "CI Game Lineage Source");
+  assert.equal(importedIncomingSequel?.relatedGameTitle, "Synthetic CI Sequel");
 
   const sequelProfile = await getGameProfile("synthetic-ci-sequel", client);
   assert.ok(sequelProfile, "Related sequel profile should resolve");
-  assert.equal(sequelProfile.lineage.length, 2, "Incoming relationships should appear on the target profile");
+  assert.equal(sequelProfile.lineage.length, 3, "Incoming and outgoing approved relationships should appear on both profiles");
   assert.ok(sequelProfile.lineage.every((relation) => relation.relatedGameTitle === "Synthetic CI Game"));
-  assert.ok(sequelProfile.lineage.every((relation) => relation.direction === "incoming"));
+  assert.equal(sequelProfile.lineage.filter((relation) => relation.direction === "incoming").length, 2);
+  assert.equal(sequelProfile.lineage.filter((relation) => relation.direction === "outgoing").length, 1);
 
   const overviewMetrics = await (await import("../src/operations.ts")).getIndustryOverviewMetrics(client);
   assert.equal(overviewMetrics.organizationsIndexed, 2, "The original studio and newly published minimal studio should be indexed");
