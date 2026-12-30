@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildCatalogueParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,safeExternalUrl,safeGgDealsUrl} from "../ui/core.js";
+import {buildCatalogueParams,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,safeExternalUrl,safeGgDealsUrl} from "../ui/core.js";
 
 test("normalizes secure backend URLs and removes trailing slashes",()=>{
   assert.equal(normalizeBackendUrl(" https://api.example.com/ "),"https://api.example.com");
@@ -62,4 +62,24 @@ test("latest request gate prevents stale responses from replacing newer results"
   assert.equal(gate.isCurrent(second),true);
   gate.invalidate();
   assert.equal(gate.isCurrent(second),false);
+});
+
+test("builds a deduplicated batch price lookup for up to ten catalogue games",()=>{
+  const ids=[
+    "123e4567-e89b-42d3-a456-426614174000",
+    "123e4567-e89b-42d3-a456-426614174001",
+    "123e4567-e89b-42d3-a456-426614174000"
+  ];
+  const params=buildPriceLookupParams(ids,"PL");
+  assert.equal(params.get("gameIds"),"123e4567-e89b-42d3-a456-426614174000,123e4567-e89b-42d3-a456-426614174001");
+  assert.equal(params.get("region"),"pl");
+});
+test("rejects empty, invalid or over-limit batch price lookups",()=>{
+  assert.throws(()=>buildPriceLookupParams([]),/between 1 and 10/);
+  assert.throws(()=>buildPriceLookupParams(["not-a-uuid"]),/between 1 and 10/);
+  const ids=Array.from({length:11},(_,i)=>"123e4567-e89b-42d3-a456-"+String(426614174000+i));
+  assert.throws(()=>buildPriceLookupParams(ids),/between 1 and 10/);
+});
+test("rejects unsupported price regions",()=>{
+  assert.throws(()=>buildPriceLookupParams(["123e4567-e89b-42d3-a456-426614174000"],"xx"),/region is not supported/);
 });
