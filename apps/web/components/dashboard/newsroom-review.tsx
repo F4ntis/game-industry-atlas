@@ -108,6 +108,7 @@ export function NewsroomReview() {
   const [evidenceQuery, setEvidenceQuery] = useState("");
   const [evidenceResults, setEvidenceResults] = useState<EvidenceOption[]>([]);
   const [selectedEvidence, setSelectedEvidence] = useState<EvidenceOption | null>(null);
+  const [evidenceRecordId, setEvidenceRecordId] = useState("");
   const [gameQuery, setGameQuery] = useState("");
   const [gameResults, setGameResults] = useState<GameOption[]>([]);
   const [selectedGame, setSelectedGame] = useState<GameOption | null>(null);
@@ -156,6 +157,7 @@ export function NewsroomReview() {
     setEvidenceQuery("");
     setEvidenceResults([]);
     setSelectedEvidence(null);
+    setEvidenceRecordId("");
     setGameQuery("");
     setGameResults([]);
     setSelectedGame(null);
@@ -259,6 +261,7 @@ export function NewsroomReview() {
       setEvidenceQuery("");
       setEvidenceResults([]);
       setSelectedEvidence(null);
+      setEvidenceRecordId("");
       setGameQuery("");
       setGameResults([]);
       setSelectedGame(null);
