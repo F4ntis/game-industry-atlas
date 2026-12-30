@@ -352,6 +352,7 @@ try {
     candidateLookup.rows[0].id,
     {
       reviewStatus: "approved",
+      reviewerLabel: "ci-wikidata-reviewer",
       reviewNote: "CI reviewer decision",
       resolvedOrganizationUnitId: studioId,
     },
