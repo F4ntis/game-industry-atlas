@@ -693,13 +693,15 @@ document.addEventListener("click",async event=>{
     if (action.dataset.action==="run-diagnostics") {
       try {
         state.backendUrl=normalizeBackendUrl(document.getElementById("backend-url")?.value);
+        const pending=checkConnection();
         render();
-        await checkConnection();
+        await pending;
       } catch(error) {
         state.health=null;
         state.connectionError=error.message||"Invalid backend address.";
         state.healthCheckedAt=new Date().toISOString();
         state.healthLatencyMs=null;
+        state.healthStatusCode=null;
         setConnectionStatus("offline","Connection failed","Check backend settings");
       }
       render();
@@ -707,8 +709,9 @@ document.addEventListener("click",async event=>{
     if (action.dataset.action==="test-connection") {
       try {
         state.backendUrl=normalizeBackendUrl(document.getElementById("backend-url")?.value);
+        const pending=checkConnection();
         render();
-        const ok=await checkConnection();
+        const ok=await pending;
         render();
         const target=document.getElementById("settings-message");
         if (target) target.innerHTML=ok
@@ -716,6 +719,10 @@ document.addEventListener("click",async event=>{
           : '<div class="notice error">'+escapeHtml(state.connectionError||"Connection failed.")+'</div>';
       } catch(error) {
         state.connectionError=error.message||"Invalid backend address.";
+        state.health=null;
+        state.healthCheckedAt=new Date().toISOString();
+        state.healthLatencyMs=null;
+        state.healthStatusCode=null;
         render();
         const target=document.getElementById("settings-message");
         if (target) target.innerHTML='<div class="notice error">'+escapeHtml(error.message)+'</div>';
