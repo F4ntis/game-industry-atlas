@@ -95,7 +95,7 @@ export function SectionPage({
           <p className="mt-3 text-[11px] leading-relaxed text-zinc-300">{config.dataScope}</p>
         </div>
         <div className="rounded-xl border border-white/[0.07] bg-[#101013] p-4 sm:col-span-2">
-          <div className="text-[9px] font-semibold tracking-[0.14em] text-zinc-600">PLANNED CAPABILITIES</div>
+          <div className="text-[9px] font-semibold tracking-[0.14em] text-zinc-600">IN THIS MODULE</div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {config.capabilities.map((capability) => (
               <div key={capability} className="flex items-start gap-2 text-[10px] leading-relaxed text-zinc-400">
