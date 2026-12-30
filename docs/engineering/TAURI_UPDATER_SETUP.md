@@ -41,7 +41,7 @@ After the public variable and private secret have been configured, publish the u
 
 `desktop-v1.0.0`
 
-Install the **0.2.0** Windows setup once using the regular installer. This is the last version that needs a manual setup download for normal updates. Afterward, later signed releases can be checked and installed from inside the application.
+Install the **1.0.0** Windows setup once using the regular installer. This is the last version that needs a manual setup download for normal updates. Afterward, later signed releases can be checked and installed from inside the application.
 
 The release workflow fails deliberately when either signing value is missing. It does not publish unsigned updater artifacts.
 
