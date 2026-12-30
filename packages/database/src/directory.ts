@@ -114,9 +114,17 @@ export async function listOrganizations(
     "  SELECT 1",
     "  FROM gia.organization_locations filter_location",
     "  JOIN gia.cities filter_city ON filter_city.id = filter_location.city_id",
+    "  JOIN gia.evidence_records filter_evidence ON filter_evidence.id = filter_location.evidence_record_id",
+    "  JOIN gia.data_sources filter_source ON filter_source.id = filter_evidence.source_id",
     "  WHERE filter_location.organization_unit_id = organization.id",
-    "    AND filter_location.is_public = true",
-    "    AND filter_city.country_code = $2",
+    "    AND filter_location.is_public = true AND filter_location.coordinates IS NOT NULL",
+    "    AND filter_location.coordinate_precision <> 'unknown' AND filter_city.country_code = $2",
+    "    AND filter_evidence.rights_status = 'allowed' AND filter_source.redistribution_status = 'allowed'",
+    "    AND (filter_source.attribution_required = false OR NULLIF(trim(filter_source.attribution_text), '') IS NOT NULL)",
+    "    AND EXISTS (SELECT 1 FROM gia.field_evidence filter_field",
+    "      WHERE filter_field.entity_kind = 'location' AND filter_field.entity_id = filter_location.id",
+    "      AND filter_field.field_path = 'coordinates' AND filter_field.evidence_record_id = filter_evidence.id",
+    "      AND filter_field.review_status = 'approved')",
     "))",
     "AND ($3::text IS NULL OR position(lower($3) in lower(organization.display_name)) > 0",
     "  OR position(lower($3) in lower(COALESCE(legal_entity.legal_name, ''))) > 0)",
@@ -151,9 +159,12 @@ export async function listOrganizations(
     "ARRAY(SELECT organization_role.role FROM gia.organization_roles organization_role " +
     "  WHERE organization_role.organization_unit_id = organization.id ORDER BY organization_role.role) AS roles, " +
     "public_location.city_name, public_location.country_code, public_location.country_name, " +
-    "(SELECT max(evidence.reviewed_at) FROM gia.field_evidence evidence " +
-    "  WHERE evidence.entity_kind = 'organization_unit' " +
-    "    AND evidence.entity_id = organization.id AND evidence.review_status = 'approved') AS last_verified_at " +
+    "(SELECT max(field.reviewed_at) FROM gia.field_evidence field " +
+    "  JOIN gia.evidence_records verified_evidence ON verified_evidence.id = field.evidence_record_id " +
+    "  JOIN gia.data_sources verified_source ON verified_source.id = verified_evidence.source_id " +
+    "  WHERE field.entity_kind = 'organization_unit' AND field.entity_id = organization.id " +
+    "    AND field.review_status = 'approved' AND verified_evidence.rights_status = 'allowed' " +
+    "    AND verified_source.redistribution_status = 'allowed') AS last_verified_at " +
     "FROM gia.organization_units organization " +
     "LEFT JOIN gia.legal_entities legal_entity ON legal_entity.id = organization.legal_entity_id " +
     "LEFT JOIN LATERAL (" +
@@ -161,7 +172,16 @@ export async function listOrganizations(
     "  FROM gia.organization_locations location " +
     "  LEFT JOIN gia.cities city ON city.id = location.city_id " +
     "  LEFT JOIN gia.countries country ON country.iso_alpha2 = city.country_code " +
+    "  JOIN gia.evidence_records location_evidence ON location_evidence.id = location.evidence_record_id " +
+    "  JOIN gia.data_sources location_source ON location_source.id = location_evidence.source_id " +
     "  WHERE location.organization_unit_id = organization.id AND location.is_public = true " +
+    "    AND location.coordinates IS NOT NULL AND location.coordinate_precision <> 'unknown' " +
+    "    AND location_evidence.rights_status = 'allowed' AND location_source.redistribution_status = 'allowed' " +
+    "    AND (location_source.attribution_required = false OR NULLIF(trim(location_source.attribution_text), '') IS NOT NULL) " +
+    "    AND EXISTS (SELECT 1 FROM gia.field_evidence location_field " +
+    "      WHERE location_field.entity_kind = 'location' AND location_field.entity_id = location.id " +
+    "      AND location_field.field_path = 'coordinates' AND location_field.evidence_record_id = location_evidence.id " +
+    "      AND location_field.review_status = 'approved') " +
     "  ORDER BY location.is_primary DESC, location.created_at DESC LIMIT 1" +
     ") public_location ON true " +
     "WHERE " + whereSql +
@@ -202,16 +222,25 @@ export async function listGames(
     "($1::text IS NULL OR game.development_status = $1)",
     "AND ($2::varchar IS NULL OR EXISTS (",
     "  SELECT 1 FROM gia.game_releases country_release",
+    "  JOIN gia.evidence_records country_evidence ON country_evidence.id = country_release.source_evidence_id",
+    "  JOIN gia.data_sources country_source ON country_source.id = country_evidence.source_id",
     "  WHERE country_release.game_id = game.id AND country_release.region_country_code = $2",
+    "    AND country_evidence.rights_status = 'allowed' AND country_source.redistribution_status = 'allowed'",
     "))",
     "AND ($3::text IS NULL OR EXISTS (",
     "  SELECT 1 FROM gia.game_releases platform_release",
     "  JOIN gia.platforms platform ON platform.id = platform_release.platform_id",
+    "  JOIN gia.evidence_records platform_evidence ON platform_evidence.id = platform_release.source_evidence_id",
+    "  JOIN gia.data_sources platform_source ON platform_source.id = platform_evidence.source_id",
     "  WHERE platform_release.game_id = game.id AND platform.platform_key = $3",
+    "    AND platform_evidence.rights_status = 'allowed' AND platform_source.redistribution_status = 'allowed'",
     "))",
     "AND ($4::text IS NULL OR position(lower($4) in lower(game.canonical_title)) > 0",
     "  OR EXISTS (SELECT 1 FROM gia.game_aliases alias",
-    "    WHERE alias.game_id = game.id AND position(lower($4) in lower(alias.alias)) > 0))",
+    "    JOIN gia.evidence_records alias_evidence ON alias_evidence.id = alias.source_evidence_id",
+    "    JOIN gia.data_sources alias_source ON alias_source.id = alias_evidence.source_id",
+    "    WHERE alias.game_id = game.id AND position(lower($4) in lower(alias.alias)) > 0",
+    "      AND alias_evidence.rights_status = 'allowed' AND alias_source.redistribution_status = 'allowed'))",
   ].join("\n");
   const values = [status, countryCode, platformKey, query];
 
@@ -239,25 +268,41 @@ export async function listGames(
     "COALESCE((SELECT jsonb_agg(jsonb_build_object('id', organization.id, 'name', organization.display_name) " +
     "  ORDER BY lower(organization.display_name)) " +
     "  FROM gia.game_organization_roles credit " +
+    "  JOIN gia.evidence_records credit_evidence ON credit_evidence.id = credit.source_evidence_id " +
+    "  JOIN gia.data_sources credit_source ON credit_source.id = credit_evidence.source_id " +
     "  JOIN gia.organization_units organization ON organization.id = credit.organization_unit_id " +
-    "  WHERE credit.game_id = game.id AND credit.role IN ('developer', 'co_developer')), '[]'::jsonb) AS developers, " +
+    "  WHERE credit.game_id = game.id AND credit.role IN ('developer', 'co_developer') " +
+    "    AND credit_evidence.rights_status = 'allowed' AND credit_source.redistribution_status = 'allowed'), '[]'::jsonb) AS developers, " +
     "COALESCE((SELECT jsonb_agg(jsonb_build_object('id', organization.id, 'name', organization.display_name) " +
     "  ORDER BY lower(organization.display_name)) " +
     "  FROM gia.game_organization_roles credit " +
     "  JOIN gia.organization_units organization ON organization.id = credit.organization_unit_id " +
-    "  WHERE credit.game_id = game.id AND credit.role = 'publisher'), '[]'::jsonb) AS publishers, " +
+    "  WHERE credit.game_id = game.id AND credit.role = 'publisher' " +
+    "    AND credit_evidence.rights_status = 'allowed' AND credit_source.redistribution_status = 'allowed'), '[]'::jsonb) AS publishers, " +
     "ARRAY(SELECT DISTINCT platform.display_name " +
     "  FROM gia.game_releases release " +
     "  JOIN gia.platforms platform ON platform.id = release.platform_id " +
-    "  WHERE release.game_id = game.id ORDER BY platform.display_name) AS platforms, " +
+    "  JOIN gia.evidence_records release_evidence ON release_evidence.id = release.source_evidence_id " +
+    "  JOIN gia.data_sources release_source ON release_source.id = release_evidence.source_id " +
+    "  WHERE release.game_id = game.id AND release_evidence.rights_status = 'allowed' " +
+    "    AND release_source.redistribution_status = 'allowed' ORDER BY platform.display_name) AS platforms, " +
     "(SELECT min(release.release_date) FROM gia.game_releases release " +
-    "  WHERE release.game_id = game.id AND release.release_status = 'released') AS first_release_date, " +
+    "  JOIN gia.evidence_records release_evidence ON release_evidence.id = release.source_evidence_id " +
+    "  JOIN gia.data_sources release_source ON release_source.id = release_evidence.source_id " +
+    "  WHERE release.game_id = game.id AND release.release_status = 'released' " +
+    "    AND release_evidence.rights_status = 'allowed' AND release_source.redistribution_status = 'allowed') AS first_release_date, " +
     "(SELECT min(release.release_date) FROM gia.game_releases release " +
+    "  JOIN gia.evidence_records release_evidence ON release_evidence.id = release.source_evidence_id " +
+    "  JOIN gia.data_sources release_source ON release_source.id = release_evidence.source_id " +
     "  WHERE release.game_id = game.id AND release.release_date >= CURRENT_DATE " +
-    "    AND release.release_status IN ('announced', 'confirmed', 'delayed')) AS next_release_date, " +
-    "(SELECT max(evidence.reviewed_at) FROM gia.field_evidence evidence " +
-    "  WHERE evidence.entity_kind = 'game' AND evidence.entity_id = game.id " +
-    "    AND evidence.review_status = 'approved') AS last_verified_at " +
+    "    AND release.release_status IN ('announced', 'confirmed', 'delayed') " +
+    "    AND release_evidence.rights_status = 'allowed' AND release_source.redistribution_status = 'allowed') AS next_release_date, " +
+    "(SELECT max(field.reviewed_at) FROM gia.field_evidence field " +
+    "  JOIN gia.evidence_records verified_evidence ON verified_evidence.id = field.evidence_record_id " +
+    "  JOIN gia.data_sources verified_source ON verified_source.id = verified_evidence.source_id " +
+    "  WHERE field.entity_kind = 'game' AND field.entity_id = game.id " +
+    "    AND field.review_status = 'approved' AND verified_evidence.rights_status = 'allowed' " +
+    "    AND verified_source.redistribution_status = 'allowed') AS last_verified_at " +
     "FROM gia.games game WHERE " + whereSql +
     " ORDER BY lower(game.canonical_title), game.id LIMIT $5 OFFSET $6",
     [...values, pagination.pageSize, pagination.offset],
