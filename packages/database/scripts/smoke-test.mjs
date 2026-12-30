@@ -565,11 +565,7 @@ try {
   assert.equal(importedBatch.duplicates, 2);
   assert.equal(importedBatch.invalid, 1);
 
-  const batchAudit = await client.query<{
-    row_status: string;
-    relation_id: string | null;
-    issue_code: string | null;
-  }>(
+  const batchAudit = await client.query(
     "SELECT row_status, relation_id::text, issue_code FROM gia.game_lineage_import_rows " +
     "WHERE batch_id = $1::uuid ORDER BY row_number",
     [importedBatch.batchId],
@@ -577,13 +573,7 @@ try {
   assert.deepEqual(batchAudit.rows.map((row) => row.row_status), ["created", "duplicate", "invalid", "duplicate"]);
   assert.ok(batchAudit.rows[0]?.relation_id, "A created import row must link to its pending relation.");
 
-  const batchMetadata = await client.query<{
-    submitted_by_label: string;
-    row_count: number;
-    created_count: number;
-    duplicate_count: number;
-    invalid_count: number;
-  }>(
+  const batchMetadata = await client.query(
     "SELECT submitted_by_label, row_count, created_count, duplicate_count, invalid_count " +
     "FROM gia.game_lineage_import_batches WHERE id = $1::uuid",
     [importedBatch.batchId],
@@ -612,7 +602,7 @@ try {
     reviewNote: "Approved after checking the linked source evidence.",
   });
   assert.equal(approvedImported.reviewStatus, "approved");
-  const reviewerAttribution = await client.query<{ reviewed_by_label: string }>(
+  const reviewerAttribution = await client.query(
     "SELECT reviewed_by_label FROM gia.game_lineage_relations WHERE id = $1::uuid",
     [importedRelationId],
   );
