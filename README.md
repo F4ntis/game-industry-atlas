@@ -32,6 +32,7 @@ Implemented:
 - source-gated franchise graph, release calendar, awards archive, storefront terms, financial observations, listed securities, published newsroom, game updates and monthly report archive;
 - organization and game detail profiles linked from directory rows, with source evidence, credits, releases, franchises, approved sequel/prequel/remake/remaster lineage and city-level public locations;
 - protected game-lineage review page with game/evidence search, pending moderation and source-rights approval checks;
+- protected JSON bulk import for up to 250 evidence-backed game relationships, with preview, duplicate/invalid-row reporting, batch audit records and pending-only staging;
 - country/city reference statistics use the map's same evidence and redistribution gates for public locations;
 - PostgreSQL-backed source registry and ingestion activity dashboard, with read-only APIs and sensitive diagnostic fields excluded;
 - Industry intelligence query services keep measurement types, market-feed timing and source/licence requirements explicit;
@@ -45,7 +46,7 @@ Implemented:
 - separate transactional publication of approved candidates, with rights checks, Wikidata identifier linking, minimal canonical organization creation and an audit trail;
 - optional, source-approved ISO country reference import from a pinned MIT dataset, with versioned evidence, field provenance and safe repeat imports.
 
-Not yet implemented: verified game imports, official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, additional connector scheduling, full user accounts and role management, attributable reviewer identities, bulk game-lineage import, scheduled newsroom collectors, automated monthly report generation and production backups.
+Not yet implemented: verified game imports, official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, additional connector scheduling, full user accounts and role management, attributable reviewer identities, scheduled newsroom collectors, automated monthly report generation and production backups.
 
 ## Run locally
 
