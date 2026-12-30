@@ -30,7 +30,7 @@ Evidence must meet every requirement:
 - source redistribution is `allowed`;
 - required attribution text is present when the source requires it.
 
-An IGDB `reputable_secondary` evidence record is deliberately rejected. Conditional or unknown evidence, disabled sources and sources still awaiting policy review cannot establish a canonical link.
+An IGDB `reputable_secondary` evidence record is deliberately rejected. Conditional or unknown evidence, disabled sources and sources still awaiting policy review cannot establish a canonical link. The candidate's own IGDB source is also re-checked at link time and must remain enabled, policy-reviewed, attribution-complete and explicitly `allowed`; if an operator disables it or changes its rights status, linking stops.
 
 The selected evidence must actually verify that the exact IGDB identifier belongs to the selected canonical record. A name similarity or a matching title alone is not sufficient.
 
