@@ -110,9 +110,17 @@ try {
   assert.equal(reviewedGovernedSource.rows[0]?.attribution_text, "Synthetic CI attribution text.");
 
   await assert.rejects(
-    () => setDataSourceEnabledOnClient(client, governedSource.id, true, "CI source operator", "Attempt activation with missing mandatory attribution."),
-    (error) => error instanceof SourceGovernanceError && error.code === "source_policy_blocked",
-    "Missing required attribution must block activation.",
+    () => reviewDataSourcePolicyOnClient(client, governedSource.id, {
+      redistributionStatus: "allowed",
+      termsUrl: "https://source.example.invalid/terms",
+      licenseName: "Synthetic fixture policy",
+      licenseUrl: null,
+      rawRetentionMode: "hash_only",
+      attributionRequired: true,
+      attributionText: null,
+    }, "CI policy reviewer", "Try to save a policy that requires attribution without supplying its wording."),
+    (error) => error instanceof SourceGovernanceError && error.code === "invalid_request",
+    "A policy that requires attribution must include its attribution text.",
   );
   await setDataSourceEnabledOnClient(client, governedSource.id, true, "CI source operator", "Enable the source after the reviewed test policy and attribution were recorded.");
   const activeGovernedSource = await client.query(
