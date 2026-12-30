@@ -2,6 +2,23 @@
 
 All notable project changes are recorded here. This project follows Keep a Changelog conventions where practical.
 
+## [0.8.0] - 2026-12-30
+
+### Added
+- PostgreSQL source-import candidate inbox with QID/evidence references, first/last-seen ingestion runs and review-decision preservation.
+- Wikidata WDQS v2 discovery worker for video game developers and publishers.
+- QID cursor pagination, bounded retries, conservative inter-page pacing, deterministic normalization and preview/stage CLI modes.
+- Worker unit tests and transactional PostgreSQL coverage for candidate insertion, pending refresh and approved-decision preservation.
+- Engineering guide and ADR-0006 for the Wikidata discovery inbox.
+
+### Changed
+- Root workspace typecheck now includes the worker and exposes Wikidata preview/stage/test commands.
+- GitHub Actions validates worker sources and candidate-inbox migrations.
+
+### Data quality
+- Discovery results remain pending candidates; no canonical organizations, locations or public map points are created automatically.
+- Raw WDQS response payloads are not retained.
+
 ## [0.7.0] - 2026-12-30
 
 ### Added

@@ -26,7 +26,7 @@ Important facts must link to source evidence. When a provider forbids storing ra
 
 | Source category | Policy |
 |---|---|
-| Wikidata | Respect CC0 and preserve source identifiers for provenance. |
+| Wikidata | Structured Wikidata data is CC0 1.0. The discovery worker uses the WDQS v2 endpoint, stores QIDs, canonical entity URLs, observation/evidence metadata and a normalized candidate hash, and does not retain raw query responses. New organization records remain in a review inbox; CC0 licensing does not guarantee factual accuracy or imply endorsement. Respect endpoint usage guidance and the project's conservative request pacing. |
 | OpenStreetMap | Follow ODbL attribution and database share-alike requirements where applicable; use a tile provider whose usage policy supports the application scale. |
 | OpenFreeMap / OpenMapTiles | The current map uses the public OpenFreeMap style/tiles. Display `OpenFreeMap © OpenMapTiles · Data from OpenStreetMap`; re-check current Terms of Service, attribution and no-SLA status before production. Map tiles remain third-party content, not part of the application-code licence. |
 | MapLibre GL JS | Runtime map renderer is pinned to 6.23.1 and is licensed under BSD-3-Clause; preserve the dependency's licence and notices. |

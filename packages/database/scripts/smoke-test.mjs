@@ -37,8 +37,8 @@ try {
   );
   assert.deepEqual(
     migrations.rows.map((row) => row.migration_id),
-    ["001_core.sql", "002_industry_intelligence.sql"],
-    "Both core and intelligence migrations must be applied",
+    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql"],
+    "Core, intelligence and source-import migrations must be applied",
   );
 
   const countryId = await insertId(
@@ -56,6 +56,12 @@ try {
     "INSERT INTO gia.evidence_records (source_id, evidence_url, evidence_kind, rights_status, factual_note) " +
     "VALUES ($1, 'https://example.invalid/synthetic-source', 'manual_review', 'allowed', " +
     "'Temporary CI-only test evidence') RETURNING id",
+    [sourceId],
+  );
+
+  const ingestionRunId = await insertId(
+    "INSERT INTO gia.data_ingestion_runs (source_id, connector_key, run_kind, status, started_at) " +
+    "VALUES ($1, 'ci.wikidata', 'manual', 'running', now()) RETURNING id",
     [sourceId],
   );
 
@@ -77,6 +83,80 @@ try {
     "VALUES ($1, 'Synthetic Test Studio', 'studio', 'active') RETURNING id",
     [legalEntityId],
   );
+
+  const { stageImportCandidatesOnClient } = await import("../src/import-candidates.ts");
+  const wikidataCandidate = {
+    sourceExternalId: "Q90000001",
+    sourceUrl: "https://www.wikidata.org/entity/Q90000001",
+    canonicalName: "Synthetic Wikidata Candidate",
+    candidateRoles: ["developer", "publisher"],
+    candidateData: { countryIso2: "PL", countryName: "Poland", inceptionDate: "2012-04-03" },
+    candidateSha256: "a".repeat(64),
+  };
+  const firstStage = await stageImportCandidatesOnClient(
+    client, sourceId, ingestionRunId, [wikidataCandidate],
+  );
+  assert.deepEqual(firstStage, { inserted: 1, refreshed: 0, preservedReviewed: 0 });
+
+  const candidateLookup = await client.query(
+    "SELECT id, review_status FROM gia.source_import_candidates " +
+    "WHERE source_id = $1 AND source_external_id = $2",
+    [sourceId, wikidataCandidate.sourceExternalId],
+  );
+  assert.equal(candidateLookup.rows.length, 1);
+  assert.equal(candidateLookup.rows[0].review_status, "pending");
+
+  await client.query(
+    "UPDATE gia.source_import_candidates SET review_status = 'approved', reviewed_at = now(), " +
+    "review_note = 'CI reviewer decision', resolved_organization_unit_id = $2 WHERE id = $1",
+    [candidateLookup.rows[0].id, studioId],
+  );
+
+  const refreshedSourceCandidate = {
+    ...wikidataCandidate,
+    canonicalName: "Changed Source Label Must Not Replace Reviewed Name",
+    candidateSha256: "b".repeat(64),
+  };
+  const secondStage = await stageImportCandidatesOnClient(
+    client, sourceId, ingestionRunId, [refreshedSourceCandidate],
+  );
+  assert.deepEqual(secondStage, { inserted: 0, refreshed: 0, preservedReviewed: 1 });
+
+  const preservedCandidate = await client.query(
+    "SELECT canonical_name, review_status, review_note, resolved_organization_unit_id, candidate_sha256 " +
+    "FROM gia.source_import_candidates WHERE id = $1",
+    [candidateLookup.rows[0].id],
+  );
+  assert.equal(preservedCandidate.rows[0].canonical_name, "Synthetic Wikidata Candidate");
+  assert.equal(preservedCandidate.rows[0].review_status, "approved");
+  assert.equal(preservedCandidate.rows[0].review_note, "CI reviewer decision");
+  assert.equal(preservedCandidate.rows[0].resolved_organization_unit_id, studioId);
+  assert.equal(preservedCandidate.rows[0].candidate_sha256.trim(), "a".repeat(64));
+
+  const pendingCandidate = {
+    ...wikidataCandidate,
+    sourceExternalId: "Q90000002",
+    sourceUrl: "https://www.wikidata.org/entity/Q90000002",
+    canonicalName: "Synthetic Pending Candidate",
+    candidateSha256: "c".repeat(64),
+  };
+  await stageImportCandidatesOnClient(client, sourceId, ingestionRunId, [pendingCandidate]);
+  const refreshedPendingCandidate = {
+    ...pendingCandidate,
+    canonicalName: "Synthetic Pending Candidate Updated",
+    candidateSha256: "d".repeat(64),
+  };
+  const refreshPendingResult = await stageImportCandidatesOnClient(
+    client, sourceId, ingestionRunId, [refreshedPendingCandidate],
+  );
+  assert.deepEqual(refreshPendingResult, { inserted: 0, refreshed: 1, preservedReviewed: 0 });
+
+  const pendingLookup = await client.query(
+    "SELECT canonical_name, review_status FROM gia.source_import_candidates WHERE source_id = $1 AND source_external_id = $2",
+    [sourceId, pendingCandidate.sourceExternalId],
+  );
+  assert.equal(pendingLookup.rows[0].canonical_name, "Synthetic Pending Candidate Updated");
+  assert.equal(pendingLookup.rows[0].review_status, "pending");
 
   await client.query(
     "INSERT INTO gia.organization_roles (organization_unit_id, role, is_primary) VALUES ($1, 'developer', true)",
