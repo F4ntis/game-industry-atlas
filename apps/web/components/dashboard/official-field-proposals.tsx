@@ -480,7 +480,7 @@ export function OfficialFieldProposals({ initialCandidateId = "" }: { initialCan
                           <button type="button" onClick={() => void review("approved")} disabled={busy || reviewRationale.trim().length < 8} className={buttonClass + " border-sky-500/20 text-sky-300"}>
                             <CheckCircle2 className="size-3.5" /> Approve proposal
                           </button>
-                          <button type="button" onClick={() => void review("rejected")} disabled={busy || !reviewerLabel.trim() || reviewRationale.trim().length < 8} className={buttonClass + " border-red-500/20 text-red-300"}>
+                          <button type="button" onClick={() => void review("rejected")} disabled={busy || reviewRationale.trim().length < 8} className={buttonClass + " border-red-500/20 text-red-300"}>
                             <XCircle className="size-3.5" /> Reject proposal
                           </button>
                         </div>
