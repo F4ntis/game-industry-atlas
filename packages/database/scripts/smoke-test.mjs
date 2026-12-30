@@ -190,7 +190,7 @@ try {
   assert.deepEqual(refreshPendingResult, { inserted: 0, refreshed: 1, preservedReviewed: 0 });
 
   const pendingLookup = await client.query(
-    "SELECT canonical_name, review_status FROM gia.source_import_candidates WHERE source_id = $1 AND source_external_id = $2",
+    "SELECT id, canonical_name, review_status FROM gia.source_import_candidates WHERE source_id = $1 AND source_external_id = $2",
     [sourceId, pendingCandidate.sourceExternalId],
   );
   assert.equal(pendingLookup.rows[0].canonical_name, "Synthetic Pending Candidate Updated");
