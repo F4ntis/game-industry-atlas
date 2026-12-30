@@ -37,6 +37,7 @@ const requiredWebFiles = [
   "app/api/organizations/route.ts",
   "app/api/review-candidates/route.ts",
   "app/api/candidate-publications/route.ts",
+  "app/api/game-lineage/route.ts",
   "app/api/data-sources/route.ts",
   "app/api/countries/route.ts",
   "app/api/cities/route.ts",
@@ -47,11 +48,13 @@ const requiredWebFiles = [
   "app/(dashboard)/page.tsx",
   "app/(dashboard)/[section]/page.tsx",
   "app/(dashboard)/[section]/[recordId]/page.tsx",
+  "app/(dashboard)/lineage-review/page.tsx",
   "components/dashboard/dashboard-shell.tsx",
   "components/dashboard/sidebar.tsx",
   "components/dashboard/command-search.tsx",
   "components/dashboard/overview-dashboard.tsx",
   "components/dashboard/review-inbox.tsx",
+  "components/dashboard/game-lineage-review.tsx",
   "components/dashboard/section-page.tsx",
   "components/dashboard/profile-page.tsx",
   "components/dashboard/world-map-preview.tsx",
@@ -69,6 +72,7 @@ const requiredDatabaseFiles = [
   "src/operations.ts",
   "src/profiles.ts",
   "src/country-reference.ts",
+  "src/game-lineage.ts",
   "scripts/seed-countries.mjs",
   "scripts/migrate.mjs",
   "scripts/smoke-test.mjs",
@@ -154,6 +158,9 @@ if (!databasePackage.exports?.["./imports"]?.types || !databasePackage.exports?.
 }
 if (!databasePackage.exports?.["./operations"]?.types || !databasePackage.exports?.["./operations"]?.default) {
   errors.push("Database operations subpath exports are missing");
+}
+if (!databasePackage.exports?.["./game-lineage"]?.types || !databasePackage.exports?.["./game-lineage"]?.default) {
+  errors.push("Database game-lineage subpath exports are missing");
 }
 if (workerPackage.name !== "@gia/worker" || workerPackage.dependencies?.["@gia/database"] !== "0.1.0") {
   errors.push("Worker workspace package name or database dependency is incorrect");
