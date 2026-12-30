@@ -11,6 +11,7 @@
 - Added verified game and organisation profiles with evidence links, credits, release history, locations and relationships.
 - Added live development-status, platform and country filters to the desktop catalogue, with platform options loaded from active database records.
 - Added multi-game official-retail price comparison for up to 10 selected titles in one provider request, retaining selections across catalogue pages.
+- Added a market selector for all supported GG.deals regions, plus a clear-selection action for batch comparisons.
 - Added guards against stale API responses and retry actions for failed catalogue, profile and price requests.
 
 ### Changed
