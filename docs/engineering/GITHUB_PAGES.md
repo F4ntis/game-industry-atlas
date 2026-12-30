@@ -69,15 +69,18 @@ The `.github/workflows/pages.yml` workflow:
 3. validates local references, dashboard routes, accessibility basics, CSS, snapshot JSON and sitemap;
 4. runs `node --check` on the browser application;
 5. uploads `site/` as a Pages artifact;
-6. deploys on pushes to `main`, never on pull requests.
+6. checks whether a Pages site is configured, warning and skipping deployment when it is not;
+7. deploys on pushes or manual workflow runs from `main` when Pages is enabled, never on pull requests.
 
-The workflow uses pinned official GitHub Pages Actions and least-privilege job permissions.
+The workflow uses pinned official GitHub Pages Actions and least-privilege job permissions. Before deployment it checks the repository's Pages REST endpoint: an enabled site proceeds to configuration and deployment, a missing site (HTTP 404) produces a clear Actions warning and skips only the deploy steps, and other API failures still fail the job. The static-site build and artifact validation remain independent of whether Pages has been enabled.
 
 ## First-time repository setting
 
-GitHub Pages must be enabled once by a repository administrator. Open **Settings → Pages → Build and deployment** and select **GitHub Actions** as the publishing source. The Pages build and artifact upload are validated in Actions; the deploy step currently receives `404 Not Found` from the Pages API because no Pages site is configured yet. The workflow's `configure-pages` action SHA is valid and does not need replacing. Do not set `enablement: true` while the workflow uses the default `GITHUB_TOKEN`: first-time enablement requires a token with repository administration and Pages write permissions. The connected GitHub integration used for repository changes does not expose that repository-administration permission, so the one-time setting must be made by a repository administrator.
+GitHub Pages must be enabled once by a repository administrator. Open **Settings → Pages → Build and deployment** and select **GitHub Actions** as the publishing source. Until this setting exists, the workflow still validates and uploads the static-site artifact, emits a warning, and skips the deployment steps instead of reporting a failed release.
 
-After the setting is saved, a subsequent push to `main` or a manual workflow run from `main` will deploy the page. The deployment URL is shown in the Actions run and the `github-pages` environment.
+The workflow does not set `enablement: true` on `actions/configure-pages`: the official action requires a token other than the default `GITHUB_TOKEN` to create the Pages site. The connected GitHub integration used for repository changes does not expose the repository-administration permission or a suitable deployment secret, so the one-time setting must be made by a repository administrator.
+
+After the setting is saved, run **Actions → Publish project website → Run workflow** on `main`, or push a later change to one of the watched paths. The preflight will detect the existing Pages site and continue through configuration and deployment. The deployment URL is shown in the Actions run and the `github-pages` environment.
 
 ## Ownership and limitations
 
