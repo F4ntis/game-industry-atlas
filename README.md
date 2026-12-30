@@ -99,12 +99,12 @@ The same public workspace is available at [f4ntis.github.io/game-industry-atlas]
 
 ## Current availability and scope
 
-The following distinction is important: the repository contains server-side application and data-management foundations, but the public GitHub Pages and Windows builds are static clients.
+The public GitHub Pages website and Windows desktop application are separate products. GitHub Pages remains a static website backed by its published snapshot. The Tauri desktop application is a dedicated API client that requests current published catalogue and official-retail price data from the separately hosted GIA backend; it does not bundle the website snapshot, database or provider credentials.
 
 | Component | Current state |
 | --- | --- |
 | Public web workspace | Published on GitHub Pages. |
-| Windows desktop app | Dedicated Tauri client **v0.2.0**; connects to the separately hosted API. |
+| Windows desktop app | Dedicated Tauri client; source now targets **v0.3.0**. Latest published installer is still **v0.1.0** while PR #15 is under review. Connects to the separately hosted API. |
 | Public data snapshot | Uses `static-preview` mode. Catalogue arrays remain empty until reviewed records are approved for publication. |
 | Next.js API and authentication | Application code is in the repository; the desktop client uses read-only desktop API routes. Production hosting and connection settings still need deployment. |
 | PostgreSQL / PostGIS | Database schema, migrations and integration tests are included; production data is not bundled with the desktop app. |
