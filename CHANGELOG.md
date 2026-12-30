@@ -4,7 +4,8 @@
 
 ### Added
 - Added a dedicated Tauri desktop workspace that connects to the separately hosted GIA API instead of packaging the GitHub Pages snapshot.
-- Added live games, developer and publisher catalogues with pagination, plus an official-retail GG.deals price lookup route.
+- Added live games, developer and publisher catalogues with previous/next pagination, plus an official-retail GG.deals price lookup route.
+- Added a JavaScript syntax check for the desktop application entry point to the desktop test command.
 - Added server-only GG.deals credential configuration, evidence-reviewed Steam app ID resolution and read-only desktop API endpoints.
 
 ### Changed
