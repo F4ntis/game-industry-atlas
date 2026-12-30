@@ -458,7 +458,21 @@ try {
   const {
     createPendingGameLineageOnClient,
     reviewGameLineageOnClient,
+    searchGameLineageGames,
+    searchGameLineageEvidence,
+    listGameLineageForCuration,
   } = await import("../src/game-lineage.ts");
+
+  const gameLookup = await searchGameLineageGames("Synthetic CI", client);
+  assert.equal(gameLookup.length, 2, "Protected game lookup should find both canonical fixture titles");
+  assert.ok(gameLookup.some((game) => game.id === gameId));
+  const evidenceLookup = await searchGameLineageEvidence("Synthetic approved game relationship", client);
+  assert.equal(evidenceLookup.length, 1, "Evidence lookup should find the source-backed review item");
+  assert.equal(evidenceLookup[0]?.rightsStatus, "allowed");
+  const pendingCurationItems = await listGameLineageForCuration("pending", client);
+  assert.equal(pendingCurationItems.length, 1, "The curation queue should expose only pending relations");
+  assert.equal(pendingCurationItems[0]?.relationKind, "remaster");
+
   const pendingPrequel = await createPendingGameLineageOnClient(client, {
     sourceGameId: gameId,
     targetGameId: sequelGameId,
