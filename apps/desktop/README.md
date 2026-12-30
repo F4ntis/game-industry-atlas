@@ -8,5 +8,7 @@ A dedicated Tauri desktop client. Its frontend lives in `ui/` and calls the sepa
 
 The desktop client includes live games, developer and publisher directories with pagination, status/platform/country filters, and evidence-backed record profiles. Platform filter options are loaded from the active database reference catalogue.
 
+The Connection settings view includes a diagnostics panel for API reachability, PostgreSQL/PostGIS availability, GG.deals provider configuration, last check time and API response latency. HTTP 503 health responses retain the degraded database details without exposing credentials.
+
 The client never embeds the GG.deals API key. Live price requests go through the server-side `/api/desktop/prices` route and show official retail prices only. In the Price intelligence view, select up to 10 games across catalogue pages and compare their current and historical retail lows in a single API request, with a selectable GG.deals market; results can be exported to a spreadsheet-safe CSV, and individual lookups remain available.
 
