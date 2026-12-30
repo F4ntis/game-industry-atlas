@@ -273,10 +273,10 @@ if (!workerPackage.scripts?.typecheck || !workerPackage.scripts?.test || !worker
 if (databasePackage.name !== "@gia/database" || databasePackage.dependencies?.pg !== "8.23.1") {
   errors.push("Database workspace package name or pg driver version is incorrect");
 }
-if (desktopPackage.name !== "@gia/desktop" || !/^\\d+\\.\\d+\\.\\d+$/.test(desktopPackage.version || "")) {
+if (desktopPackage.name !== "@gia/desktop" || !/^\d+\.\d+\.\d+$/.test(desktopPackage.version || "")) {
   errors.push("Desktop workspace package name or semantic version is incorrect");
 }
-const desktopCargoVersion = desktopCargo.match(/^\\[package\\]\\r?\\n[\\s\\S]*?^version = "([^"]+)"/m)?.[1];
+const desktopCargoVersion = desktopCargo.match(/^\[package\]\r?\n[\s\S]*?^version = "([^"]+)"/m)?.[1];
 if (desktopCargoVersion !== desktopPackage.version) {
   errors.push("Cargo and desktop npm package versions must match");
 }
