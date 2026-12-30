@@ -229,7 +229,7 @@ export function ReviewInbox() {
       if (!response.ok) throw new Error(payload.message ?? "The candidate could not be published.");
       const actionLabel = payload.data?.action === "linked" ? "linked to the existing organization" : "added as a new organization";
       setNotice((payload.data?.displayName ?? "Candidate") + " was " + actionLabel + ". Only the approved name and roles were published.");
-      await loadCandidates(token, status, appliedQuery, pagination.page);
+      await loadCandidates(status, appliedQuery, pagination.page);
     } catch (publishError) {
       setError(publishError instanceof Error ? publishError.message : "The candidate could not be published.");
     } finally {
@@ -309,7 +309,7 @@ export function ReviewInbox() {
                 <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search candidate name or Wikidata QID" className="h-9 w-full rounded-lg border border-white/[0.07] bg-[#09090b] pl-9 pr-3 text-[11px] text-zinc-200 outline-none placeholder:text-zinc-700 focus:border-white/20" />
               </div>
               <button type="submit" className="h-9 rounded-lg border border-white/[0.09] px-3 text-[10px] text-zinc-300 hover:bg-white/[0.04]">Search</button>
-              <button type="button" onClick={() => void loadCandidates(token, status, appliedQuery, pagination.page)} title="Refresh inbox" aria-label="Refresh inbox" className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.07] text-zinc-500 hover:bg-white/[0.04] hover:text-white">
+              <button type="button" onClick={() => void loadCandidates(status, appliedQuery, pagination.page)} title="Refresh inbox" aria-label="Refresh inbox" className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.07] text-zinc-500 hover:bg-white/[0.04] hover:text-white">
                 <RotateCw className="size-3.5" />
               </button>
             </form>
