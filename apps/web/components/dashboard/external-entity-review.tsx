@@ -126,9 +126,6 @@ function statusClass(status: Candidate["reviewStatus"]) {
 }
 
 export function ExternalEntityReview() {
-  const [draftToken, setDraftToken] = useState("");
-  const [token, setToken] = useState("");
-  const [reviewerLabel, setReviewerLabel] = useState("");
   const [connected, setConnected] = useState(false);
   const [status, setStatus] = useState<ReviewStatus>("pending");
   const [kind, setKind] = useState<"all" | EntityKind>("all");
@@ -151,7 +148,6 @@ export function ExternalEntityReview() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const loadCandidates = useCallback(async (
-    activeToken: string,
     activeStatus: ReviewStatus,
     activeKind: "all" | EntityKind,
     search: string,
@@ -169,7 +165,6 @@ export function ExternalEntityReview() {
       if (search.trim()) params.set("q", search.trim());
 
       const response = await fetch("/api/external-entity-review?" + params.toString(), {
-        headers: { Authorization: "Bearer " + activeToken },
         cache: "no-store",
       });
       const payload = await response.json() as ApiResponse<Candidate[]>;
@@ -178,7 +173,6 @@ export function ExternalEntityReview() {
       setItems(payload.data ?? []);
       setPagination(payload.pagination ?? { page: 1, pageSize: 20, total: 0, totalPages: 0 });
       setConnected(true);
-      setToken(activeToken);
     } catch (loadError) {
       setConnected(false);
       setError(loadError instanceof Error ? loadError.message : "The external candidate inbox could not be loaded.");
@@ -187,21 +181,14 @@ export function ExternalEntityReview() {
     }
   }, []);
 
-  async function connect(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const nextToken = draftToken.trim();
-    if (nextToken.length < 32) {
-      setError("Enter the server review token (at least 32 characters).");
-      return;
-    }
-    await loadCandidates(nextToken, status, kind, appliedQuery, 1);
+  async function connect(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    setError(null);
+    await loadCandidates(status, kind, appliedQuery, 1);
   }
 
   function disconnect() {
     setConnected(false);
-    setDraftToken("");
-    setToken("");
-    setReviewerLabel("");
     setItems([]);
     setPagination({ page: 1, pageSize: 20, total: 0, totalPages: 0 });
     setNotes({});
@@ -220,14 +207,10 @@ export function ExternalEntityReview() {
     event.preventDefault();
     const nextQuery = query.trim();
     setAppliedQuery(nextQuery);
-    await loadCandidates(token, status, kind, nextQuery, 1);
+    await loadCandidates(status, kind, nextQuery, 1);
   }
 
   async function decide(candidate: Candidate, reviewStatus: Decision) {
-    if (!reviewerLabel.trim() || reviewerLabel.trim().length > 120) {
-      setError("Enter a self-declared reviewer label of 1–120 characters before reviewing a candidate.");
-      return;
-    }
     setBusyId(candidate.id);
     setError(null);
     setNotice(null);
@@ -236,12 +219,10 @@ export function ExternalEntityReview() {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          Authorization: "Bearer " + token,
         },
         body: JSON.stringify({
           candidateId: candidate.id,
           reviewStatus,
-          reviewerLabel: reviewerLabel.trim(),
           reviewNote: notes[candidate.id]?.trim() || null,
         }),
       });
@@ -259,7 +240,7 @@ export function ExternalEntityReview() {
         delete next[candidate.id];
         return next;
       });
-      await loadCandidates(token, status, kind, appliedQuery, pagination.page);
+      await loadCandidates(status, kind, appliedQuery, pagination.page);
     } catch (decisionError) {
       setError(decisionError instanceof Error ? decisionError.message : "The external candidate review could not be saved.");
     } finally {
@@ -334,10 +315,6 @@ export function ExternalEntityReview() {
   async function linkCandidate(candidate: Candidate) {
     const target = selectedTargets[candidate.id];
     const evidence = selectedEvidence[candidate.id];
-    if (!reviewerLabel.trim() || reviewerLabel.trim().length > 120) {
-      setError("Enter a self-declared reviewer label of 1–120 characters before linking.");
-      return;
-    }
     if (!target || !evidence) {
       setError("Select both an existing canonical record and separate verification evidence.");
       return;
@@ -414,21 +391,11 @@ export function ExternalEntityReview() {
             <LockKeyhole className="size-4 text-zinc-500" /> Connect to the review server
           </div>
           <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-            The token stays in component memory. It is not stored in local storage, cookies or the URL.
+            GitHub sign-in is required. Review decisions need the reviewer role; canonical linking needs the publisher role.
           </p>
-          <form onSubmit={connect} className="mt-4 flex max-w-2xl flex-wrap gap-2">
-            <input
-              type="password"
-              autoComplete="off"
-              value={draftToken}
-              onChange={(event) => setDraftToken(event.target.value)}
-              placeholder="Server review token"
-              className="h-10 min-w-[240px] flex-1 rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none placeholder:text-zinc-700 focus:border-white/20"
-            />
-            <button type="submit" disabled={loading} className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-semibold text-black disabled:opacity-50">
-              {loading ? <LoaderCircle className="size-3.5 animate-spin" /> : null} Connect
-            </button>
-          </form>
+          <button type="button" onClick={() => void connect()} disabled={loading} className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-semibold text-black disabled:opacity-50">
+            {loading ? <LoaderCircle className="size-3.5 animate-spin" /> : null} Load candidates
+          </button>
         </section>
       ) : (
         <>
@@ -440,7 +407,7 @@ export function ExternalEntityReview() {
                   <select value={status} onChange={(event) => {
                     const nextStatus = event.target.value as ReviewStatus;
                     setStatus(nextStatus);
-                    void loadCandidates(token, nextStatus, kind, appliedQuery, 1);
+                    void loadCandidates(nextStatus, kind, appliedQuery, 1);
                   }} className="block h-9 min-w-32 rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none">
                     {statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
@@ -450,7 +417,7 @@ export function ExternalEntityReview() {
                   <select value={kind} onChange={(event) => {
                     const nextKind = event.target.value as "all" | EntityKind;
                     setKind(nextKind);
-                    void loadCandidates(token, status, nextKind, appliedQuery, 1);
+                    void loadCandidates(status, nextKind, appliedQuery, 1);
                   }} className="block h-9 min-w-36 rounded-lg border border-white/[0.08] bg-[#08080b] px-3 text-xs text-zinc-200 outline-none">
                     <option value="all">Games and companies</option>
                     <option value="game">Games</option>
@@ -472,10 +439,7 @@ export function ExternalEntityReview() {
               <div className="text-[10px] text-zinc-500">
                 {pagination.total} candidates · page {pagination.page} of {Math.max(1, pagination.totalPages)}
               </div>
-              <label className="flex items-center gap-2 text-[10px] text-zinc-500">
-                Reviewer label (self-declared)
-                <input value={reviewerLabel} onChange={(event) => setReviewerLabel(event.target.value)} maxLength={120} placeholder="Reviewer display name" className="h-8 w-40 rounded-lg border border-white/[0.08] bg-[#08080b] px-2.5 text-[10px] text-zinc-300 outline-none focus:border-white/20" />
-              </label>
+              <span className="text-[10px] text-zinc-600">Signed-in user is recorded as reviewer</span>
             </div>
           </section>
 
@@ -711,11 +675,11 @@ export function ExternalEntityReview() {
           )}
 
           <div className="flex items-center justify-between gap-3">
-            <button type="button" disabled={loading || pagination.page <= 1} onClick={() => void loadCandidates(token, status, kind, appliedQuery, pagination.page - 1)} className="h-9 rounded-lg border border-white/[0.08] px-3 text-xs text-zinc-300 disabled:opacity-40">
+            <button type="button" disabled={loading || pagination.page <= 1} onClick={() => void loadCandidates(status, kind, appliedQuery, pagination.page - 1)} className="h-9 rounded-lg border border-white/[0.08] px-3 text-xs text-zinc-300 disabled:opacity-40">
               Previous
             </button>
             <span className="text-[10px] text-zinc-600">{pagination.page} / {Math.max(1, pagination.totalPages)}</span>
-            <button type="button" disabled={loading || pagination.page >= pagination.totalPages} onClick={() => void loadCandidates(token, status, kind, appliedQuery, pagination.page + 1)} className="h-9 rounded-lg border border-white/[0.08] px-3 text-xs text-zinc-300 disabled:opacity-40">
+            <button type="button" disabled={loading || pagination.page >= pagination.totalPages} onClick={() => void loadCandidates(status, kind, appliedQuery, pagination.page + 1)} className="h-9 rounded-lg border border-white/[0.08] px-3 text-xs text-zinc-300 disabled:opacity-40">
               Next
             </button>
           </div>
