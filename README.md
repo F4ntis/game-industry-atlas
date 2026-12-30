@@ -29,7 +29,7 @@ Implemented:
 - source registry, evidence model, companies/studios, locations, games and releases schema;
 - schema foundations for awards, storefronts, commercial terms, offers, listed securities, market observations, financial observations, newsroom and monthly reports;
 - read-only organization, game, country and city directories with search, ISO filtering and server-side pagination;
-- source-gated release calendar, awards archive, storefront terms, financial observations, listed securities, published newsroom, game updates and monthly report archive;
+- source-gated franchise graph, release calendar, awards archive, storefront terms, financial observations, listed securities, published newsroom, game updates and monthly report archive;
 - country/city reference statistics use the map's same evidence and redistribution gates for public locations;
 - PostgreSQL-backed source registry and ingestion activity dashboard, with read-only APIs and sensitive diagnostic fields excluded;
 - Industry intelligence query services keep measurement types, market-feed timing and source/licence requirements explicit;
