@@ -1,4 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
 import { isDatabaseConfigured } from "@gia/database";
 import {
   SourceGovernanceError,
@@ -10,53 +9,12 @@ import {
   type SourcePolicyReviewInput,
   type SourceRegistrationInput,
 } from "@gia/database/source-governance";
+import { authorizeApiRequest } from "@/lib/api-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const noStore = { "Cache-Control": "no-store" };
-
-function authState(request: Request): "authorized" | "unauthorized" | "not_configured" {
-  const expected = process.env.GIA_REVIEW_TOKEN?.trim();
-  if (!expected || expected.length < 32) return "not_configured";
-  const authorization = request.headers.get("authorization") ?? "";
-  const provided = authorization.match(/^Bearer (.+)$/i)?.[1];
-  if (!provided) return "unauthorized";
-  const expectedBytes = Buffer.from(expected, "utf8");
-  const providedBytes = Buffer.from(provided, "utf8");
-  if (expectedBytes.length !== providedBytes.length) return "unauthorized";
-  return timingSafeEqual(expectedBytes, providedBytes) ? "authorized" : "unauthorized";
-}
-
-function authFailure(state: "unauthorized" | "not_configured") {
-  return Response.json({
-    error: state === "not_configured" ? "review_access_not_configured" : "unauthorized",
-    message: state === "not_configured"
-      ? "Source governance access is not configured on this server."
-      : "A valid review token is required.",
-  }, { status: state === "not_configured" ? 503 : 401, headers: noStore });
-}
-
-function hasSameOrigin(request: Request) {
-  const origin = request.headers.get("origin");
-  return !origin || origin === new URL(request.url).origin;
-}
-
-function authorizedRequest(request: Request, mutation = false) {
-  const state = authState(request);
-  if (state !== "authorized") return authFailure(state);
-  if (mutation && !hasSameOrigin(request)) {
-    return Response.json({ error: "origin_not_allowed", message: "Cross-origin source governance requests are not allowed." }, {
-      status: 403, headers: noStore,
-    });
-  }
-  if (!isDatabaseConfigured()) {
-    return Response.json({ error: "database_not_configured", message: "The source governance database is not configured." }, {
-      status: 503, headers: noStore,
-    });
-  }
-  return null;
-}
 
 async function parseBody(request: Request): Promise<Record<string, unknown> | Response> {
   const contentLength = Number(request.headers.get("content-length") ?? "0");
@@ -105,8 +63,8 @@ function errorResponse(error: unknown) {
 }
 
 export async function GET(request: Request) {
-  const failure = authorizedRequest(request);
-  if (failure) return failure;
+  const session = await authorizeApiRequest(request, "manage_sources");
+  if (session instanceof Response) return session;
   const params = new URL(request.url).searchParams;
   try {
     if (params.get("lookup") === "events") {
@@ -127,22 +85,22 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const failure = authorizedRequest(request, true);
-  if (failure) return failure;
+  const session = await authorizeApiRequest(request, "manage_sources", true);
+  if (session instanceof Response) return session;
   const parsed = await parseBody(request);
   if (parsed instanceof Response) return parsed;
   if (
     !parsed.source || typeof parsed.source !== "object" || Array.isArray(parsed.source) ||
-    typeof parsed.actorLabel !== "string" || typeof parsed.rationale !== "string"
+    typeof parsed.rationale !== "string"
   ) {
-    return Response.json({ error: "invalid_request", message: "source, actorLabel and rationale are required." }, {
+    return Response.json({ error: "invalid_request", message: "source and rationale are required." }, {
       status: 400, headers: noStore,
     });
   }
   try {
     const data = await registerDataSource(
       parsed.source as SourceRegistrationInput,
-      parsed.actorLabel,
+      session.user.githubLogin,
       parsed.rationale,
     );
     return Response.json({ data }, { status: 201, headers: noStore });
@@ -152,14 +110,14 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const failure = authorizedRequest(request, true);
-  if (failure) return failure;
+  const session = await authorizeApiRequest(request, "manage_sources", true);
+  if (session instanceof Response) return session;
   const parsed = await parseBody(request);
   if (parsed instanceof Response) return parsed;
 
-  if (typeof parsed.sourceId !== "string" || typeof parsed.actorLabel !== "string" ||
+  if (typeof parsed.sourceId !== "string" ||
       typeof parsed.rationale !== "string" || typeof parsed.action !== "string") {
-    return Response.json({ error: "invalid_request", message: "action, sourceId, actorLabel and rationale are required." }, {
+    return Response.json({ error: "invalid_request", message: "action, sourceId and rationale are required." }, {
       status: 400, headers: noStore,
     });
   }
@@ -174,7 +132,7 @@ export async function PATCH(request: Request) {
       const data = await reviewDataSourcePolicy(
         parsed.sourceId,
         parsed.policy as SourcePolicyReviewInput,
-        parsed.actorLabel,
+        session.user.githubLogin,
         parsed.rationale,
       );
       return Response.json({ data }, { status: 200, headers: noStore });
