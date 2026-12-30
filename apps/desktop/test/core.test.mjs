@@ -131,5 +131,13 @@ test("returns unknown diagnostic states when health data is unavailable",()=>{
     databaseStatus:"unknown",
     ggDealsStatus:"unknown"
   });
-  assert.equal(buildBackendDiagnostics({status:"degraded",database:{status:"unavailable"}}).apiStatus,"degraded");
+  assert.deepEqual(buildBackendDiagnostics({
+    status:"degraded",
+    database:{status:"unavailable"},
+    providers:{ggDeals:{configured:true}}
+  }),{
+    apiStatus:"degraded",
+    databaseStatus:"unavailable",
+    ggDealsStatus:"configured"
+  });
 });
