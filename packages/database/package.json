@@ -31,6 +31,10 @@
     "./game-lineage": {
       "types": "./src/game-lineage.ts",
       "default": "./src/game-lineage.ts"
+    },
+    "./newsroom-editorial": {
+      "types": "./src/newsroom-editorial.ts",
+      "default": "./src/newsroom-editorial.ts"
     }
   },
   "scripts": {
