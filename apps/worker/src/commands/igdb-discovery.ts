@@ -225,8 +225,12 @@ async function createIngestionRun(
     [SOURCE_KEY],
   );
   const source = sourceResult.rows[0];
-  if (!source || !source.enabled || source.policy_reviewed_at === null ||
-      !["allowed", "conditional"].includes(source.redistribution_status)) {
+  if (
+    !source ||
+    !source.enabled ||
+    source.policy_reviewed_at === null ||
+    (source.redistribution_status !== "allowed" && source.redistribution_status !== "conditional")
+  ) {
     throw new Error("IGDB source is disabled or its redistribution policy has not been reviewed and approved");
   }
 
