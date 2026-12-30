@@ -264,6 +264,8 @@ async function loadDirectory(kind,page=state.page) {
   if (!panel) return;
   const requestId=requestGates.directory.next();
   const requestedView=state.view;
+  requestGates.profile.invalidate();
+  requestGates.price.invalidate();
   if (!state.backendUrl) {
     panel.innerHTML=emptyState("Backend not connected","Open connection settings and enter your GIA backend address.");
     return;
@@ -295,7 +297,7 @@ async function loadDirectory(kind,page=state.page) {
     panel.insertAdjacentHTML("beforeend",renderPager(data.pagination));
   } catch(error) {
     if (!requestGates.directory.isCurrent(requestId) || state.view!==requestedView || !panel.isConnected) return;
-    panel.innerHTML=emptyState("Catalogue unavailable",error.message||"The backend could not return catalogue data.");
+    panel.innerHTML=emptyState("Catalogue unavailable",error.message||"The backend could not return catalogue data.",'<button class="button subtle" type="button" data-action="retry-directory">Retry request</button>');
   }
 }
 
@@ -413,7 +415,7 @@ async function showProfile(kind,identifier,button) {
     target.innerHTML=kind==="games"?renderGameProfile(profile):renderOrganizationProfile(profile,kind);
   } catch(error) {
     if (!requestGates.profile.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
-    target.innerHTML='<div class="notice error">'+escapeHtml(error.message||"The profile could not be loaded.")+'</div>';
+    target.innerHTML='<div class="notice error">'+escapeHtml(error.message||"The profile could not be loaded.")+' <button class="button subtle" type="button" data-profile-kind="'+escapeHtml(kind)+'" data-profile-id="'+escapeHtml(identifier)+'">Retry profile</button></div>';
   }
 }
 
@@ -441,7 +443,7 @@ async function showPrice(gameId,title,button) {
       '<div class="price-detail-note">'+link+' · Price data from GG.deals. Store-level breakdown is not included in the standard API response.</div></section>';
   } catch(error) {
     if (!requestGates.price.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
-    target.innerHTML='<div class="notice error" style="margin-top:15px">'+escapeHtml(error.message||"Price lookup failed.")+'</div>';
+    target.innerHTML='<div class="notice error" style="margin-top:15px">'+escapeHtml(error.message||"Price lookup failed.")+' <button class="button subtle" type="button" data-price-gameid="'+escapeHtml(gameId)+'" data-price-title="'+escapeHtml(title)+'">Retry price check</button></div>';
   } finally { if (button) button.disabled=false; }
 }
 
@@ -490,6 +492,7 @@ document.addEventListener("click",async event=>{
   }
   if (action) {
     if (action.dataset.action==="settings") setView("settings");
+    if (action.dataset.action==="retry-directory") loadDirectory(state.view==="prices"?"prices":state.view, state.page);
     if (action.dataset.action==="reset-filters") {
       state.query="";
       state.page=1;
