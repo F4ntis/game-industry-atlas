@@ -137,7 +137,8 @@ function valueForField(candidate: {
   return normalizeValue(fieldPath, values[fieldPath]);
 }
 
-async function withTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+async function withTransaction<T>(work: (client: PoolClient) => Promise<T>, executor?: PoolClient): Promise<T> {
+  if (executor) return work(executor);
   const client = await getDatabasePool().connect();
   try {
     await client.query("BEGIN");
@@ -290,7 +291,7 @@ export async function createOfficialFieldProposal(input: {
   fieldPath: string;
   submittedByLabel: string;
   rationale: string;
-}) {
+}, executor?: PoolClient) {
   const candidateId = readUuid(input.candidateId, "candidateId");
   const submittedByLabel = readLabel(input.submittedByLabel, "submittedByLabel");
   const submittedRationale = readRationale(input.rationale, "rationale");
@@ -312,7 +313,7 @@ export async function createOfficialFieldProposal(input: {
     const id = result.rows[0].id;
     await appendEvent(client, id, "staged", submittedByLabel, submittedRationale, null, "pending_review");
     return { id, status: "pending_review" as const };
-  }).catch((error: unknown) => {
+  }, executor).catch((error: unknown) => {
     if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
       fail("duplicate_proposal", "An identical proposal already exists for this page snapshot and field.");
     }
@@ -438,6 +439,7 @@ export async function reviewOfficialFieldProposal(
   decision: OfficialFieldProposalDecision,
   reviewerLabelInput: string,
   rationaleInput: string,
+  executor?: PoolClient,
 ) {
   const proposalId = readUuid(proposalIdInput, "proposalId");
   if (decision !== "approved" && decision !== "rejected") fail("invalid_decision", "Decision must be approved or rejected.");
@@ -464,13 +466,14 @@ export async function reviewOfficialFieldProposal(
     );
     await appendEvent(client, proposalId, decision, reviewerLabel, reason, "pending_review", decision);
     return { id: proposalId, status: decision };
-  });
+  }, executor);
 }
 
 export async function applyOfficialFieldProposal(
   proposalIdInput: string,
   applierLabelInput: string,
   rationaleInput: string,
+  executor?: PoolClient,
 ) {
   const proposalId = readUuid(proposalIdInput, "proposalId");
   const applierLabel = readLabel(applierLabelInput, "applierLabel");
@@ -532,5 +535,5 @@ export async function applyOfficialFieldProposal(
     );
     await appendEvent(client, proposalId, "applied", applierLabel, reason, "approved", "applied");
     return { id: proposalId, status: "applied" as const };
-  });
+  }, executor);
 }
