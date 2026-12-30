@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.4] - 2026-12-30
+
+### Added
+- Source-backed franchise and game membership schema (`004_franchise_graph.sql`) with explicit relationship types and sequence ordering.
+- Rights-gated franchise directory and search, including game counts, relationship types and sourced release-date ranges.
+- Transactional smoke coverage for migration application and franchise relationship reads.
+
+### Changed
+- Franchises are no longer only a planned dashboard screen; their core storage and read path now exist.
+- Title similarity is not used to infer franchise membership or game lineage.
+
 ## [0.9.3] - 2026-12-30
 
 ### Added
