@@ -55,6 +55,15 @@ const RELATION_OPTIONS: { value: RelationKind; label: string }[] = [
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function safeEvidenceUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
@@ -466,9 +475,13 @@ export function GameLineageReview() {
                     <span>Source policy: {item.sourceEnabled && item.sourcePolicyReviewed && item.sourceRedistributionStatus === "allowed" ? "approved" : "blocked / unreviewed"}</span>
                     <span>Added {formatDate(item.createdAt)}</span>
                   </div>
-                  <a href={item.evidenceUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block break-all text-[10px] text-zinc-400 underline decoration-white/15 underline-offset-2 hover:text-white">
-                    Open evidence
-                  </a>
+                  {safeEvidenceUrl(item.evidenceUrl) ? (
+                    <a href={safeEvidenceUrl(item.evidenceUrl)!} target="_blank" rel="noreferrer" className="mt-2 inline-block break-all text-[10px] text-zinc-400 underline decoration-white/15 underline-offset-2 hover:text-white">
+                      Open evidence
+                    </a>
+                  ) : (
+                    <span className="mt-2 inline-block text-[10px] text-amber-300/70">Evidence URL is not a safe HTTP(S) link.</span>
+                  )}
                   <label className="mt-4 block space-y-1.5 text-[10px] text-zinc-500">
                     Review note (optional)
                     <textarea value={reviewNotes[item.id] ?? ""} onChange={(event) => setReviewNotes((current) => ({ ...current, [item.id]: event.target.value }))} maxLength={1000} rows={2} placeholder="What supports or contradicts this relationship?" className="w-full resize-y rounded-lg border border-white/[0.08] bg-[#08080b] px-3 py-2 text-xs text-zinc-200 outline-none focus:border-white/20" />
