@@ -1,10 +1,10 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   Building2,
   CalendarDays,
-  CheckCircle2,
   ExternalLink,
   Gamepad2,
   Globe2,
@@ -111,8 +111,8 @@ function Panel({
 }: {
   eyebrow: string;
   title: string;
-  icon: React.ReactNode;
-  children: React.ReactNode;
+  icon: ReactNode;
+  children: ReactNode;
 }) {
   return (
     <section className="min-w-0 rounded-xl border border-white/[0.07] bg-[#101013] p-4 sm:p-5">
