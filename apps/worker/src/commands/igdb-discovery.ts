@@ -384,25 +384,27 @@ async function runStage(options: Options): Promise<void> {
           summary.recordsSeen += records.length;
           summary.candidatesFound += candidates.length;
           summary.recordsSkipped += Math.max(0, records.length - candidates.length);
+          if (candidates.length) {
+            await client.query("BEGIN");
+            try {
+              const staged = await stageExternalEntityCandidatesOnClient(
+                client,
+                activeRun.sourceId,
+                activeRun.runId,
+                candidates,
+              );
+              await client.query("COMMIT");
+              summary.recordsCreated += staged.inserted;
+              summary.recordsUpdated += staged.refreshed;
+              summary.recordsPreserved += staged.preservedReviewed;
+            } catch (error) {
+              await client.query("ROLLBACK").catch(() => undefined);
+              throw error;
+            }
+          }
+          // Advance only after the page's candidate writes have committed.
           if (kind === "games") summary.afterGameId = cursorAfter;
           else summary.afterCompanyId = cursorAfter;
-          if (!candidates.length) return;
-          await client.query("BEGIN");
-          try {
-            const staged = await stageExternalEntityCandidatesOnClient(
-              client,
-              activeRun.sourceId,
-              activeRun.runId,
-              candidates,
-            );
-            await client.query("COMMIT");
-            summary.recordsCreated += staged.inserted;
-            summary.recordsUpdated += staged.refreshed;
-            summary.recordsPreserved += staged.preservedReviewed;
-          } catch (error) {
-            await client.query("ROLLBACK").catch(() => undefined);
-            throw error;
-          }
         },      );
     } catch (error) {
       failure = error instanceof IgdbApiError
