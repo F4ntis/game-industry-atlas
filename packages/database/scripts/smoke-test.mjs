@@ -37,7 +37,7 @@ try {
   );
   assert.deepEqual(
     migrations.rows.map((row) => row.migration_id),
-    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql", "010_igdb_discovery_candidates.sql", "011_external_entity_candidate_review_audit.sql"],
+    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql", "010_igdb_discovery_candidates.sql", "011_external_entity_candidate_review_audit.sql", "012_external_entity_candidate_canonical_links.sql"],
     "Core, intelligence and source-import migrations must be applied",
   );
 
@@ -463,9 +463,9 @@ try {
   const igdbCandidateId = igdbCandidateBeforeReview.rows[0]?.id;
   await client.query(
     "UPDATE gia.external_entity_candidates SET review_status = 'approved', reviewed_at = now(), " +
-    "reviewed_by_label = 'CI first-party reviewer', review_note = 'Synthetic first-party verification completed', " +
-    "resolved_game_id = $2::uuid WHERE id = $1::uuid",
-    [igdbCandidateId, gameId],
+    "reviewed_by_label = 'CI first-party reviewer', review_note = 'Synthetic first-party verification completed' " +
+    "WHERE id = $1::uuid",
+    [igdbCandidateId],
   );
   await client.query(
     "INSERT INTO gia.external_entity_candidate_review_events " +
@@ -492,9 +492,55 @@ try {
     [refreshedGameCandidate],
   );
   assert.deepEqual(igdbRefresh, { inserted: 0, refreshed: 1, preservedReviewed: 1, skipped: 0 });
+  const reviewedGameLink = await linkExternalEntityCandidateOnClient(client, {
+    candidateId: igdbCandidateId,
+    canonicalEntityId: gameId,
+    evidenceRecordId: gameLinkEvidenceId,
+    reviewerLabel: "CI canonical linker",
+    linkNote: "Matched to the pre-existing CI game using separate manual evidence.",
+  });
+  assert.equal(reviewedGameLink.entityKind, "game");
+  assert.equal(reviewedGameLink.canonicalEntityId, gameId);
+  assert.equal(reviewedGameLink.canonicalName, "Synthetic CI Game");
+
+  await assert.rejects(
+    () => linkExternalEntityCandidateOnClient(client, {
+      candidateId: igdbCandidateId,
+      canonicalEntityId: sequelGameId,
+      evidenceRecordId: gameLinkEvidenceId,
+      reviewerLabel: "CI second linker",
+    }),
+    (error) => error?.code === "already_linked",
+    "An already linked external candidate must not be re-linked.",
+  );
+
+  const gameLinkTargets = await searchExternalEntityLinkTargets("game", "Synthetic CI Game", client);
+  assert.ok(gameLinkTargets.some((target) => target.id === gameId));
+  const linkEvidenceResults = await searchExternalEntityLinkEvidence("first-party/company-link", client);
+  assert.equal(linkEvidenceResults.length, 1);
+  assert.equal(linkEvidenceResults[0]?.id, companyLinkEvidenceId);
+
+  const igdbExternalIdentifier = await client.query(
+    "SELECT namespace, external_id, entity_kind, entity_id::text FROM gia.external_identifiers " +
+    "WHERE namespace = 'igdb.game' AND external_id = '501'",
+  );
+  assert.equal(igdbExternalIdentifier.rows[0]?.entity_kind, "game");
+  assert.equal(igdbExternalIdentifier.rows[0]?.entity_id, gameId);
+
+  const gameLinkAudit = await client.query(
+    "SELECT entity_kind, canonical_entity_id::text, evidence_record_id::text, reviewer_label " +
+    "FROM gia.external_entity_candidate_links WHERE candidate_id = $1::uuid",
+    [igdbCandidateId],
+  );
+  assert.equal(gameLinkAudit.rows.length, 1);
+  assert.equal(gameLinkAudit.rows[0]?.canonical_entity_id, gameId);
+  assert.equal(gameLinkAudit.rows[0]?.evidence_record_id, gameLinkEvidenceId);
+  assert.equal(gameLinkAudit.rows[0]?.reviewer_label, "CI canonical linker");
+
   const igdbCandidateAfterRefresh = await client.query(
     "SELECT canonical_name, review_status, review_note, resolved_game_id::text, " +
-    "first_seen_ingestion_run_id::text, last_seen_ingestion_run_id::text " +
+    "first_seen_ingestion_run_id::text, last_seen_ingestion_run_id::text, " +
+    "canonical_link_evidence_record_id::text, canonical_linked_by_label, canonical_linked_at " +
     "FROM gia.external_entity_candidates WHERE id = $1::uuid",
     [igdbCandidateId],
   );
@@ -508,7 +554,30 @@ try {
   const {
     listExternalEntityCandidates,
     reviewExternalEntityCandidateOnClient,
+    linkExternalEntityCandidateOnClient,
+    searchExternalEntityLinkEvidence,
+    searchExternalEntityLinkTargets,
   } = await import("../src/external-candidates.ts");
+
+  const igdbLinkEvidenceSourceId = await insertId(
+    "INSERT INTO gia.data_sources (source_key, display_name, source_category, access_model, " +
+    "redistribution_status, raw_retention_mode, license_name, policy_reviewed_at, enabled) " +
+    "VALUES ('ci-igdb-link-evidence', 'CI Manual Verification Evidence', 'manual', 'manual_review', " +
+    "'allowed', 'none', 'CI-only evidence', now(), true) RETURNING id",
+  );
+  const gameLinkEvidenceId = await insertId(
+    "INSERT INTO gia.evidence_records (source_id, evidence_url, evidence_kind, rights_status, factual_note) " +
+    "VALUES ($1, 'https://example.invalid/first-party/game-link', 'manual_review', 'allowed', " +
+    "'Synthetic manual verification of this IGDB game identifier') RETURNING id",
+    [igdbLinkEvidenceSourceId],
+  );
+  const companyLinkEvidenceId = await insertId(
+    "INSERT INTO gia.evidence_records (source_id, evidence_url, evidence_kind, rights_status, factual_note) " +
+    "VALUES ($1, 'https://example.invalid/first-party/company-link', 'manual_review', 'allowed', " +
+    "'Synthetic manual verification of this IGDB company identifier') RETURNING id",
+    [igdbLinkEvidenceSourceId],
+  );
+
   const pendingExternalCandidates = await listExternalEntityCandidates({
     reviewStatus: "pending",
     entityKind: "organization_unit",
@@ -526,6 +595,24 @@ try {
   });
   assert.equal(reviewedExternalCompany.reviewStatus, "approved");
   assert.equal(reviewedExternalCompany.reviewerLabel, "CI external reviewer");
+  const companyUnitId = await insertId(
+    "INSERT INTO gia.organization_units (display_name, canonical_slug, unit_type, operating_status) " +
+    "VALUES ('CI IGDB Link Studio', 'ci-igdb-link-studio', 'studio', 'active') RETURNING id",
+  );
+  const companyTargets = await searchExternalEntityLinkTargets("organization_unit", "CI IGDB Link Studio", client);
+  assert.ok(companyTargets.some((target) => target.id === companyUnitId));
+
+  const reviewedCompanyLink = await linkExternalEntityCandidateOnClient(client, {
+    candidateId: pendingExternalCandidates.items[0].id,
+    canonicalEntityId: companyUnitId,
+    evidenceRecordId: companyLinkEvidenceId,
+    reviewerLabel: "CI company linker",
+    linkNote: "Matched to an existing studio using separate manual evidence.",
+  });
+  assert.equal(reviewedCompanyLink.entityKind, "organization_unit");
+  assert.equal(reviewedCompanyLink.canonicalEntityId, companyUnitId);
+  assert.equal(reviewedCompanyLink.canonicalName, "CI IGDB Link Studio");
+
 
   const externalReviewEvents = await client.query(
     "SELECT from_status, to_status, reviewer_label, review_note " +
@@ -536,6 +623,16 @@ try {
   assert.equal(externalReviewEvents.rows[0]?.from_status, "pending");
   assert.equal(externalReviewEvents.rows[0]?.to_status, "approved");
   assert.equal(externalReviewEvents.rows[0]?.reviewer_label, "CI external reviewer");
+  const companyLinkRecord = await client.query(
+    "SELECT canonical_entity_id::text, reviewer_label, evidence_record_id::text " +
+    "FROM gia.external_entity_candidate_links WHERE candidate_id = $1::uuid",
+    [pendingExternalCandidates.items[0].id],
+  );
+  assert.equal(companyLinkRecord.rows.length, 1);
+  assert.equal(companyLinkRecord.rows[0]?.canonical_entity_id, companyUnitId);
+  assert.equal(companyLinkRecord.rows[0]?.reviewer_label, "CI company linker");
+  assert.equal(companyLinkRecord.rows[0]?.evidence_record_id, companyLinkEvidenceId);
+
 
   const allExternalCandidates = await listExternalEntityCandidates({ reviewStatus: "all", page: 1, pageSize: 20 }, client);
   assert.equal(allExternalCandidates.total, 2, "Both game and company discovery candidates should be listed.");
@@ -548,6 +645,22 @@ try {
   assert.equal(
     allExternalCandidates.items.find((item) => item.entityKind === "game")?.reviewedByLabel,
     "CI first-party reviewer",
+  );
+  assert.equal(
+    allExternalCandidates.items.find((item) => item.entityKind === "game")?.canonicalLinkEvidenceRecordId,
+    gameLinkEvidenceId,
+  );
+  assert.equal(
+    allExternalCandidates.items.find((item) => item.entityKind === "game")?.canonicalLinkedByLabel,
+    "CI canonical linker",
+  );
+  assert.equal(
+    allExternalCandidates.items.find((item) => item.entityKind === "game")?.canonicalLinkedAt !== null,
+    true,
+  );
+  assert.equal(
+    allExternalCandidates.items.find((item) => item.entityKind === "organization_unit")?.resolvedOrganizationUnitId,
+    companyUnitId,
   );
   await assert.rejects(
     () => reviewExternalEntityCandidateOnClient(client, {
