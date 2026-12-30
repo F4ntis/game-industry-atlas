@@ -6,7 +6,7 @@
 
 **An open-source global gaming industry intelligence platform for exploring studios, publishers, games, storefronts, awards, financial disclosures and industry history.**
 
-**Current milestone: source-backed discovery and protected editorial review.** The dashboard includes PostgreSQL-backed directories, a rights-gated MapLibre world map, an organization candidate inbox, game-lineage curation and a manual newsroom editorial workflow. Wikidata discoveries remain staged for human review; no worker auto-publishes organizations, offices, map points or news.
+**Current milestone: source-backed discovery and protected editorial review.** The worker now includes an IGDB v4 game/company discovery connector; candidates remain in a separate evidence-linked research table and are never auto-published. The dashboard includes PostgreSQL-backed directories, a rights-gated MapLibre world map, an organization candidate inbox, game-lineage curation and a manual newsroom editorial workflow. Wikidata discoveries remain staged for human review; no worker auto-publishes organizations, offices, map points or news.
 
 **GitHub Pages deployment target:** [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/) — the complete static dashboard workspace with module navigation, client-side search, directory filters and an interactive map. The build and artifact validation pass in Actions; the first deployment still requires the one-time repository setting described in [GitHub Pages deployment](docs/engineering/GITHUB_PAGES.md). The original presentation page is available at [about.html](https://f4ntis.github.io/game-industry-atlas/about.html). The live Next.js API, PostgreSQL/PostGIS and background worker require separate server hosting.
 
@@ -42,11 +42,12 @@ Implemented:
 - database health endpoint at `/api/health`;
 - PostgreSQL/PostGIS integration smoke tests in GitHub Actions;
 - Wikidata WDQS v2 discovery worker with QID pagination, retry limits, deterministic normalization, evidence-linked candidate staging and review-decision preservation;
+- IGDB v4 game/company discovery with server-side OAuth, bounded ID pagination, retry/rate-limit controls, metadata minimization and rights-gated staging into a separate candidate table;
 - protected organization review inbox with source/evidence details, filtering, pagination and one-time pending-candidate decisions;
 - separate transactional publication of approved candidates, with rights checks, Wikidata identifier linking, minimal canonical organization creation and an audit trail;
 - optional, source-approved ISO country reference import from a pinned MIT dataset, with versioned evidence, field provenance and safe repeat imports.
 
-Not yet implemented: verified game imports, official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, additional connector scheduling, full user accounts and role management, attributable reviewer identities, scheduled newsroom collectors, automated monthly report generation and production backups.
+Not yet implemented: first-party official company/game collectors and verified canonical game imports, the generic IGDB candidate review/publication UI, official awards/store/finance/news collectors, a licensed market-data provider, production tile hosting with an SLA, additional connector scheduling, full user accounts and role management, attributable reviewer identities, scheduled newsroom collectors, automated monthly report generation and production backups.
 
 ## Run locally
 
