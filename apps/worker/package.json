@@ -9,7 +9,9 @@
     "wikidata:preview": "node --experimental-strip-types ./src/commands/wikidata-discovery.ts --preview",
     "wikidata:stage": "node --experimental-strip-types ./src/commands/wikidata-discovery.ts --stage",
     "igdb:preview": "node --experimental-strip-types ./src/commands/igdb-discovery.ts --preview",
-    "igdb:stage": "node --experimental-strip-types ./src/commands/igdb-discovery.ts --stage"
+    "igdb:stage": "node --experimental-strip-types ./src/commands/igdb-discovery.ts --stage",
+    "official-sites:preview": "node --experimental-strip-types ./src/commands/official-site-discovery.ts --preview",
+    "official-sites:stage": "node --experimental-strip-types ./src/commands/official-site-discovery.ts --stage"
   },
   "dependencies": {
     "@gia/database": "0.1.0",
