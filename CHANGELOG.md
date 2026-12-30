@@ -13,6 +13,7 @@
 - Added multi-game official-retail price comparison for up to 10 selected titles in one provider request, retaining selections across catalogue pages.
 - Added a market selector for all supported GG.deals regions, plus a clear-selection action for batch comparisons.
 - Added CSV export for price comparisons with quoted cells and spreadsheet formula-prefix neutralization.
+- Bumped the Windows desktop application metadata and displayed version to 0.3.0 for the expanded desktop feature set.
 - Added guards against stale API responses and retry actions for failed catalogue, profile and price requests.
 
 ### Changed
