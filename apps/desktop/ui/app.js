@@ -1,4 +1,4 @@
-import { escapeHtml, formatMoney, normalizeBackendUrl, safeExternalUrl, safeGgDealsUrl } from "./core.js";
+import { buildCatalogueParams, escapeHtml, formatMoney, normalizeBackendUrl, safeExternalUrl, safeGgDealsUrl } from "./core.js";
 
 const STORAGE_KEY = "gia.desktop.backendUrl";
 const main = document.getElementById("app-main");
@@ -6,7 +6,7 @@ const navButtons = [...document.querySelectorAll("[data-view]")];
 const state = {
   view:"overview", backendUrl:readStoredUrl(), health:null, connectionError:null,
   games:{items:[],pagination:null}, developers:{items:[],pagination:null}, publishers:{items:[],pagination:null},
-  query:"", page:1
+  query:"", page:1, filters:{status:"",country:"",platform:""}
 };
 
 function readStoredUrl() {
@@ -108,10 +108,20 @@ function directoryView(kind) {
     developers:{title:"Developers",eyebrow:"COMPANY DIRECTORY",description:"Browse verified game studios, development teams and co-development companies.",label:"DEVELOPER RECORDS"},
     publishers:{title:"Publishers",eyebrow:"COMPANY DIRECTORY",description:"Browse publishers and their source-backed organisation records.",label:"PUBLISHER RECORDS"}
   }[kind];
-  const search='<form class="search-form" id="directory-search"><input class="input" name="q" value="'+escapeHtml(state.query)+
-    '" maxlength="100" placeholder="Search '+config.title.toLowerCase()+'" aria-label="Search '+config.title+'"><button class="button" type="submit">Search</button></form>';
+  const statusOptions=[
+    ["rumoured","Rumoured"],["announced","Announced"],["in_development","In development"],
+    ["early_access","Early access"],["released","Released"],["cancelled","Cancelled"],["unknown","Unknown"]
+  ].map(([value,label])=>'<option value="'+value+'"'+(state.filters.status===value?" selected":"")+'>'+label+'</option>').join("");
+  const statusControl=kind==="games"
+    ? '<label class="filter-field"><span>Development status</span><select class="input" name="status"><option value="">All statuses</option>'+statusOptions+'</select></label>'
+    : "";
+  const filterForm='<form class="directory-filters" id="directory-search"><div class="directory-search-row">'+
+    '<input class="input search-main" name="q" value="'+escapeHtml(state.query)+'" maxlength="100" placeholder="Search '+config.title.toLowerCase()+'" aria-label="Search '+config.title+'">'+
+    '<button class="button primary" type="submit">Apply filters</button></div><div class="directory-filter-row">'+statusControl+
+    '<label class="filter-field"><span>Country code</span><input class="input" name="country" value="'+escapeHtml(state.filters.country)+'" maxlength="2" placeholder="PL" aria-label="Filter by ISO country code"></label>'+
+    '<button class="button subtle filter-reset" type="button" data-action="reset-filters">Reset</button></div></form>';
   return heading(config.eyebrow,config.title,config.description)+
-    '<div class="toolbar">'+search+'<span class="tag">'+config.label+'</span></div>'+
+    '<div class="toolbar"><div class="directory-filter-wrap">'+filterForm+'</div><span class="tag">'+config.label+'</span></div>'+
     '<section class="panel" id="directory-panel"><div class="loading-state"><span class="loader"></span><p>Loading catalogue records</p></div></section>'+
     '<div id="profile-result" aria-live="polite"></div>';
 }
@@ -217,8 +227,7 @@ async function checkConnection() {
 }
 
 async function fetchCatalogue(kind,query,page=1) {
-  const params=new URLSearchParams({kind,page:String(page),pageSize:"25"});
-  if (query) params.set("q",query);
+  const params=buildCatalogueParams(kind,query,page,state.filters);
   return apiRequest("/api/desktop/catalogue?"+params.toString());
 }
 async function loadOverviewData() {
@@ -400,7 +409,7 @@ async function showPrice(gameId,title,button) {
 
 function setView(view) {
   if (!["overview","games","developers","publishers","prices","settings"].includes(view)) return;
-  state.view=view; state.query=""; state.page=1;
+  state.view=view; state.query=""; state.page=1; state.filters={status:"",country:"",platform:""};
   render(); main.focus({preventScroll:true});
 }
 async function connectFromSettings() {
@@ -440,6 +449,12 @@ document.addEventListener("click",async event=>{
   }
   if (action) {
     if (action.dataset.action==="settings") setView("settings");
+    if (action.dataset.action==="reset-filters") {
+      state.query="";
+      state.page=1;
+      state.filters={status:"",country:"",platform:""};
+      render();
+    }
     if (action.dataset.action==="disconnect") {
       state.backendUrl=""; state.health=null; state.connectionError=null;
       try { localStorage.removeItem(STORAGE_KEY); } catch {}
@@ -468,7 +483,13 @@ document.addEventListener("submit",event=>{
   if (event.target.id==="settings-form") { event.preventDefault(); connectFromSettings(); }
   if (event.target.id==="directory-search") {
     event.preventDefault();
-    state.query=String(new FormData(event.target).get("q")||"").trim();
+    const formData=new FormData(event.target);
+    state.query=String(formData.get("q")||"").trim();
+    state.filters={
+      status:String(formData.get("status")||""),
+      country:String(formData.get("country")||"").trim().toUpperCase(),
+      platform:String(formData.get("platform")||"").trim()
+    };
     state.page=1;
     loadDirectory(state.view==="prices"?"prices":state.view,1);
   }
