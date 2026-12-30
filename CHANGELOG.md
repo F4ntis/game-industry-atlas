@@ -15,6 +15,7 @@
 - Added CSV export for price comparisons with quoted cells and spreadsheet formula-prefix neutralization.
 - Bumped the Windows desktop application metadata and displayed version to 0.3.0 for the expanded desktop feature set.
 - Added guards against stale API responses and retry actions for failed catalogue, profile and price requests.
+- Added a backend diagnostics panel with API latency, last-check timestamp, PostgreSQL/PostGIS status and GG.deals configuration status.
 
 ### Changed
 - Added a server-side GG.deals official-retail price lookup that excludes keyshop data.
