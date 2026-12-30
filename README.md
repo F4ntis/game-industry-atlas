@@ -105,6 +105,7 @@ docs/engineering/         # implementation and validation status
 - [Pre-implementation audit](docs/product/AUDYT_PRZED_IMPLEMENTACJĄ.md)
 - [Database foundation](docs/engineering/DATABASE_FOUNDATION.md)
 - [Wikidata discovery and candidate review](docs/engineering/WIKIDATA_DISCOVERY.md)
+- [IGDB game and company discovery](docs/engineering/IGDB_DISCOVERY.md)
 - [Protected candidate review inbox](docs/engineering/CANDIDATE_REVIEW.md)
 - [Operations dashboard and ingestion monitoring](docs/engineering/OPERATIONS_DASHBOARD.md)
 - [Industry intelligence dashboard modules](docs/engineering/INDUSTRY_MODULES.md)
