@@ -104,3 +104,16 @@ export function buildCsv(rows) {
     }).join(",");
   }).join("\r\n");
 }
+
+export function buildBackendDiagnostics(health) {
+  const apiStatus=health?.status==="ok"?"connected":health?.status==="degraded"?"degraded":"unknown";
+  const databaseStatus=["connected","not_configured","unavailable"].includes(health?.database?.status)
+    ? health.database.status
+    : "unknown";
+  const ggDealsStatus=health?.providers?.ggDeals?.configured===true
+    ? "configured"
+    : health?.providers?.ggDeals?.configured===false
+      ? "not_configured"
+      : "unknown";
+  return {apiStatus,databaseStatus,ggDealsStatus};
+}
