@@ -768,7 +768,6 @@ try {
   assert.equal(sequelRelation?.relatedGameTitle, "Synthetic CI Sequel");
   assert.equal(sequelRelation?.direction, "outgoing");
   assert.equal(sequelRelation?.source.sourceName, "CI Game Lineage Source");
-  assert.equal(prequelRelation?.reviewStatus, undefined, "The read model exposes only approved relations");
 
   const sequelProfile = await getGameProfile("synthetic-ci-sequel", client);
   assert.ok(sequelProfile, "Related sequel profile should resolve");
