@@ -87,7 +87,7 @@ test("rejects unsupported price regions",()=>{
 
 test("exports CSV with quoted cells, escaped quotes and CRLF rows",()=>{
   const csv=buildCsv([["Game","Source"],['A "quoted" title',"https://example.com/a,b"]]);
-  assert.equal(csv,'"Game","Source"\\r\\n"A ""quoted"" title","https://example.com/a,b"');
+  assert.equal(csv,'"Game","Source"\r\n"A ""quoted"" title","https://example.com/a,b"');
 });
 test("neutralizes spreadsheet formula prefixes in CSV text cells",()=>{
   const csv=buildCsv([["=1+1","+SUM(A1:A2)","-10","@command"]]);
