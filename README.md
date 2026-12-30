@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/F4ntis/game-industry-atlas/releases/latest/download/GAME-INDUSTRY-ATLAS-Setup.exe"><img src="https://img.shields.io/badge/Download-Windows%20installer-D92D32?style=for-the-badge&logo=windows&logoColor=white" alt="Download the Windows installer"></a>
   <a href="https://f4ntis.github.io/game-industry-atlas/"><img src="https://img.shields.io/badge/Open-Web%20workspace-20252d?style=for-the-badge&logo=githubpages&logoColor=white" alt="Open the web workspace"></a>
-  <a href="https://github.com/F4ntis/game-industry-atlas/releases"><img src="https://img.shields.io/badge/Releases-v0.1.0-20252d?style=for-the-badge&logo=github&logoColor=white" alt="View releases"></a>
+  <a href="https://github.com/F4ntis/game-industry-atlas/releases"><img src="https://img.shields.io/badge/Releases-v0.1.1-20252d?style=for-the-badge&logo=github&logoColor=white" alt="View releases"></a>
 </p>
 
 <p align="center">
@@ -75,11 +75,11 @@ These rules are part of the product architecture, not just presentation guidelin
 ## Download the Windows application
 
 <blockquote>
-  <strong>GAME INDUSTRY ATLAS Desktop v0.1.0</strong><br>
+  <strong>GAME INDUSTRY ATLAS Desktop v0.1.1</strong><br>
   Windows 10/11 · 64-bit · NSIS installer · Per-user installation
   <br><br>
   <a href="https://github.com/F4ntis/game-industry-atlas/releases/latest/download/GAME-INDUSTRY-ATLAS-Setup.exe"><strong>Download GAME-INDUSTRY-ATLAS-Setup.exe</strong></a>
-  · <a href="https://github.com/F4ntis/game-industry-atlas/releases/tag/desktop-v0.1.0">Release notes and assets</a>
+  · <a href="https://github.com/F4ntis/game-industry-atlas/releases/tag/desktop-v0.1.1">Release notes and assets</a>
 </blockquote>
 
 1. Download `GAME-INDUSTRY-ATLAS-Setup.exe` using the link above.
@@ -91,11 +91,17 @@ The installer includes the public workspace and uses the Microsoft Edge WebView2
 
 **Windows security notice:** this release is not signed with a commercial code-signing certificate. Windows may display a SmartScreen or unknown-publisher warning. Download the installer only from the official repository release linked above.
 
-To update the application, run the installer from a newer release. Version 0.1.0 does not include automatic in-app updates.
+To update the application, run the installer from a newer release. Version 0.1.1 does not include automatic in-app updates.
 
 ### Browser version
 
 The same public workspace is available at [f4ntis.github.io/game-industry-atlas](https://f4ntis.github.io/game-industry-atlas/). It can also be installed as a desktop PWA through Microsoft Edge or Google Chrome.
+
+### Local workspace features
+
+The public browser and Windows clients support a device-local workspace: add, edit and delete records in the catalogue modules, search and filter local entries, sort directory columns, and export CSV or a complete JSON backup. JSON files can be imported on another installation to move data between devices. Studio and city coordinates can be shown on the map when provided.
+
+Local records are stored in the browser or desktop WebView storage. They are **not synchronized between devices, sent to a server, or automatically published as verified public facts**. Clearing browser/app data without first exporting a backup can remove those local records.
 
 ## Current availability and scope
 
@@ -104,7 +110,7 @@ The following distinction is important: the repository contains server-side appl
 | Component | Current state |
 | --- | --- |
 | Public web workspace | Published on GitHub Pages. |
-| Windows desktop app | **v0.1.0 installer available** in GitHub Releases. |
+| Windows desktop app | **v0.1.1 installer available** in GitHub Releases. |
 | Public data snapshot | Uses `static-preview` mode. Catalogue arrays remain empty until reviewed records are approved for publication. |
 | Next.js API and authentication | Application code is in the repository; production hosting and connection to the public clients are separate deployment work. |
 | PostgreSQL / PostGIS | Database schema, migrations and integration tests are included; production data is not bundled with the desktop app. |
