@@ -54,8 +54,6 @@ jobs:
           toolchain: stable
       - name: Synchronize npm workspace lockfile
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Synchronize npm workspace lockfile
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install Node dependencies
         run: npm ci --no-audit --no-fund
       - name: Generate the desktop Cargo lockfile
@@ -126,6 +124,8 @@ jobs:
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: stable
+      - name: Synchronize npm workspace lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install Node dependencies
         run: npm ci --no-audit --no-fund
       - name: Generate the desktop Cargo lockfile
@@ -145,7 +145,7 @@ jobs:
 
             Download **GAME-INDUSTRY-ATLAS-Setup.exe**, run it and follow the installer. By default it installs for the current Windows user and does not require administrator privileges.
 
-            The installer includes the public static workspace. Server-backed sign-in, live database queries and protected moderation tools require the separately hosted backend. Map tiles and the WebView2 bootstrapper may require internet access.
+            The installer includes the dedicated desktop interface. Live catalogue and price data require the separately hosted GIA API. Provider credentials and the database remain on the server; the GitHub Pages snapshot is a separate static website. The WebView2 bootstrapper may require internet access.
           releaseDraft: false
           prerelease: false
           uploadUpdaterJson: false
