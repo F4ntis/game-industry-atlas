@@ -64,9 +64,11 @@ IGDB documentation currently states that API use is free for non-commercial proj
 - Ingestion runs and source checkpoints record the game and company cursors independently.
 - All pages are staged transactionally. A cursor advances only after the page's candidate writes commit.
 - No canonical entity is created and no candidate is automatically approved.
-- A dedicated reviewer interface and explicit publication/linking flow for these generic external candidates are not part of this connector milestone yet.
+- The protected dashboard page `/external-entity-review` lists pending/reviewed game and company candidates. It exposes evidence and source rights state, supports approve/reject/duplicate decisions, and records self-declared reviewer labels in an audit table.
+- An "approved" decision means accepted as an internal research candidate only. It does not create or publish a canonical game/company, game credit, release, office or map point.
+- The shared `GIA_REVIEW_TOKEN` protects the UI/API. Reviewer labels are self-declared, not authenticated user identities.
 
-This workflow complements, but does not replace, the Wikidata organization inbox. It is not a first-party verification process.
+This workflow complements, but does not replace, the Wikidata organization inbox. It is not a first-party verification process. Canonical matching, entity linking and publication are a separate future workflow.
 
 ## Run locally
 
@@ -110,7 +112,7 @@ npm run db:test
 
 `.github/workflows/igdb-discovery.yml` supports a daily 03:45 UTC schedule and manual dispatch with bounded page-size/page-count inputs. It requires the Actions secrets `GIA_DATABASE_URL`, `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET`. Its preflight checks the migration set, source registry state and presence of server-side credentials.
 
-A missing secret, unreviewed/disabled source or missing migration causes a skip before provider requests or candidate writes. The workflow never applies production migrations and never publishes canonical entities. Scheduled workflows run only after the workflow has been merged to the repository's default branch.
+A missing secret, unreviewed/disabled source or missing migration causes a skip before provider requests or candidate writes. The `/external-entity-review` page supports research decisions but does not enable source staging or public publication. The workflow never applies production migrations and never publishes canonical entities. Scheduled workflows run only after the workflow has been merged to the repository's default branch.
 
 ## Limitations and next work
 
