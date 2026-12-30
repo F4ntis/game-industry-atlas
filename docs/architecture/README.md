@@ -8,3 +8,4 @@ Architecture Decision Records (ADRs) preserve important technical decisions and 
 - [ADR-0004 — PostgreSQL/PostGIS and immutable SQL migrations](ADR-0004-postgis-and-sql-migrations.md)
 - [ADR-0005 — Interactive world map with MapLibre and rights-gated PostGIS points](ADR-0005-interactive-world-map.md)
 - [ADR-0006 — Wikidata discovery inbox](ADR-0006-wikidata-discovery-inbox.md)
+- [ADR-0011 — Protected evidence-backed newsroom editorial workflow](ADR-0011-newsroom-editorial-workflow.md)
