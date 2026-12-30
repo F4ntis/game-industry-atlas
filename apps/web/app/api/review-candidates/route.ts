@@ -129,6 +129,7 @@ export async function POST(request: Request) {
   try {
     const candidate = await reviewImportCandidate(candidateId, {
       reviewStatus: reviewStatus as "approved" | "rejected" | "duplicate",
+      reviewerLabel: session.user.githubLogin,
       reviewNote: reviewNote as string | null | undefined,
       resolvedOrganizationUnitId: resolvedOrganizationUnitId as string | null | undefined,
     });
