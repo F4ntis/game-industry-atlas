@@ -2,10 +2,10 @@ import NextAuth from "next-auth";
 import GitHub from "next-auth/providers/github";
 import {
   getGitHubUserAccess,
-  isDatabaseConfigured,
   syncGitHubUser,
   type AppRoleKey,
 } from "@gia/database/user-access";
+import { isDatabaseConfigured } from "@gia/database";
 
 function readProfile(profile: unknown) {
   if (!profile || typeof profile !== "object") return null;
