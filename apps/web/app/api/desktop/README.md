@@ -11,3 +11,5 @@ The routes expose no moderation or publication mutations. Tauri origins are allo
 The GG.deals key is read from `GG_DEALS_API_KEY` on the server. The desktop app does not receive it. Price lookup requires an approved, currently valid field-evidence record for `external_identifiers.steam.app`, backed by evidence and a source with redistribution permission. The API returns only `currentRetail` and `historicalRetail`; keyshop fields are never forwarded.
 
 - `GET /api/desktop/profile?kind=games|developers|publishers&id=<slug-or-uuid>` — evidence-filtered game and organisation profiles, including public credits, releases, locations and relationships.
+
+- `GET /api/desktop/platforms` — active platform reference records used by the desktop catalogue filters.
