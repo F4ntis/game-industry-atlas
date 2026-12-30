@@ -220,7 +220,7 @@
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    const slug = (window.location.hash.slice(1).split("?", 1)[0].replace(/^\\/+|\\/+$/g, "") || "overview").replace(/[^a-z0-9-]/gi, "-");
+    const slug = window.location.hash.slice(1).split("?", 1)[0].split("/").filter(Boolean).join("-") || "overview";
     link.href = url;
     link.download = "game-industry-atlas-" + slug + ".csv";
     document.body.appendChild(link);
