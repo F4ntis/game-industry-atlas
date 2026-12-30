@@ -313,6 +313,8 @@ if (desktopConfig.app?.security?.csp !== null) {
 const nextConfigText = fs.readFileSync(path.join(web, "next.config.ts"), "utf8");
 for (const token of [
   'key: "Content-Security-Policy"',
+  "process.env.NODE_ENV === \"production\"",
+  "productionSecurityHeaders",
   "default-src 'self'",
   "frame-ancestors 'none'",
   "object-src 'none'",
