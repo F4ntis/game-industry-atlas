@@ -360,6 +360,12 @@ try {
     [gameId, evidenceId],
   );
 
+  const overviewMetrics = await (await import("../src/operations.ts")).getIndustryOverviewMetrics(client);
+  assert.equal(overviewMetrics.organizationsIndexed, 1);
+  assert.equal(overviewMetrics.gamesInLibrary, 1);
+  assert.equal(overviewMetrics.countriesCovered, 1);
+  assert.equal(overviewMetrics.sourceBackedUpdates30d, 1);
+
   const spatial = await client.query(
     "SELECT ST_Distance(location.coordinates, city.centroid) AS distance_meters " +
     "FROM gia.organization_locations AS location " +
