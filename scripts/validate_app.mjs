@@ -295,6 +295,15 @@ if (desktopConfig.bundle?.windows?.webviewInstallMode?.type !== "downloadBootstr
 if (!desktopCargo.includes('tauri = { version = "2.13.1" }') || !desktopCargo.includes('tauri-build = { version = "2.8.1" }')) {
   errors.push("Tauri Rust dependencies must remain pinned to the audited 2.13.1 / 2.8.1 versions");
 }
+if (desktopPackage.dependencies?.["@tauri-apps/plugin-updater"] !== "2.14.1") {
+  errors.push("Desktop app must include the official @tauri-apps/plugin-updater JavaScript guest package 2.14.1");
+}
+for (const requiredFile of ["scripts/build-desktop-updater.mjs", "scripts/desktop-updater.entry.ts"]) {
+  if (!fs.existsSync(path.join(root, requiredFile))) errors.push("Missing updater build source: " + requiredFile);
+}
+if (!packageJson.devDependencies?.esbuild || !packageJson.scripts?.["updater:bundle"]) {
+  errors.push("Root esbuild dependency and updater:bundle command are required");
+}
 if (!desktopCargo.includes('tauri-plugin-updater = "2.14.1"')) {
   errors.push("Desktop app must include the audited Tauri updater plugin 2.14.1");
 }
