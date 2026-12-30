@@ -28,9 +28,9 @@ The system compares each metadata value with the canonical field and omits uncha
 1. **Accept a page snapshot** at `/official-page-review`. Its evidence record must be allowed and the source must be enabled, reviewed, and explicitly allow redistribution.
 2. **Submit a field proposal** from the accepted page. The service derives the proposed value and binds it to that snapshot's evidence record; it stages only one field at a time.
 3. **Review independently** at `/field-proposals`. A separate reviewer can approve or reject the pending proposal. Approval alone does not update the canonical record.
-4. **Apply independently** after approval. A third, separate actor label is required. The transaction rechecks the accepted snapshot, evidence rights, source activation and source policy before writing anything.
+4. **Apply independently** after approval. A third, separate authenticated GitHub account is required. The transaction rechecks the accepted snapshot, evidence rights, source activation and source policy before writing anything.
 
-Submitter, reviewer and applier labels must differ (case-insensitive). They are self-declared labels, **not authenticated account identities**; the shared `GIA_REVIEW_TOKEN` remains the current access gate. Production deployments still need user accounts and role-based authorization.
+Submitter, reviewer and applier identities must differ (case-insensitive). The server obtains each GitHub login from the authenticated session; the browser cannot supply or override the audit actor. Submission requires the `submitter` role, review requires `reviewer`, and application requires `publisher` (administrators may perform all steps).
 
 ## Conflict protection and audit
 
@@ -48,4 +48,4 @@ The proposal event table blocks updates and deletes. Proposal decisions are one-
 
 The PostgreSQL smoke suite covers accepted-evidence eligibility, snapshot-derived values, null current values, independent reviewer requirements, successful application with provenance, append-only events and stale-field conflict protection.
 
-No external source was registered, enabled, fetched, or imported as part of this milestone. Real operations remain contingent on an authorized maintainer reviewing current provider terms and configuring the source and server-side review token.
+No external source was registered, enabled, fetched, or imported as part of this milestone. Real operations remain contingent on an authorized maintainer reviewing current provider terms and configuring a GitHub OAuth application and the source-manager role.
