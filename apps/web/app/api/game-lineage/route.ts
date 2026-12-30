@@ -4,6 +4,8 @@ import {
   GameLineageCurationError,
   createPendingGameLineage,
   listGameLineageForCuration,
+  searchGameLineageGames,
+  searchGameLineageEvidence,
   reviewGameLineage,
   type GameLineageReviewStatus,
   type GameLineageKind,
@@ -117,18 +119,38 @@ export async function GET(request: Request) {
   const failure = authorizedRequest(request);
   if (failure) return failure;
 
-  const statusValue = new URL(request.url).searchParams.get("status") ?? "pending";
-  const allowed: GameLineageReviewStatus[] = ["pending", "approved", "rejected"];
-  const status = statusValue === "all" ? "all" : allowed.includes(statusValue as GameLineageReviewStatus)
-    ? statusValue as GameLineageReviewStatus
-    : null;
-  if (!status) {
-    return Response.json({ error: "invalid_status", message: "status must be pending, approved, rejected or all." }, {
-      status: 400, headers: noStore,
-    });
-  }
+  const params = new URL(request.url).searchParams;
+  const lookup = params.get("lookup");
+  const query = params.get("q") ?? "";
 
   try {
+    if (lookup === "games") {
+      const data = await searchGameLineageGames(query);
+      return Response.json({ data }, { status: 200, headers: noStore });
+    }
+    if (lookup === "evidence") {
+      const data = await searchGameLineageEvidence(query);
+      return Response.json({ data }, { status: 200, headers: noStore });
+    }
+    if (lookup !== null) {
+      return Response.json({
+        error: "invalid_lookup",
+        message: "lookup must be games or evidence.",
+      }, { status: 400, headers: noStore });
+    }
+
+    const statusValue = params.get("status") ?? "pending";
+    const allowed: GameLineageReviewStatus[] = ["pending", "approved", "rejected"];
+    const status = statusValue === "all" ? "all" : allowed.includes(statusValue as GameLineageReviewStatus)
+      ? statusValue as GameLineageReviewStatus
+      : null;
+    if (!status) {
+      return Response.json({
+        error: "invalid_status",
+        message: "status must be pending, approved, rejected or all.",
+      }, { status: 400, headers: noStore });
+    }
+
     const data = await listGameLineageForCuration(status);
     return Response.json({ data }, { status: 200, headers: noStore });
   } catch (error) {
