@@ -227,6 +227,7 @@ const workerPackage = JSON.parse(fs.readFileSync(path.join(worker, "package.json
 const desktopPackage = JSON.parse(fs.readFileSync(path.join(desktop, "package.json"), "utf8"));
 const desktopConfig = JSON.parse(fs.readFileSync(path.join(desktop, "src-tauri/tauri.conf.json"), "utf8"));
 const desktopCargo = fs.readFileSync(path.join(desktop, "src-tauri/Cargo.toml"), "utf8");
+const desktopHtml = fs.readFileSync(path.join(desktop, "ui/index.html"), "utf8");
 const desktopCargoLockPath = path.join(desktop, "src-tauri/Cargo.lock");
 const desktopCargoLock = fs.existsSync(desktopCargoLockPath)
   ? fs.readFileSync(desktopCargoLockPath, "utf8")
@@ -272,8 +273,15 @@ if (!workerPackage.scripts?.typecheck || !workerPackage.scripts?.test || !worker
 if (databasePackage.name !== "@gia/database" || databasePackage.dependencies?.pg !== "8.23.1") {
   errors.push("Database workspace package name or pg driver version is incorrect");
 }
-if (desktopPackage.name !== "@gia/desktop" || desktopPackage.version !== "0.2.0") {
-  errors.push("Desktop workspace package name or version is incorrect");
+if (desktopPackage.name !== "@gia/desktop" || !/^\\d+\\.\\d+\\.\\d+$/.test(desktopPackage.version || "")) {
+  errors.push("Desktop workspace package name or semantic version is incorrect");
+}
+const desktopCargoVersion = desktopCargo.match(/^\\[package\\]\\r?\\n[\\s\\S]*?^version = "([^"]+)"/m)?.[1];
+if (desktopCargoVersion !== desktopPackage.version) {
+  errors.push("Cargo and desktop npm package versions must match");
+}
+if (!desktopHtml.includes("<span>v" + desktopPackage.version + "</span>")) {
+  errors.push("Desktop UI must display the desktop package version");
 }
 if (!desktopPackage.scripts?.test) errors.push("Desktop workspace must define a test script");
 if (desktopPackage.devDependencies?.["@tauri-apps/cli"] !== "2.13.1") {
