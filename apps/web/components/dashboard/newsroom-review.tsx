@@ -380,8 +380,8 @@ export function NewsroomReview() {
                   <div className="rounded-lg border border-white/[0.08] bg-[#08080b] p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[10px] text-zinc-200">{selectedEvidence.sourceName}</span>
-                      <span className={"text-[9px] " + (selectedEvidence.rightsStatus === "allowed" && selectedEvidence.sourceEnabled && selectedEvidence.sourceRedistributionStatus === "allowed" && selectedEvidence.sourcePolicyReviewed ? "text-emerald-300/80" : "text-amber-300/80")}>
-                        {selectedEvidence.rightsStatus} · {selectedEvidence.sourceEnabled && selectedEvidence.sourcePolicyReviewed ? selectedEvidence.sourceRedistributionStatus : "source disabled / unreviewed"}
+                      <span className={"text-[9px] " + (selectedEvidence.rightsStatus === "allowed" && selectedEvidence.sourceEnabled && selectedEvidence.redistributionStatus === "allowed" && selectedEvidence.sourcePolicyReviewed ? "text-emerald-300/80" : "text-amber-300/80")}>
+                        {selectedEvidence.rightsStatus} · {selectedEvidence.sourceEnabled && selectedEvidence.sourcePolicyReviewed ? selectedEvidence.redistributionStatus : "source disabled / unreviewed"}
                       </span>
                     </div>
                     <div className="mt-1 break-all text-[9px] text-zinc-500">{selectedEvidence.evidenceUrl}</div>
