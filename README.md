@@ -74,7 +74,7 @@ These rules are part of the product architecture, not just presentation guidelin
 
 ## Download the Windows application
 
-<p><strong>Current published Windows build: v0.1.0.</strong> The next updater-enabled bootstrap build is v0.2.0; it is prepared in the repository but cannot be released until the updater signing variable and secret are configured.</p>
+<p><strong>Current published Windows build: v0.1.0.</strong> The updater-enabled 1.0.0 bootstrap build is prepared in this branch; it is prepared in the repository but cannot be released until the updater signing variable and secret are configured.</p>
 
 <a href="https://github.com/F4ntis/game-industry-atlas/releases/latest/download/GAME-INDUSTRY-ATLAS-Setup.exe"><strong>Download the latest GAME-INDUSTRY-ATLAS-Setup.exe</strong></a>
 
