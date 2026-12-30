@@ -73,6 +73,7 @@ test("builds a deduplicated batch price lookup for up to ten catalogue games",()
   const params=buildPriceLookupParams(ids,"PL");
   assert.equal(params.get("gameIds"),"123e4567-e89b-42d3-a456-426614174000,123e4567-e89b-42d3-a456-426614174001");
   assert.equal(params.get("region"),"pl");
+  assert.equal(buildPriceLookupParams([ids[0]],"DE").get("region"),"de");
 });
 test("rejects empty, invalid or over-limit batch price lookups",()=>{
   assert.throws(()=>buildPriceLookupParams([]),/between 1 and 10/);
