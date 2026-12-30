@@ -139,9 +139,9 @@ export const sectionConfigs: Record<string, SectionConfig> = {
     icon: Layers3,
     dataScope: "Game-to-franchise and game-to-game relations",
     capabilities: ["Series timelines", "Relationship graphs", "Remake and remaster lineage"],
-    columns: ["Franchise", "Games", "Primary developer", "First release", "Last release"],
-    emptyTitle: "Franchise relations are not available yet",
-    emptyDescription: "Series and game relationships will be created from source-backed evidence rather than title similarity alone.",
+    columns: ["Franchise", "Games", "Relationship types", "First release", "Last release"],
+    emptyTitle: "No source-backed franchise records are available",
+    emptyDescription: "Franchises appear after their identity and game relationships have source-backed evidence with redistribution rights. Similar game titles are never grouped automatically.",
   },
   financials: {
     title: "Financial insights",
