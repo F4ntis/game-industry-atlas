@@ -37,9 +37,18 @@ try {
   );
   assert.deepEqual(
     migrations.rows.map((row) => row.migration_id),
-    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql"],
+    ["001_core.sql", "002_industry_intelligence.sql", "003_source_import_candidates.sql", "004_franchise_graph.sql", "005_candidate_publication.sql", "006_country_reference_evidence.sql", "007_game_lineage_relations.sql", "008_news_editorial_events.sql", "009_game_lineage_bulk_import.sql", "010_igdb_discovery_candidates.sql"],
     "Core, intelligence and source-import migrations must be applied",
   );
+
+  const igdbSourceLookup = await client.query(
+    "SELECT id::text, enabled, redistribution_status, policy_reviewed_at " +
+    "FROM gia.data_sources WHERE source_key = 'igdb-api-v4'",
+  );
+  assert.equal(igdbSourceLookup.rows.length, 1, "The IGDB connector source must be registered by migration 010.");
+  assert.equal(igdbSourceLookup.rows[0]?.enabled, false, "IGDB staging must be disabled until an operator reviews its terms.");
+  assert.equal(igdbSourceLookup.rows[0]?.redistribution_status, "unknown");
+  assert.equal(igdbSourceLookup.rows[0]?.policy_reviewed_at, null);
 
   const { listDataSources, listIngestionActivity } = await import("../src/operations.ts");
 
@@ -404,6 +413,92 @@ try {
     "INSERT INTO gia.games (canonical_title, canonical_slug, game_type, development_status) " +
     "VALUES ('Synthetic CI Sequel', 'synthetic-ci-sequel', 'video_game', 'released') RETURNING id",
   );
+  const igdbSourceId = igdbSourceLookup.rows[0].id;
+  const { stageExternalEntityCandidatesOnClient } = await import("../src/external-candidates.ts");
+  const igdbRunId = await insertId(
+    "INSERT INTO gia.data_ingestion_runs (source_id, connector_key, run_kind, status, started_at) " +
+    "VALUES ($1, 'igdb.discovery', 'manual', 'running', now()) RETURNING id",
+    [igdbSourceId],
+  );
+  const igdbGameCandidate = {
+    entityKind: "game",
+    sourceExternalId: "501",
+    sourceUrl: "https://www.igdb.com/games/ci-igdb-game",
+    canonicalName: "CI IGDB Game",
+    candidateData: { provider: "IGDB", slug: "ci-igdb-game", platforms: [{ id: 6, name: "PC" }] },
+    candidateSha256: "a".repeat(64),
+  };
+  const igdbCompanyCandidate = {
+    entityKind: "organization_unit",
+    sourceExternalId: "901",
+    sourceUrl: "https://www.igdb.com/companies/ci-igdb-company",
+    canonicalName: "CI IGDB Company",
+    candidateData: { provider: "IGDB", slug: "ci-igdb-company", websiteCandidates: ["https://company.example.invalid/"] },
+    candidateSha256: "b".repeat(64),
+  };
+  await assert.rejects(
+    () => stageExternalEntityCandidatesOnClient(client, igdbSourceId, igdbRunId, [igdbGameCandidate]),
+    (error) => error?.code === "source_policy_blocked",
+    "IGDB staging must stay blocked until source terms and redistribution policy are reviewed.",
+  );
+  await client.query(
+    "UPDATE gia.data_sources SET enabled = true, redistribution_status = 'allowed', " +
+    "policy_reviewed_at = now() WHERE id = $1::uuid",
+    [igdbSourceId],
+  );
+  const firstIgdbStage = await stageExternalEntityCandidatesOnClient(
+    client,
+    igdbSourceId,
+    igdbRunId,
+    [igdbGameCandidate, igdbCompanyCandidate],
+  );
+  assert.deepEqual(firstIgdbStage, { inserted: 2, refreshed: 0, preservedReviewed: 0, skipped: 0 });
+
+  const igdbCandidateBeforeReview = await client.query(
+    "SELECT id::text, review_status, first_seen_ingestion_run_id::text " +
+    "FROM gia.external_entity_candidates WHERE source_id = $1::uuid AND entity_kind = 'game' AND source_external_id = '501'",
+    [igdbSourceId],
+  );
+  assert.equal(igdbCandidateBeforeReview.rows[0]?.review_status, "pending");
+  const igdbCandidateId = igdbCandidateBeforeReview.rows[0]?.id;
+  await client.query(
+    "UPDATE gia.external_entity_candidates SET review_status = 'approved', reviewed_at = now(), " +
+    "review_note = 'Synthetic first-party verification completed', resolved_game_id = $2::uuid " +
+    "WHERE id = $1::uuid",
+    [igdbCandidateId, gameId],
+  );
+
+  const igdbRefreshRunId = await insertId(
+    "INSERT INTO gia.data_ingestion_runs (source_id, connector_key, run_kind, status, started_at) " +
+    "VALUES ($1, 'igdb.discovery', 'incremental', 'running', now()) RETURNING id",
+    [igdbSourceId],
+  );
+  const refreshedGameCandidate = {
+    ...igdbGameCandidate,
+    canonicalName: "CI IGDB Game Refreshed",
+    candidateData: { provider: "IGDB", slug: "ci-igdb-game", platforms: [{ id: 6, name: "PC" }, { id: 167, name: "PlayStation 5" }] },
+    candidateSha256: "c".repeat(64),
+  };
+  const igdbRefresh = await stageExternalEntityCandidatesOnClient(
+    client,
+    igdbSourceId,
+    igdbRefreshRunId,
+    [refreshedGameCandidate],
+  );
+  assert.deepEqual(igdbRefresh, { inserted: 0, refreshed: 1, preservedReviewed: 1, skipped: 0 });
+  const igdbCandidateAfterRefresh = await client.query(
+    "SELECT canonical_name, review_status, review_note, resolved_game_id::text, " +
+    "first_seen_ingestion_run_id::text, last_seen_ingestion_run_id::text " +
+    "FROM gia.external_entity_candidates WHERE id = $1::uuid",
+    [igdbCandidateId],
+  );
+  assert.equal(igdbCandidateAfterRefresh.rows[0]?.canonical_name, "CI IGDB Game Refreshed");
+  assert.equal(igdbCandidateAfterRefresh.rows[0]?.review_status, "approved");
+  assert.equal(igdbCandidateAfterRefresh.rows[0]?.review_note, "Synthetic first-party verification completed");
+  assert.equal(igdbCandidateAfterRefresh.rows[0]?.resolved_game_id, gameId);
+  assert.equal(igdbCandidateAfterRefresh.rows[0]?.first_seen_ingestion_run_id, igdbRunId);
+  assert.equal(igdbCandidateAfterRefresh.rows[0]?.last_seen_ingestion_run_id, igdbRefreshRunId);
+
   const lineageSourceId = await insertId(
     "INSERT INTO gia.data_sources (source_key, display_name, source_category, access_model, " +
     "redistribution_status, raw_retention_mode, license_name, policy_reviewed_at, enabled) " +
