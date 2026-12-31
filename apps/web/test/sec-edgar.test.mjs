@@ -109,3 +109,33 @@ test("uses one preferred GAAP revenue concept rather than summing alternatives",
   assert.equal(metric?.observations.length, 1);
   assert.equal(metric?.observations[0].value, 10);
 });
+
+
+test("rejects SEC responses whose declared content length exceeds the memory limit", async () => {
+  const oversized = new Response("{}", {
+    status: 200,
+    headers: { "content-length": String(12 * 1024 * 1024 + 1) },
+  });
+  const fetcher = async () => oversized;
+
+  await assert.rejects(
+    () => lookupSecFinancials("AAPL", userAgent, fetcher),
+    (error) => error instanceof SecEdgarError && error.code === "sec_edgar_response_too_large",
+  );
+});
+
+test("enforces the SEC response limit while streaming without Content-Length", async () => {
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(12 * 1024 * 1024));
+      controller.enqueue(new Uint8Array(1));
+      controller.close();
+    },
+  });
+  const fetcher = async () => new Response(stream, { status: 200 });
+
+  await assert.rejects(
+    () => lookupSecFinancials("AAPL", userAgent, fetcher),
+    (error) => error instanceof SecEdgarError && error.code === "sec_edgar_response_too_large",
+  );
+});

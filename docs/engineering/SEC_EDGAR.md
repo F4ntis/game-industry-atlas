@@ -60,3 +60,8 @@ This lookup is available from the next desktop installer release. The already pu
 - [EDGAR Application Programming Interfaces](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)
 - [SEC Developer Resources and Fair Access](https://www.sec.gov/about/developer-resources)
 - [SEC Webmaster FAQ: declaring a User-Agent](https://www.sec.gov/about/webmaster-frequently-asked-questions)
+
+
+## Upstream response limits
+
+The backend enforces a 12 MiB hard limit on SEC JSON response bodies. It checks a valid Content-Length before reading and enforces the same limit while streaming when the header is absent or inaccurate. Invalid UTF-8/JSON and oversized responses fail closed and are never partially normalized or returned to the desktop client.
