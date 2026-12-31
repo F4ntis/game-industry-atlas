@@ -386,7 +386,7 @@ Zadania oznacza się jako ukończone dopiero po dołączeniu testu lub odnośnik
 - Pages jest osobnym statycznym produktem z pustym, jawnie oznaczonym snapshotem preview.
 - Desktop Tauri v0.4.0 pozostaje obecnym wydaniem produkcyjnym.
 - Native Rust ma osobny crate, asynchroniczny API client, katalogi, profile, zapisy lokalne, ceny official-retail i widok SEC EDGAR.
-- SEC EDGAR ma własny endpoint serwerowy i testy; dane nie są zapisywane do canonical DB.
+- SEC EDGAR ma własny endpoint serwerowy i testy; dane nie są zapisywane do canonical DB. Testy obejmują także 403, niepoprawny JSON/UTF-8, transient 503 retry, trwały 429/5xx z limitem trzech prób i bez ujawniania treści upstream.
 - Backend utrzymuje role, OAuth, evidence/rights workflows oraz bazę.
 - Service Worker cache’uje wyłącznie publiczne same-origin pliki; testy PWA są dodawane w PR.
 
