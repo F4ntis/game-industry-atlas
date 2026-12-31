@@ -1,7 +1,7 @@
 use crate::api::{
     ApiClient, CataloguePage, GameDirectoryItem, GameProfile, HealthResponse,
-    OrganizationDirectoryItem, OrganizationKind, OrganizationProfile, Pagination, ProfileSource,
-    normalize_backend_url,
+    OrganizationDirectoryItem, OrganizationKind, OrganizationProfile, Pagination,
+    PriceComparisonResponse, ProfileSource, normalize_backend_url,
 };
 use crate::config::AppConfig;
 use crate::saved::{
@@ -30,6 +30,10 @@ enum UiMessage {
         request_id: u64,
         result: Result<Box<ProfileContent>, String>,
     },
+    Prices {
+        request_id: u64,
+        result: Result<PriceComparisonResponse, String>,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -49,6 +53,64 @@ enum ProfileTarget {
 enum ProfileContent {
     Game(GameProfile),
     Organization(OrganizationProfile),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SelectedPriceGame {
+    id: String,
+    title: String,
+}
+
+const PRICE_REGIONS: [(&str, &str); 19] = [
+    ("au", "Australia"),
+    ("be", "Belgium"),
+    ("br", "Brazil"),
+    ("ca", "Canada"),
+    ("ch", "Switzerland"),
+    ("de", "Germany"),
+    ("dk", "Denmark"),
+    ("es", "Spain"),
+    ("eu", "European Union"),
+    ("fi", "Finland"),
+    ("fr", "France"),
+    ("gb", "United Kingdom"),
+    ("ie", "Ireland"),
+    ("it", "Italy"),
+    ("nl", "Netherlands"),
+    ("no", "Norway"),
+    ("pl", "Poland"),
+    ("se", "Sweden"),
+    ("us", "United States"),
+];
+
+fn safe_gg_deals_url(raw: &str) -> Option<Url> {
+    let url = safe_external_url(raw)?;
+    if url.scheme() != "https"
+        || !matches!(url.host_str(), Some("gg.deals" | "www.gg.deals"))
+    {
+        return None;
+    }
+    Some(url)
+}
+
+fn csv_cell(value: &str) -> String {
+    let mut normalized = value
+        .chars()
+        .map(|character| {
+            if matches!(character, '\r' | '\n' | '\0') {
+                ' '
+            } else {
+                character
+            }
+        })
+        .collect::<String>();
+    if matches!(
+        normalized.trim_start().chars().next(),
+        Some('=' | '+' | '-' | '@')
+    ) {
+        normalized.insert(0, '\'');
+    }
+    format!("\"{}\"", normalized.replace('"', "\"\""))
 }
 
 fn profile_target_for_saved(record: &SavedRecord) -> ProfileTarget {
@@ -204,6 +266,14 @@ pub struct AtlasApp {
     saved_records: Vec<SavedRecord>,
     saved_storage_error: Option<String>,
     saved_storage_read_only: bool,
+    price_selected_games: Vec<SelectedPriceGame>,
+    price_region: String,
+    price_response: Option<PriceComparisonResponse>,
+    price_request_id: u64,
+    price_abort: Option<tokio::task::AbortHandle>,
+    price_loading: bool,
+    price_error: Option<String>,
+    price_notice: Option<String>,
     error: Option<String>,
     notice: Option<String>,
 }
@@ -281,6 +351,14 @@ impl AtlasApp {
             saved_records,
             saved_storage_error,
             saved_storage_read_only,
+            price_selected_games: Vec::new(),
+            price_region: "pl".to_owned(),
+            price_response: None,
+            price_request_id: 0,
+            price_abort: None,
+            price_loading: false,
+            price_error: None,
+            price_notice: None,
             error: None,
             notice: None,
         };
@@ -367,10 +445,29 @@ impl AtlasApp {
                         }
                     }
                 }
+                UiMessage::Prices { request_id, result }
+                    if request_id == self.price_request_id =>
+                {
+                    self.price_abort = None;
+                    self.price_loading = false;
+                    match result {
+                        Ok(response) => {
+                            self.price_response = Some(response);
+                            self.price_error = None;
+                            self.price_notice = None;
+                        }
+                        Err(message) => {
+                            self.price_response = None;
+                            self.price_error = Some(message);
+                            self.price_notice = None;
+                        }
+                    }
+                }
                 UiMessage::Health { .. }
                 | UiMessage::Games { .. }
                 | UiMessage::Organizations { .. }
-                | UiMessage::Profile { .. } => {}
+                | UiMessage::Profile { .. }
+                | UiMessage::Prices { .. } => {}
             }
         }
     }
@@ -480,6 +577,154 @@ impl AtlasApp {
         self.organizations_abort = Some(task.abort_handle());
         self.organizations_loading = true;
         self.organizations_error = None;
+    }
+
+    fn invalidate_price_comparison(&mut self) {
+        if let Some(task) = self.price_abort.take() {
+            task.abort();
+        }
+        self.price_request_id = self.price_request_id.wrapping_add(1);
+        self.price_loading = false;
+        self.price_response = None;
+        self.price_error = None;
+    }
+
+    fn clear_price_selection(&mut self) {
+        self.invalidate_price_comparison();
+        self.price_selected_games.clear();
+        self.price_notice = None;
+    }
+
+    fn start_prices_load(&mut self) {
+        self.invalidate_price_comparison();
+
+        if self.price_selected_games.is_empty() || self.price_selected_games.len() > 10 {
+            self.price_error = Some("Select between 1 and 10 games before comparing prices.".to_owned());
+            self.price_loading = false;
+            return;
+        }
+
+        let Some(api_client) = self.api_client.clone() else {
+            self.price_error = Some("Configure the GIA backend to check official-retail prices.".to_owned());
+            self.price_loading = false;
+            return;
+        };
+
+        let Some(runtime) = self.runtime.as_ref() else {
+            self.price_error = Some("The background network runtime is unavailable.".to_owned());
+            self.price_loading = false;
+            return;
+        };
+
+        let request_id = self.price_request_id;
+        let game_ids = self
+            .price_selected_games
+            .iter()
+            .map(|game| game.id.clone())
+            .collect::<Vec<_>>();
+        let region = self.price_region.clone();
+        let sender = self.ui_sender.clone();
+        let task = runtime.spawn(async move {
+            let result = api_client.fetch_prices(&game_ids, &region).await;
+            let _ = sender.send(UiMessage::Prices { request_id, result });
+        });
+
+        self.price_abort = Some(task.abort_handle());
+        self.price_loading = true;
+        self.price_response = None;
+        self.price_error = None;
+        self.price_notice = None;
+    }
+
+    fn set_price_game_selected(&mut self, game: &GameDirectoryItem, selected: bool) {
+        if selected {
+            if self
+                .price_selected_games
+                .iter()
+                .any(|item| item.id == game.id)
+            {
+                return;
+            }
+            if self.price_selected_games.len() >= 10 {
+                self.price_notice = Some("The comparison is limited to 10 games per request.".to_owned());
+                return;
+            }
+            self.price_selected_games.push(SelectedPriceGame {
+                id: game.id.clone(),
+                title: game.title.clone(),
+            });
+        } else {
+            self.price_selected_games.retain(|item| item.id != game.id);
+        }
+
+        self.invalidate_price_comparison();
+        self.price_notice = None;
+    }
+
+    fn remove_price_selection(&mut self, identifier: &str) {
+        self.price_selected_games.retain(|item| item.id != identifier);
+        self.invalidate_price_comparison();
+    }
+
+    fn price_comparison_csv(&self) -> String {
+        let Some(response) = self.price_response.as_ref() else {
+            return String::new();
+        };
+
+        let mut rows = vec![vec![
+            "Game".to_owned(),
+            "GIA game ID".to_owned(),
+            "Steam app ID".to_owned(),
+            "Market".to_owned(),
+            "Lowest official retail".to_owned(),
+            "Historical official retail low".to_owned(),
+            "Currency".to_owned(),
+            "GG.deals URL".to_owned(),
+            "Price scope".to_owned(),
+        ]];
+
+        for record in &response.data {
+            rows.push(vec![
+                record.title.clone(),
+                record.game_id.clone(),
+                record.steam_app_id.clone(),
+                response.region.to_ascii_uppercase(),
+                record.current_retail_price.clone().unwrap_or_default(),
+                record.historical_retail_price.clone().unwrap_or_default(),
+                record.currency.clone(),
+                safe_gg_deals_url(record.gg_deals_url.as_deref().unwrap_or(""))
+                    .map(|url| url.to_string())
+                    .unwrap_or_default(),
+                "Lowest official retail only".to_owned(),
+            ]);
+        }
+
+        let returned_ids = response
+            .data
+            .iter()
+            .map(|record| record.game_id.as_str())
+            .collect::<std::collections::HashSet<_>>();
+        for selected in &self.price_selected_games {
+            if !returned_ids.contains(selected.id.as_str()) {
+                rows.push(vec![
+                    selected.title.clone(),
+                    selected.id.clone(),
+                    String::new(),
+                    response.region.to_ascii_uppercase(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    "No price record returned".to_owned(),
+                ]);
+            }
+        }
+
+        rows
+            .into_iter()
+            .map(|row| row.iter().map(|cell| csv_cell(cell)).collect::<Vec<_>>().join(","))
+            .collect::<Vec<_>>()
+            .join("\r\n")
     }
 
     fn toggle_saved_record(&mut self, kind: SavedRecordKind, identifier: &str, label: &str) {
@@ -736,7 +981,7 @@ impl AtlasApp {
             self.active_view = view;
             self.error = None;
             self.notice = None;
-            if view == View::Games
+            if matches!(view, View::Games | View::Prices)
                 && self.games.is_empty()
                 && !self.games_loading
                 && self.games_error.is_none()
@@ -2095,6 +2340,410 @@ impl AtlasApp {
         }
     }
 
+    fn render_prices(&mut self, ui: &mut Ui) {
+        Self::page_heading(
+            ui,
+            "MARKET INTELLIGENCE / OFFICIAL RETAIL",
+            "Price intelligence",
+            "Compare the aggregated lowest official-retail prices for up to 10 selected games.",
+        );
+
+        Self::section_card(ui, "Price data scope", |ui| {
+            ui.label(
+                RichText::new("GG.deals provides an aggregated lowest official-retail price and historical retail low. The API does not return separate Steam, GOG or Epic store rows. Keyshop prices are excluded.")
+                    .size(12.0)
+                    .color(MUTED),
+            );
+            ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("PROVIDER").size(9.0).strong().color(MUTED));
+                ui.label(RichText::new("GG.deals").size(11.0).strong().color(TEXT));
+                ui.label(RichText::new("SCOPE").size(9.0).strong().color(MUTED));
+                ui.label(RichText::new("Official retail only").size(11.0).strong().color(TEXT));
+                ui.label(RichText::new("SELECTION").size(9.0).strong().color(MUTED));
+                ui.label(RichText::new("1–10 games").size(11.0).strong().color(TEXT));
+            });
+        });
+
+        ui.add_space(12.0);
+        let mut should_search = false;
+        let mut selected_region = self.price_region.clone();
+        ui.horizontal_wrapped(|ui| {
+            let search_response = ui.add_sized(
+                [340.0, 34.0],
+                egui::TextEdit::singleline(&mut self.games_query_draft)
+                    .hint_text("Search games by title or verified alias")
+                    .char_limit(100),
+            );
+            let enter_pressed = search_response.lost_focus()
+                && ui.input(|input| input.key_pressed(egui::Key::Enter));
+            if ui
+                .add_sized(
+                    [96.0, 34.0],
+                    egui::Button::new(RichText::new("Search").strong().color(TEXT))
+                        .fill(RED)
+                        .stroke(Stroke::new(1.0, RED)),
+                )
+                .clicked()
+                || enter_pressed
+            {
+                should_search = true;
+            }
+
+            egui::ComboBox::from_id_salt("gia_price_region")
+                .selected_text(
+                    PRICE_REGIONS
+                        .iter()
+                        .find(|(code, _)| *code == self.price_region.as_str())
+                        .map(|(code, label)| format!("{label} ({})", code.to_ascii_uppercase()))
+                        .unwrap_or_else(|| "Select market".to_owned()),
+                )
+                .show_ui(ui, |ui| {
+                    for (code, label) in PRICE_REGIONS {
+                        ui.selectable_value(
+                            &mut selected_region,
+                            code.to_owned(),
+                            format!("{label} ({})", code.to_ascii_uppercase()),
+                        );
+                    }
+                });
+        });
+
+        if selected_region != self.price_region {
+            self.invalidate_price_comparison();
+            self.price_region = selected_region;
+            self.price_notice = Some("Market changed. Compare the selected games again.".to_owned());
+        }
+
+        if should_search {
+            self.games_query = self.games_query_draft.trim().chars().take(100).collect();
+            self.games_query_draft = self.games_query.clone();
+            self.start_games_load(1);
+        }
+
+        ui.add_space(12.0);
+        Self::section_card(ui, "Selected games", |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new(format!(
+                        "{} of 10 selected",
+                        self.price_selected_games.len()
+                    ))
+                    .size(12.0)
+                    .strong()
+                    .color(TEXT),
+                );
+                if ui
+                    .add_enabled(
+                        !self.price_selected_games.is_empty(),
+                        egui::Button::new("Clear selection")
+                            .fill(SURFACE)
+                            .stroke(Stroke::new(1.0, BORDER)),
+                    )
+                    .clicked()
+                {
+                    self.clear_price_selection();
+                }
+                if ui
+                    .add_enabled(
+                        !self.price_selected_games.is_empty() && !self.price_loading,
+                        egui::Button::new(RichText::new("Compare selected").strong().color(TEXT))
+                            .fill(RED)
+                            .stroke(Stroke::new(1.0, RED)),
+                    )
+                    .clicked()
+                {
+                    self.start_prices_load();
+                }
+            });
+            if self.price_selected_games.is_empty() {
+                ui.label(
+                    RichText::new("Select games from the catalogue below. Your selection is kept while changing catalogue pages.")
+                        .size(11.0)
+                        .color(MUTED),
+                );
+            } else {
+                for game in self.price_selected_games.clone() {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(game.title.as_str()).size(12.0).color(TEXT));
+                        if ui.small_button("Remove").clicked() {
+                            self.remove_price_selection(&game.id);
+                        }
+                    });
+                }
+            }
+        });
+
+        ui.add_space(12.0);
+        if self.games_loading {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(RichText::new("Loading game catalogue…").size(11.0).color(MUTED));
+            });
+        }
+
+        if let Some(message) = self.games_error.clone() {
+            Self::section_card(ui, "Game catalogue unavailable", |ui| {
+                ui.label(RichText::new(message.as_str()).size(12.0).color(RED));
+                if ui.button("Retry catalogue").clicked() {
+                    self.start_games_load(1);
+                }
+            });
+        } else if self.games.is_empty() {
+            if !self.games_loading {
+                Self::section_card(ui, "No published game records", |ui| {
+                    ui.label(RichText::new("The API returned no published games.").size(12.0).color(MUTED));
+                    if ui.button("Load games").clicked() {
+                        self.start_games_load(1);
+                    }
+                });
+            }
+        } else {
+            let games = self.games.clone();
+            let pagination = self.games_pagination.clone().unwrap_or_default();
+            let selected_ids = self
+                .price_selected_games
+                .iter()
+                .map(|game| game.id.clone())
+                .collect::<std::collections::HashSet<_>>();
+            let mut changed_selection: Option<(GameDirectoryItem, bool)> = None;
+
+            Self::section_card(ui, "Game catalogue", |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt("gia_native_price_game_rows")
+                    .auto_shrink([false, false])
+                    .max_height(380.0)
+                    .show_rows(ui, 42.0, games.len(), |ui, row_range| {
+                        for index in row_range {
+                            let game = &games[index];
+                            let mut checked = selected_ids.contains(&game.id);
+                            ui.horizontal(|ui| {
+                                let response = ui.checkbox(&mut checked, "");
+                                if response.changed() {
+                                    changed_selection = Some((game.clone(), checked));
+                                }
+                                ui.add_sized(
+                                    [390.0, 32.0],
+                                    egui::Label::new(
+                                        RichText::new(game.title.as_str())
+                                            .size(12.0)
+                                            .strong()
+                                            .color(TEXT),
+                                    ),
+                                );
+                                ui.add_sized(
+                                    [140.0, 32.0],
+                                    egui::Label::new(
+                                        RichText::new(game.development_status.replace('_', " "))
+                                            .size(10.0)
+                                            .color(MUTED),
+                                    ),
+                                );
+                                ui.add_sized(
+                                    [150.0, 32.0],
+                                    egui::Label::new(
+                                        RichText::new(
+                                            game.first_release_date.as_deref().unwrap_or("—"),
+                                        )
+                                        .size(10.0)
+                                        .color(MUTED),
+                                    ),
+                                );
+                            });
+                            ui.separator();
+                        }
+                    });
+            });
+
+            if let Some((game, checked)) = changed_selection {
+                self.set_price_game_selected(&game, checked);
+            }
+
+            let current_page = pagination.page.max(1);
+            let total_pages = pagination.total_pages.max(1);
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(format!(
+                        "Page {} of {} · {} published games",
+                        current_page, total_pages, pagination.total
+                    ))
+                    .size(11.0)
+                    .color(MUTED),
+                );
+                ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                    let next_clicked = ui
+                        .add_enabled(
+                            current_page < total_pages,
+                            egui::Button::new("Next page")
+                                .fill(SURFACE)
+                                .stroke(Stroke::new(1.0, BORDER)),
+                        )
+                        .clicked();
+                    let previous_clicked = ui
+                        .add_enabled(
+                            current_page > 1,
+                            egui::Button::new("Previous page")
+                                .fill(SURFACE)
+                                .stroke(Stroke::new(1.0, BORDER)),
+                        )
+                        .clicked();
+
+                    if next_clicked {
+                        self.start_games_load(current_page.saturating_add(1));
+                    } else if previous_clicked {
+                        self.start_games_load(current_page.saturating_sub(1).max(1));
+                    }
+                });
+            });
+        }
+
+        if self.price_loading {
+            ui.add_space(12.0);
+            Self::section_card(ui, "Comparing official retail prices", |ui| {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(RichText::new("Requesting price data through the GIA backend…").size(12.0).color(MUTED));
+                });
+            });
+        }
+
+        if let Some(message) = self.price_notice.as_deref() {
+            ui.add_space(8.0);
+            ui.label(RichText::new(message).size(11.0).color(AMBER));
+        }
+
+        if let Some(message) = self.price_error.clone() {
+            ui.add_space(12.0);
+            Self::section_card(ui, "Price comparison failed", |ui| {
+                ui.label(RichText::new(message.as_str()).size(12.0).color(RED));
+                if ui.button("Retry comparison").clicked() {
+                    self.start_prices_load();
+                }
+            });
+        }
+
+        if let Some(response) = self.price_response.clone() {
+            ui.add_space(12.0);
+            let returned_ids = response
+                .data
+                .iter()
+                .map(|record| record.game_id.as_str())
+                .collect::<std::collections::HashSet<_>>();
+            let unmatched = self
+                .price_selected_games
+                .iter()
+                .filter(|game| !returned_ids.contains(game.id.as_str()))
+                .cloned()
+                .collect::<Vec<_>>();
+
+            Self::section_card(ui, "Official retail comparison", |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(
+                        RichText::new(format!("Market: {}", response.region.to_ascii_uppercase()))
+                            .size(11.0)
+                            .strong()
+                            .color(TEXT),
+                    );
+                    ui.label(
+                        RichText::new(format!("{} matched", response.data.len()))
+                            .size(11.0)
+                            .color(GREEN),
+                    );
+                    if !unmatched.is_empty() {
+                        ui.label(
+                            RichText::new(format!("{} without a price record", unmatched.len()))
+                                .size(11.0)
+                                .color(AMBER),
+                        );
+                    }
+                    if ui.button("Copy CSV").clicked() {
+                        ui.ctx().copy_text(self.price_comparison_csv());
+                        self.price_notice = Some("CSV comparison copied to the clipboard.".to_owned());
+                    }
+                });
+                ui.add_space(8.0);
+                ui.label(
+                    RichText::new("The returned values are aggregate lowest official-retail prices, not separate store offers. No keyshop data is included.")
+                        .size(11.0)
+                        .color(MUTED),
+                );
+                ui.separator();
+
+                if response.data.is_empty() {
+                    ui.label(RichText::new("No official-retail price records were returned for this selection and market.").size(12.0).color(MUTED));
+                } else {
+                    egui::Grid::new("gia_price_comparison_grid")
+                        .striped(true)
+                        .num_columns(4)
+                        .show(ui, |ui| {
+                            for heading in ["GAME", "CURRENT RETAIL LOW", "HISTORICAL RETAIL LOW", "SOURCE"] {
+                                ui.label(RichText::new(heading).size(9.0).strong().color(MUTED));
+                            }
+                            ui.end_row();
+
+                            for record in &response.data {
+                                ui.label(
+                                    RichText::new(record.title.as_str())
+                                        .size(11.0)
+                                        .strong()
+                                        .color(TEXT),
+                                );
+                                ui.label(
+                                    RichText::new(format!(
+                                        "{} {}",
+                                        record.current_retail_price.as_deref().unwrap_or("—"),
+                                        record.currency
+                                    ))
+                                    .size(11.0)
+                                    .color(TEXT),
+                                );
+                                ui.label(
+                                    RichText::new(format!(
+                                        "{} {}",
+                                        record.historical_retail_price.as_deref().unwrap_or("—"),
+                                        record.currency
+                                    ))
+                                    .size(11.0)
+                                    .color(MUTED),
+                                );
+                                if let Some(url) = record.gg_deals_url.as_deref().and_then(safe_gg_deals_url) {
+                                    ui.hyperlink_to("GG.deals", url.as_str());
+                                } else {
+                                    ui.label(RichText::new("Unavailable").size(10.0).color(MUTED));
+                                }
+                                ui.end_row();
+                            }
+                        });
+                }
+
+                if !unmatched.is_empty() {
+                    ui.add_space(12.0);
+                    ui.label(RichText::new("No returned price record").size(11.0).strong().color(AMBER));
+                    for game in &unmatched {
+                        let reason = if response.unmatched_game_ids.contains(&game.id) {
+                            "No approved, redistributable Steam app ID is linked."
+                        } else {
+                            "No matching official-retail price record was returned."
+                        };
+                        ui.label(
+                            RichText::new(format!("{} — {}", game.title, reason))
+                                .size(11.0)
+                                .color(MUTED),
+                        );
+                    }
+                }
+
+                ui.add_space(8.0);
+                if let Some(url) = safe_gg_deals_url(&response.attribution.url) {
+                    ui.hyperlink_to(
+                        format!("Price data attribution: {}", response.attribution.provider),
+                        url.as_str(),
+                    );
+                }
+            });
+        }
+    }
+
     fn render_settings(&mut self, ui: &mut Ui) {
         Self::page_heading(
             ui,
@@ -2166,9 +2815,13 @@ impl AtlasApp {
                                 if let Some(task) = self.profile_abort.take() {
                                     task.abort();
                                 }
+                                if let Some(task) = self.price_abort.take() {
+                                    task.abort();
+                                }
 
                                 self.health_request_id = self.health_request_id.wrapping_add(1);
                                 self.profile_request_id = self.profile_request_id.wrapping_add(1);
+                                self.price_request_id = self.price_request_id.wrapping_add(1);
                                 self.games_request_id = self.games_request_id.wrapping_add(1);
                                 self.organizations_request_id =
                                     self.organizations_request_id.wrapping_add(1);
@@ -2182,6 +2835,12 @@ impl AtlasApp {
                                 self.profile_content = None;
                                 self.profile_error = None;
                                 self.active_profile_target = None;
+                                self.price_abort = None;
+                                self.price_loading = false;
+                                self.price_selected_games.clear();
+                                self.price_response = None;
+                                self.price_error = None;
+                                self.price_notice = None;
                                 self.api_client = Some(api_client);
                                 self.backend_draft = normalized;
                                 self.health = None;
@@ -2389,13 +3048,18 @@ impl eframe::App for AtlasApp {
                             self.render_organizations(ui, OrganizationKind::Publisher)
                         }
                         View::Saved => self.render_saved(ui),
+                        View::Prices => self.render_prices(ui),
                         View::Profile => self.render_profile(ui),
                         View::Settings => self.render_settings(ui),
                         other => self.render_migration_placeholder(ui, other),
                     });
             });
 
-        if self.checking || self.games_loading || self.organizations_loading || self.profile_loading
+        if self.checking
+            || self.games_loading
+            || self.organizations_loading
+            || self.profile_loading
+            || self.price_loading
         {
             ui.ctx().request_repaint_after(Duration::from_millis(100));
         }
@@ -2404,7 +3068,25 @@ impl eframe::App for AtlasApp {
 
 #[cfg(test)]
 mod tests {
-    use super::safe_external_url;
+    use super::{csv_cell, safe_external_url, safe_gg_deals_url};
+
+    #[test]
+    fn csv_export_quotes_cells_and_neutralizes_formula_prefixes() {
+
+        assert_eq!(csv_cell("Example, Game"), "\\"Example, Game\\"");
+        assert_eq!(csv_cell("  =1+1"), "\\"'  =1+1\\"");
+        assert_eq!(csv_cell("Name \\"Quoted\\""), "\\"Name \\"\\"Quoted\\"\\"\\"");
+        assert_eq!(csv_cell("Line one\\nLine two"), "\\"Line one Line two\\"");
+    }
+
+    #[test]
+    fn gg_deals_links_are_limited_to_the_attributed_provider() {
+        assert!(safe_gg_deals_url("https://gg.deals/game/example/").is_some());
+        assert!(safe_gg_deals_url("https://www.gg.deals/game/example/").is_some());
+        assert!(safe_gg_deals_url("http://gg.deals/game/example/").is_none());
+        assert!(safe_gg_deals_url("https://example.org/").is_none());
+        assert!(safe_gg_deals_url("https://gg.deals.example.org/").is_none());
+    }
 
     #[test]
     fn only_http_and_https_external_links_are_openable() {

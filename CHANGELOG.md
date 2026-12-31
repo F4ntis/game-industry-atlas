@@ -7,6 +7,7 @@
 - Added a reusable asynchronous Reqwest client with connection pooling, a bounded Tokio runtime, request cancellation, typed game/organization catalogue models and virtualized live Games, Developers and Publishers views.
 - Added native evidence-backed game and organization profiles with source links, releases, organization credits, public locations, franchise/lineage information and cancellable profile requests.
 - Added a versioned, bounded device-local Rust Saved records store, with profile save/remove actions, a virtualized offline list, validation and atomic file replacement.
+- Added a native official-retail price comparison workspace using the existing GIA prices endpoint, including up to 10 selected games, 19 markets, current/historical retail lows, provider attribution and spreadsheet-safe CSV clipboard export.
 - Kept the Tauri client and its Windows installer workflow active while native feature parity and Windows acceptance checks are incomplete.
 
 

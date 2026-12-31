@@ -15,7 +15,7 @@ The client never embeds the GG.deals API key. Live price requests go through the
 
 ## Native Rust migration prototype
 
-The Rust client is developed in parallel so the current desktop release remains usable during migration. It has a Rust-rendered window, per-user backend settings, an asynchronous pooled HTTP client, non-blocking backend health diagnostics, live Games/Developers/Publishers catalogues, evidence-backed game and organization profiles, and a versioned device-local Saved records workspace with profile save/remove actions. Pricing and financial research are not yet ported.
+The Rust client is developed in parallel so the current desktop release remains usable during migration. It has a Rust-rendered window, per-user backend settings, an asynchronous pooled HTTP client, non-blocking backend health diagnostics, live Games/Developers/Publishers catalogues, evidence-backed game and organization profiles, and a versioned device-local Saved records workspace with profile save/remove actions. Official-retail price comparison is now ported through the existing server-side GG.deals adapter, including multi-game comparison, market selection and spreadsheet-safe CSV clipboard export. SEC EDGAR financial research is not yet ported.
 
 Saved records are held in a local JSON file with a 500-entry cap and bounded file size. They are never uploaded to the backend. The legacy Tauri WebView localStorage list is not automatically imported into the Rust client.
 

@@ -3,12 +3,14 @@ use reqwest::{Client, StatusCode};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+use std::collections::HashSet;
 use std::time::Duration;
 use url::Url;
 
 const HEALTH_PATH: &str = "/api/desktop/health";
 const CATALOGUE_PATH: &str = "/api/desktop/catalogue";
 const PROFILE_PATH: &str = "/api/desktop/profile";
+const PRICES_PATH: &str = "/api/desktop/prices";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(12);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
@@ -288,6 +290,37 @@ pub struct GameProfile {
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct OfficialRetailPrice {
+    pub game_id: String,
+    pub steam_app_id: String,
+    pub title: String,
+    pub gg_deals_url: Option<String>,
+    pub current_retail_price: Option<String>,
+    pub historical_retail_price: Option<String>,
+    pub currency: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+pub struct PriceAttribution {
+    pub provider: String,
+    pub url: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PriceComparisonResponse {
+    #[serde(default)]
+    pub data: Vec<OfficialRetailPrice>,
+    #[serde(default)]
+    pub unmatched_game_ids: Vec<String>,
+    pub region: String,
+    #[serde(default)]
+    pub attribution: PriceAttribution,
+    pub price_scope: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct GameDirectoryItem {
     pub id: String,
     pub title: String,
@@ -468,6 +501,21 @@ impl ApiClient {
         self.get_json(endpoint, false).await
     }
 
+    pub async fn fetch_prices(
+        &self,
+        game_ids: &[String],
+        region: &str,
+    ) -> Result<PriceComparisonResponse, String> {
+        let (normalized_ids, normalized_region) = normalize_price_request(game_ids, region)?;
+        let mut endpoint = self.endpoint(PRICES_PATH)?;
+        endpoint
+            .query_pairs_mut()
+            .append_pair("gameIds", &normalized_ids.join(","))
+            .append_pair("region", &normalized_region);
+
+        self.get_json(endpoint, false).await
+    }
+
     pub async fn fetch_games(
         &self,
         query: &str,
@@ -495,6 +543,62 @@ impl ApiClient {
 
         self.get_json(endpoint, false).await
     }
+}
+
+const PRICE_REGIONS: &[&str] = &[
+    "au", "be", "br", "ca", "ch", "de", "dk", "es", "eu", "fi",
+    "fr", "gb", "ie", "it", "nl", "no", "pl", "se", "us",
+];
+
+fn valid_game_uuid(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.len() != 36
+        || ![8, 13, 18, 23].into_iter().all(|index| bytes[index] == b'-')
+    {
+        return false;
+    }
+
+    bytes.iter().enumerate().all(|(index, byte)| {
+        if [8, 13, 18, 23].contains(&index) {
+            true
+        } else {
+            byte.is_ascii_hexdigit()
+        }
+    }) && matches!(bytes[14].to_ascii_lowercase(), b'1'..=b'8')
+        && matches!(bytes[19].to_ascii_lowercase(), b'8' | b'9' | b'a' | b'b')
+}
+
+fn normalize_price_request(
+    game_ids: &[String],
+    region: &str,
+) -> Result<(Vec<String>, String), String> {
+    if game_ids.is_empty() || game_ids.len() > 10 {
+        return Err("Select between 1 and 10 games for a price comparison.".to_owned());
+    }
+
+    let mut normalized_ids = Vec::with_capacity(game_ids.len());
+    let mut seen = HashSet::with_capacity(game_ids.len().min(10));
+
+    for raw_id in game_ids {
+        let identifier = raw_id.trim().to_ascii_lowercase();
+        if identifier.is_empty() || !valid_game_uuid(&identifier) {
+            return Err("Every selected game must have a valid GIA UUID.".to_owned());
+        }
+        if seen.insert(identifier.clone()) {
+            normalized_ids.push(identifier);
+        }
+    }
+
+    if normalized_ids.is_empty() || normalized_ids.len() > 10 {
+        return Err("Select between 1 and 10 unique catalogue games.".to_owned());
+    }
+
+    let normalized_region = region.trim().to_ascii_lowercase();
+    if !PRICE_REGIONS.contains(&normalized_region.as_str()) {
+        return Err("The selected GG.deals market is not supported.".to_owned());
+    }
+
+    Ok((normalized_ids, normalized_region))
 }
 
 fn valid_profile_identifier(identifier: &str) -> Result<&str, String> {
@@ -605,6 +709,98 @@ mod tests {
             br#"{"status":"degraded"}"#,
             false,
         ));
+    }
+
+    #[test]
+    fn normalizes_price_lookup_ids_and_region() {
+        use super::normalize_price_request;
+
+        let (ids, region) = normalize_price_request(
+            &[
+                "550E8400-E29B-41D4-A716-446655440000".to_owned(),
+                "550e8400-e29b-41d4-a716-446655440000".to_owned(),
+            ],
+            " PL ",
+        )
+        .expect("valid price query");
+
+        assert_eq!(ids, vec!["550e8400-e29b-41d4-a716-446655440000"]);
+        assert_eq!(region, "pl");
+    }
+
+    #[test]
+    fn rejects_empty_invalid_or_oversized_price_requests() {
+        use super::normalize_price_request;
+
+        assert!(normalize_price_request(&[], "pl").is_err());
+        assert!(
+            normalize_price_request(&["not-a-uuid".to_owned()], "pl").is_err()
+        );
+        let ids = (0..11)
+            .map(|index| format!("550e8400-e29b-41d4-a716-{index:012x}"))
+            .collect::<Vec<_>>();
+        assert!(normalize_price_request(&ids, "pl").is_err());
+        assert!(
+            normalize_price_request(
+                &["550e8400-e29b-41d4-a716-446655440000".to_owned()],
+                "xx",
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn parses_the_official_retail_price_contract() {
+        use super::PriceComparisonResponse;
+
+        let response: PriceComparisonResponse = serde_json::from_str(
+            r#"{
+                "data": [{
+                    "gameId": "550e8400-e29b-41d4-a716-446655440000",
+                    "steamAppId": "123456",
+                    "title": "Example Game",
+                    "ggDealsUrl": "https://gg.deals/game/example-game/",
+                    "currentRetailPrice": "19.99",
+                    "historicalRetailPrice": "9.99",
+                    "currency": "PLN"
+                }],
+                "region": "pl",
+                "attribution": {
+                    "provider": "GG.deals",
+                    "url": "https://gg.deals/"
+                },
+                "priceScope": "lowest_official_retail_only"
+            }"#,
+        )
+        .expect("price response should parse");
+
+        assert_eq!(response.data.len(), 1);
+        assert_eq!(response.data[0].current_retail_price.as_deref(), Some("19.99"));
+        assert_eq!(response.data[0].historical_retail_price.as_deref(), Some("9.99"));
+        assert_eq!(response.data[0].currency, "PLN");
+        assert_eq!(response.price_scope.as_deref(), Some("lowest_official_retail_only"));
+    }
+
+    #[test]
+    fn parses_unmatched_price_records_without_requiring_a_price_scope() {
+        use super::PriceComparisonResponse;
+
+        let response: PriceComparisonResponse = serde_json::from_str(
+            r#"{
+                "data": [],
+                "unmatchedGameIds": ["550e8400-e29b-41d4-a716-446655440000"],
+                "region": "pl",
+                "attribution": {
+                    "provider": "GG.deals",
+                    "url": "https://gg.deals/"
+                }
+            }"#,
+        )
+        .expect("empty price response should parse");
+
+        assert!(response.data.is_empty());
+        assert_eq!(response.unmatched_game_ids.len(), 1);
+        assert!(response.price_scope.is_none());
     }
 
     #[test]

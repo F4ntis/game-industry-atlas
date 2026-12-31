@@ -19,10 +19,12 @@ This is the native-Rust desktop migration target. It is developed next to the cu
 - Device-local Saved records with a versioned JSON format, a 500-record limit, a 512 KiB file limit, validation, deduplication and atomic replacement.
 - Save/remove controls on verified profiles and a virtualized Saved records list that can reopen profiles when the backend is connected.
 - Read-only recovery when the saved file is malformed or has an unsupported version; the application does not silently erase the file.
+- Official-retail price comparison for up to 10 selected games across catalogue pages, with 19 markets, current/historical retail lows, attribution and safe CSV clipboard export.
+- Price requests use only the GIA backend; GG.deals credentials remain server-side, keyshops are excluded and the result is an aggregate rather than separate store offers.
 - Virtualized rows for catalogue pages and bounded profile collections.
 - Health diagnostics for PostgreSQL/PostGIS and server-side providers returned by the backend.
 
-Games, developers, publishers, their evidence-backed profiles and device-local Saved records are now migrated into the native client. Pricing and financial screens remain migration stages. The app does not show demo records when the API is unavailable.
+Games, developers, publishers, evidence-backed profiles, device-local Saved records and the official-retail price comparison are migrated into the native client. SEC EDGAR financial research remains to be ported. The app does not show demo records when the API is unavailable.
 
 ## Build and test
 
