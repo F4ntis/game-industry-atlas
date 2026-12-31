@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- Added the backend-only SEC EDGAR ticker lookup and annual US-GAAP facts research route, with paced/cached requests, filing attribution and automated tests.
+- Ported the SEC financial research view into the native Rust client with asynchronous requests, cancellation, strict SEC-link validation and explicit read-only scope.
 - Added a standalone native Rust desktop prototype using eframe/egui, with an independent shell, per-user backend settings and a staged Tauri replacement plan.
 - Added a reusable asynchronous Reqwest client with connection pooling, a bounded Tokio runtime, request cancellation, typed game/organization catalogue models and virtualized live Games, Developers and Publishers views.
 - Added native evidence-backed game and organization profiles with source links, releases, organization credits, public locations, franchise/lineage information and cancellable profile requests.

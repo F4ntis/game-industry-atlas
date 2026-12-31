@@ -17,7 +17,7 @@
 - [x] Add save/remove controls to profiles and a virtualized local Saved records workspace with offline visibility and backend-required profile opening.
 - [ ] Add a one-time import path for the legacy Tauri localStorage list.
 - [x] Port official-retail price comparison with 10-game batching, 19 regions, cross-page selection, current/historical lows, server-side provider credentials, attribution and formula-safe CSV clipboard export.
-- [ ] Port SEC EDGAR financial research.
+- [x] Port SEC EDGAR financial research through the separate backend route, with asynchronous native lookup, ticker validation, annual facts and official SEC filing links.
 - [ ] Complete keyboard/accessibility, high-DPI, installer, upgrade and uninstall acceptance tests.
 - [ ] Measure startup, idle memory, CPU, interaction latency and installer size against the current Tauri build.
 - [ ] Cut over the production release only after feature parity and successful Windows acceptance.

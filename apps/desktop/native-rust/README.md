@@ -22,9 +22,10 @@ This is the native-Rust desktop migration target. It is developed next to the cu
 - Official-retail price comparison for up to 10 selected games across catalogue pages, with 19 markets, current/historical retail lows, attribution and safe CSV clipboard export.
 - Price requests use only the GIA backend; GG.deals credentials remain server-side, keyshops are excluded and the result is an aggregate rather than separate store offers.
 - Virtualized rows for catalogue pages and bounded profile collections.
+- Read-only SEC EDGAR annual financial research for exact company tickers, including up to five periods per selected US-GAAP metric and official filing links.
 - Health diagnostics for PostgreSQL/PostGIS and server-side providers returned by the backend.
 
-Games, developers, publishers, evidence-backed profiles, device-local Saved records and the official-retail price comparison are migrated into the native client. SEC EDGAR financial research remains to be ported. The app does not show demo records when the API is unavailable.
+Games, developers, publishers, evidence-backed profiles, device-local Saved records and the official-retail price comparison are migrated into the native client. SEC EDGAR financial research is ported as a read-only workspace; it does not write SEC facts into the canonical database. The app does not show demo records when the API is unavailable.
 
 ## Build and test
 

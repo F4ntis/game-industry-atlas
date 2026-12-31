@@ -53,7 +53,7 @@ The toolkit choice is therefore provisional until the catalogue and profile modu
 - [ ] Add an explicit one-time import path for entries stored in the legacy Tauri WebView localStorage.
 - [x] Port official-retail price lookup and comparison through the existing GIA backend: up to 10 games, 19 regions, current/historical aggregated retail lows, provider attribution and missing-record reporting.
 - [x] Keep GG.deals credentials server-side, exclude keyshops, and make the CSV clipboard export spreadsheet-formula-safe.
-- [ ] Port SEC EDGAR annual financial research and official filing links.
+- [x] Port SEC EDGAR annual US-GAAP research through the dedicated GIA backend route, with asynchronous lookup, cancellation, ticker validation, bounded response handling, source attribution and HTTPS-only SEC filing links.
 - Keep provider APIs and database access on the backend. The desktop client receives only the public, bounded API responses.
 
 ### Stage 4 — production hardening and performance
@@ -91,4 +91,4 @@ No performance improvement is claimed by this first prototype. Its purpose is to
 
 ## Current limitations
 
-The initial native shell and the first async Games catalogue implementation are in the migration branch. The current Windows CI run remains required to validate the current code, and no performance improvement is claimed before measuring release builds on Windows. The other navigation items are explicit placeholders. The Tauri client remains the functional desktop product until the native client has passed the staged migration and acceptance plan.
+The native migration branch now contains live catalogues, evidence-backed profiles, device-local saved records, official-retail price comparison and SEC EDGAR financial research. The current Windows CI run remains required to validate the current code. Remaining work includes the final catalogue filter controls, legacy Tauri saved-record import, UI/accessibility coverage, Windows installer acceptance and measured performance comparison; no speed or memory improvement is claimed before those measurements. The Tauri client remains the functional desktop product until the native client has passed the staged migration and acceptance plan.

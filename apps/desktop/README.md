@@ -36,3 +36,6 @@ cargo clippy --manifest-path apps/desktop/native-rust/Cargo.toml --all-targets -
 ~~~
 
 Do not remove the Tauri app or installer workflow until native feature parity and Windows acceptance checks pass.
+
+
+The native Rust client includes a read-only SEC EDGAR research workspace. Enter an exact SEC-listed ticker to retrieve up to five annual periods for Revenue, Operating income, Net income and Total assets, with fiscal periods, reported units, filing forms, filed dates and official SEC links. The backend must set `SEC_EDGAR_USER_AGENT` to an application name and monitored contact email. No API key is required; the contact identity is never sent to or stored in the desktop client. The lookup is not written to the canonical GIA financial dataset.
