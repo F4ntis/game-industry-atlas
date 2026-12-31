@@ -41,6 +41,7 @@ test("requires a declared SEC user agent with a contact email", () => {
   assert.equal(normalizeSecUserAgent(userAgent), userAgent);
   assert.throws(() => normalizeSecUserAgent("GAME INDUSTRY ATLAS"), (error) =>
     error instanceof SecEdgarError && error.code === "sec_edgar_not_configured");
+  assert.throws(() => normalizeSecUserAgent("contact@example.com"), /must identify/);
   assert.throws(() => normalizeSecUserAgent("invalid\nheader contact@example.com"), /must identify/);
 });
 
