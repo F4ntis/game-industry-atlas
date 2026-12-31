@@ -918,9 +918,8 @@ pub fn normalize_backend_url(raw: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::HEALTH_PATH;
     use super::{
-        ApiClient, CataloguePage, GameDirectoryItem, GameProfile, HealthResponse,
+        ApiClient, CataloguePage, GameDirectoryItem, GameProfile, HEALTH_PATH, HealthResponse,
         OrganizationDirectoryItem, OrganizationProfile, ProfileEnvelope, api_error_message,
         backend_http_client_builder, blocked_redirect_message, normalize_backend_url,
         normalize_sec_ticker,
