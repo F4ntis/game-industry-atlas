@@ -27,7 +27,7 @@ The following features work in the Pages build:
 - navigation across all product modules;
 - browser-side search of module names and any published studio, publisher, game, country or city records;
 - directory filter controls, sortable table columns and CSV export for records included in the static snapshot; CSV values beginning with spreadsheet formula prefixes are neutralized before export;
-- interactive map navigation, zoom and rendering of reviewed public locations included in the snapshot; missing, blank, non-finite or out-of-range coordinates are omitted rather than coerced to (0, 0), and popup names/locations are rendered as text rather than HTML;
+- interactive map navigation, zoom and rendering of reviewed public locations included in the snapshot; missing, blank, non-finite or out-of-range coordinates are omitted rather than coerced to (0, 0), required source-attribution text must be present, and popup names/locations/source attribution are rendered as text rather than HTML;
 - source-status and data-activity views based on the snapshot.
 
 The current snapshot intentionally contains empty organization, game, country, city and map-location arrays. The PostgreSQL database has not yet been populated with reviewed catalogue records. The website displays explicit empty states rather than fabricated records. Search can still find the available modules; record search and CSV export become useful when reviewed records are published into the snapshot.
@@ -63,7 +63,7 @@ The contract requires:
 - generatedAt: null or a valid timestamp for static-preview; a UTC ISO-8601 timestamp is mandatory for published;
 - an uncompressed size no larger than 10 MiB.
 
-The browser loader and Service Worker validate the mode, schema and required arrays. The Service Worker streams and validates the snapshot before placing it in Cache Storage; an invalid HTTP 200, unsupported schema, malformed JSON or oversized payload does not replace the last known-good cached copy. The static-site validator enforces the same mode and size contract. The browser also validates coordinates before map rendering and uses text-only DOM popups for snapshot values. Directory CSV export neutralizes formula-leading cells after optional whitespace/BOM and escapes CSV quotes.
+The browser loader and Service Worker validate the mode, schema and required arrays. The Service Worker streams and validates the snapshot before placing it in Cache Storage; an invalid HTTP 200, unsupported schema, malformed JSON or oversized payload does not replace the last known-good cached copy. The static-site validator enforces the same mode and size contract. The browser also validates coordinates and required source attribution before map rendering and uses text-only DOM popups for source names and attribution. Directory CSV export neutralizes formula-leading cells after optional whitespace/BOM and escapes CSV quotes.
 
 A future exporter may create mode: published only after records pass field-level evidence, source policy, rights-to-redistribution and attribution checks. The browser renders only public fields included in the published snapshot.
 
