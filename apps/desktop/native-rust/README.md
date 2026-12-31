@@ -11,11 +11,12 @@ This is the native-Rust desktop migration target. It is developed next to the cu
 - A single reusable Reqwest HTTP client with connection pooling and explicit connect / total request timeouts.
 - A two-worker Tokio runtime for HTTP requests; rendering never waits for a network response.
 - A 2 MiB maximum response-body limit, bounded page size and cancellation of superseded catalogue requests.
-- Typed health and game-catalogue models, stale-response rejection, live game search and server-side pagination.
-- A virtualized table for the returned games page, avoiding a full widget tree for rows outside the visible viewport.
+- Typed health, game and organization models, stale-response rejection, live search and server-side pagination.
+- Live games, developer and publisher directories with country filtering on organization records.
+- Virtualized rows for each returned catalogue page, avoiding a full widget tree for rows outside the visible viewport.
 - Health diagnostics for PostgreSQL/PostGIS and server-side providers returned by the backend.
 
-The games directory is the first migrated live module. Developer and publisher directories, profiles, saved records, pricing and financial screens are still migration placeholders. The app does not show demo records when the API is unavailable.
+Games, developers and publishers are the first migrated live catalogue modules. Evidence-backed profiles, saved records, pricing and financial screens are still migration placeholders. The app does not show demo records when the API is unavailable.
 
 ## Build and test
 

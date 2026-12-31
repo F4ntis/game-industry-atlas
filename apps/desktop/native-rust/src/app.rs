@@ -1,5 +1,6 @@
 use crate::api::{
-    ApiClient, CataloguePage, GameDirectoryItem, HealthResponse, Pagination, normalize_backend_url,
+    ApiClient, CataloguePage, GameDirectoryItem, HealthResponse, OrganizationDirectoryItem,
+    OrganizationKind, Pagination, normalize_backend_url,
 };
 use crate::config::AppConfig;
 use eframe::egui::{self, Align, Color32, RichText, Stroke, Ui};
@@ -15,6 +16,10 @@ enum UiMessage {
     Games {
         request_id: u64,
         result: Result<CataloguePage<GameDirectoryItem>, String>,
+    },
+    Organizations {
+        request_id: u64,
+        result: Result<CataloguePage<OrganizationDirectoryItem>, String>,
     },
 }
 
@@ -72,6 +77,17 @@ pub struct AtlasApp {
     games_abort: Option<tokio::task::AbortHandle>,
     games_loading: bool,
     games_error: Option<String>,
+    organizations_kind: Option<OrganizationKind>,
+    organizations: Vec<OrganizationDirectoryItem>,
+    organizations_pagination: Option<Pagination>,
+    organizations_query: String,
+    organizations_query_draft: String,
+    organizations_country: String,
+    organizations_country_draft: String,
+    organizations_request_id: u64,
+    organizations_abort: Option<tokio::task::AbortHandle>,
+    organizations_loading: bool,
+    organizations_error: Option<String>,
     error: Option<String>,
     notice: Option<String>,
 }
@@ -123,6 +139,17 @@ impl AtlasApp {
             games_abort: None,
             games_loading: false,
             games_error: None,
+            organizations_kind: None,
+            organizations: Vec::new(),
+            organizations_pagination: None,
+            organizations_query: String::new(),
+            organizations_query_draft: String::new(),
+            organizations_country: String::new(),
+            organizations_country_draft: String::new(),
+            organizations_request_id: 0,
+            organizations_abort: None,
+            organizations_loading: false,
+            organizations_error: None,
             error: None,
             notice: None,
         };
@@ -175,7 +202,27 @@ impl AtlasApp {
                         }
                     }
                 }
-                UiMessage::Health { .. } | UiMessage::Games { .. } => {}
+                UiMessage::Organizations { request_id, result }
+                    if request_id == self.organizations_request_id =>
+                {
+                    self.organizations_abort = None;
+                    self.organizations_loading = false;
+                    match result {
+                        Ok(response) => {
+                            self.organizations = response.data;
+                            self.organizations_pagination = Some(response.pagination);
+                            self.organizations_error = None;
+                        }
+                        Err(message) => {
+                            self.organizations.clear();
+                            self.organizations_pagination = None;
+                            self.organizations_error = Some(message);
+                        }
+                    }
+                }
+                UiMessage::Health { .. }
+                | UiMessage::Games { .. }
+                | UiMessage::Organizations { .. } => {}
             }
         }
     }
@@ -242,6 +289,49 @@ impl AtlasApp {
         self.games_abort = Some(task.abort_handle());
         self.games_loading = true;
         self.games_error = None;
+    }
+
+    fn start_organizations_load(&mut self, kind: OrganizationKind, page: u32) {
+        if let Some(task) = self.organizations_abort.take() {
+            task.abort();
+        }
+
+        let Some(api_client) = self.api_client.clone() else {
+            self.organizations_kind = Some(kind);
+            self.organizations_error =
+                Some("Configure the GIA backend to load organization records.".to_owned());
+            self.organizations_loading = false;
+            return;
+        };
+
+        let Some(runtime) = self.runtime.as_ref() else {
+            self.organizations_error =
+                Some("The background network runtime is unavailable.".to_owned());
+            self.organizations_loading = false;
+            return;
+        };
+
+        let request_id = self.organizations_request_id.wrapping_add(1);
+        self.organizations_request_id = request_id;
+        self.organizations_kind = Some(kind);
+        let query = self.organizations_query.clone();
+        let country = self.organizations_country.clone();
+        let sender = self.ui_sender.clone();
+        let task = runtime.spawn(async move {
+            let country_filter = if country.is_empty() {
+                None
+            } else {
+                Some(country.as_str())
+            };
+            let result = api_client
+                .fetch_organizations(kind, &query, country_filter, page, 25)
+                .await;
+            let _ = sender.send(UiMessage::Organizations { request_id, result });
+        });
+
+        self.organizations_abort = Some(task.abort_handle());
+        self.organizations_loading = true;
+        self.organizations_error = None;
     }
 
     fn connection_label(&self) -> (&'static str, Color32) {
@@ -349,6 +439,36 @@ impl AtlasApp {
                 && self.games_error.is_none()
             {
                 self.start_games_load(1);
+            }
+
+            let organization_kind = match view {
+                View::Developers => Some(OrganizationKind::Developer),
+                View::Publishers => Some(OrganizationKind::Publisher),
+                _ => None,
+            };
+            if let Some(kind) = organization_kind {
+                if self.organizations_kind != Some(kind) {
+                    if let Some(task) = self.organizations_abort.take() {
+                        task.abort();
+                    }
+                    self.organizations_request_id = self.organizations_request_id.wrapping_add(1);
+                    self.organizations_loading = false;
+                    self.organizations.clear();
+                    self.organizations_pagination = None;
+                    self.organizations_error = None;
+                    self.organizations_query.clear();
+                    self.organizations_query_draft.clear();
+                    self.organizations_country.clear();
+                    self.organizations_country_draft.clear();
+                    self.organizations_kind = Some(kind);
+                }
+
+                if self.organizations.is_empty()
+                    && !self.organizations_loading
+                    && self.organizations_error.is_none()
+                {
+                    self.start_organizations_load(kind, 1);
+                }
             }
         }
     }
@@ -751,6 +871,233 @@ impl AtlasApp {
         });
     }
 
+    fn render_organizations(&mut self, ui: &mut Ui, kind: OrganizationKind) {
+        let (eyebrow, title) = match kind {
+            OrganizationKind::Developer => ("DEVELOPER DIRECTORY / API", "Developers"),
+            OrganizationKind::Publisher => ("PUBLISHER DIRECTORY / API", "Publishers"),
+        };
+        Self::page_heading(
+            ui,
+            eyebrow,
+            title,
+            "Verified organization records loaded from the separate GIA backend.",
+        );
+
+        let mut should_search = false;
+        ui.horizontal(|ui| {
+            let search_response = ui.add_sized(
+                [340.0, 34.0],
+                egui::TextEdit::singleline(&mut self.organizations_query_draft)
+                    .hint_text("Search organizations by name")
+                    .char_limit(100),
+            );
+            ui.add_sized(
+                [112.0, 34.0],
+                egui::TextEdit::singleline(&mut self.organizations_country_draft)
+                    .hint_text("Country")
+                    .char_limit(2),
+            );
+            let enter_pressed = search_response.lost_focus()
+                && ui.input(|input| input.key_pressed(egui::Key::Enter));
+            if ui
+                .add_sized(
+                    [104.0, 34.0],
+                    egui::Button::new(RichText::new("Search").strong().color(TEXT))
+                        .fill(RED)
+                        .stroke(Stroke::new(1.0, RED)),
+                )
+                .clicked()
+                || enter_pressed
+            {
+                should_search = true;
+            }
+
+            if ui
+                .add_sized(
+                    [92.0, 34.0],
+                    egui::Button::new(RichText::new("Refresh").color(TEXT))
+                        .fill(SURFACE)
+                        .stroke(Stroke::new(1.0, BORDER)),
+                )
+                .clicked()
+            {
+                should_search = true;
+            }
+        });
+
+        if should_search {
+            self.organizations_query = self
+                .organizations_query_draft
+                .trim()
+                .chars()
+                .take(100)
+                .collect();
+            self.organizations_query_draft = self.organizations_query.clone();
+            self.organizations_country = self
+                .organizations_country_draft
+                .trim()
+                .to_ascii_uppercase();
+            self.organizations_country_draft = self.organizations_country.clone();
+            self.start_organizations_load(kind, 1);
+        }
+
+        ui.add_space(14.0);
+        if self.organizations_loading {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(
+                    RichText::new("Loading organization directory…")
+                        .size(12.0)
+                        .color(MUTED),
+                );
+            });
+            ui.add_space(8.0);
+        }
+
+        if let Some(message) = self.organizations_error.clone() {
+            Self::section_card(ui, "Organization request failed", |ui| {
+                ui.label(RichText::new(message.as_str()).size(12.0).color(RED));
+                ui.add_space(8.0);
+                if ui.button("Retry request").clicked() {
+                    self.start_organizations_load(kind, 1);
+                }
+            });
+            return;
+        }
+
+        if self.organizations.is_empty() {
+            if !self.organizations_loading {
+                Self::section_card(ui, "No published organization records", |ui| {
+                    ui.label(
+                        RichText::new("The API returned no records. No sample or unverified organizations are displayed.")
+                            .size(12.0)
+                            .color(MUTED),
+                    );
+                    ui.add_space(10.0);
+                    if ui.button("Load directory").clicked() {
+                        self.start_organizations_load(kind, 1);
+                    }
+                });
+            }
+            return;
+        }
+
+        let pagination = self.organizations_pagination.clone().unwrap_or_default();
+        Self::section_card(ui, "Published organizations", |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("ORGANIZATION").size(9.0).strong().color(MUTED));
+                ui.add_space(196.0);
+                ui.label(RichText::new("TYPE").size(9.0).strong().color(MUTED));
+                ui.add_space(90.0);
+                ui.label(RichText::new("STATUS").size(9.0).strong().color(MUTED));
+                ui.add_space(85.0);
+                ui.label(RichText::new("LOCATION").size(9.0).strong().color(MUTED));
+                ui.add_space(165.0);
+                ui.label(RichText::new("FOUNDED").size(9.0).strong().color(MUTED));
+            });
+            ui.separator();
+
+            egui::ScrollArea::vertical()
+                .id_salt("gia_native_organization_rows")
+                .auto_shrink([false, false])
+                .max_height(560.0)
+                .show_rows(ui, 42.0, self.organizations.len(), |ui, row_range| {
+                    for index in row_range {
+                        let organization = &self.organizations[index];
+                        let unit_type = organization.unit_type.replace('_', " ");
+                        let status = organization.operating_status.replace('_', " ");
+                        let location = match (
+                            organization.city_name.as_deref(),
+                            organization.country_name.as_deref().or(organization.country_code.as_deref()),
+                        ) {
+                            (Some(city), Some(country)) => format!("{city}, {country}"),
+                            (Some(city), None) => city.to_owned(),
+                            (None, Some(country)) => country.to_owned(),
+                            (None, None) => "—".to_owned(),
+                        };
+                        let founded = organization.founded_on.as_deref().unwrap_or("—");
+
+                        ui.horizontal(|ui| {
+                            ui.add_sized(
+                                [210.0, 34.0],
+                                egui::Label::new(
+                                    RichText::new(organization.display_name.as_str())
+                                        .size(12.0)
+                                        .strong()
+                                        .color(TEXT),
+                                ),
+                            );
+                            ui.add_sized(
+                                [118.0, 34.0],
+                                egui::Label::new(
+                                    RichText::new(unit_type).size(11.0).color(MUTED),
+                                ),
+                            );
+                            ui.add_sized(
+                                [110.0, 34.0],
+                                egui::Label::new(
+                                    RichText::new(status).size(11.0).color(MUTED),
+                                ),
+                            );
+                            ui.add_sized(
+                                [180.0, 34.0],
+                                egui::Label::new(
+                                    RichText::new(location).size(11.0).color(MUTED),
+                                ),
+                            );
+                            ui.add_sized(
+                                [100.0, 34.0],
+                                egui::Label::new(
+                                    RichText::new(founded).size(11.0).color(MUTED),
+                                ),
+                            );
+                        });
+                        ui.separator();
+                    }
+                });
+        });
+
+        ui.add_space(10.0);
+        let current_page = pagination.page.max(1);
+        let total_pages = pagination.total_pages.max(1);
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(format!(
+                    "Page {} of {} · {} published records",
+                    current_page, total_pages, pagination.total
+                ))
+                .size(11.0)
+                .color(MUTED),
+            );
+            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                let next_enabled = current_page < total_pages;
+                let previous_enabled = current_page > 1;
+                let next_clicked = ui
+                    .add_enabled(
+                        next_enabled,
+                        egui::Button::new("Next page")
+                            .fill(SURFACE)
+                            .stroke(Stroke::new(1.0, BORDER)),
+                    )
+                    .clicked();
+                let previous_clicked = ui
+                    .add_enabled(
+                        previous_enabled,
+                        egui::Button::new("Previous page")
+                            .fill(SURFACE)
+                            .stroke(Stroke::new(1.0, BORDER)),
+                    )
+                    .clicked();
+
+                if next_clicked {
+                    self.start_organizations_load(kind, current_page.saturating_add(1));
+                } else if previous_clicked {
+                    self.start_organizations_load(kind, current_page.saturating_sub(1).max(1));
+                }
+            });
+        });
+    }
+
     fn render_settings(&mut self, ui: &mut Ui) {
         Self::page_heading(
             ui,
@@ -816,19 +1163,34 @@ impl AtlasApp {
                                 if let Some(task) = self.games_abort.take() {
                                     task.abort();
                                 }
+                                if let Some(task) = self.organizations_abort.take() {
+                                    task.abort();
+                                }
 
                                 self.health_request_id = self.health_request_id.wrapping_add(1);
                                 self.games_request_id = self.games_request_id.wrapping_add(1);
+                                self.organizations_request_id =
+                                    self.organizations_request_id.wrapping_add(1);
                                 self.health_abort = None;
                                 self.games_abort = None;
+                                self.organizations_abort = None;
                                 self.checking = false;
                                 self.games_loading = false;
+                                self.organizations_loading = false;
                                 self.api_client = Some(api_client);
                                 self.backend_draft = normalized;
                                 self.health = None;
                                 self.games.clear();
                                 self.games_pagination = None;
                                 self.games_error = None;
+                                self.organizations.clear();
+                                self.organizations_pagination = None;
+                                self.organizations_error = None;
+                                self.organizations_kind = None;
+                                self.organizations_query.clear();
+                                self.organizations_query_draft.clear();
+                                self.organizations_country.clear();
+                                self.organizations_country_draft.clear();
                                 self.games_query.clear();
                                 self.games_query_draft.clear();
                                 self.error = None;
@@ -1013,12 +1375,18 @@ impl eframe::App for AtlasApp {
                     .show(ui, |ui| match self.active_view {
                         View::Overview => self.render_overview(ui),
                         View::Games => self.render_games(ui),
+                        View::Developers => {
+                            self.render_organizations(ui, OrganizationKind::Developer)
+                        }
+                        View::Publishers => {
+                            self.render_organizations(ui, OrganizationKind::Publisher)
+                        }
                         View::Settings => self.render_settings(ui),
                         other => self.render_migration_placeholder(ui, other),
                     });
             });
 
-        if self.checking || self.games_loading {
+        if self.checking || self.games_loading || self.organizations_loading {
             ui.ctx().request_repaint_after(Duration::from_millis(100));
         }
     }

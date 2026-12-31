@@ -38,7 +38,9 @@ The toolkit choice is therefore provisional until the catalogue and profile modu
 - [x] Apply bounded page size, query length and response-body limits; cancel superseded game requests and discard stale results.
 - [x] Add typed health/catalogue models and explicit loading, empty and error states without blocking the UI.
 - [x] Render the returned games page with virtualized rows.
-- [ ] Port developer and publisher catalogues with all existing country/status/platform filters.
+- [x] Port developer and publisher catalogues with country filtering using the same API client and typed models.
+- [x] Use bounded query lengths, paginated results, request cancellation and stale-response rejection for organization directories.
+- [ ] Port all remaining game status/platform and organization filter controls.
 - [ ] Add debounced text search after measuring interaction latency and request volume.
 
 ### Stage 3 — records and research tools

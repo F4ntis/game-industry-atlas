@@ -73,6 +73,39 @@ pub struct Pagination {
     pub total_pages: u32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OrganizationKind {
+    Developer,
+    Publisher,
+}
+
+impl OrganizationKind {
+    fn as_query_value(self) -> &'static str {
+        match self {
+            Self::Developer => "developers",
+            Self::Publisher => "publishers",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OrganizationDirectoryItem {
+    pub id: String,
+    pub display_name: String,
+    pub slug: Option<String>,
+    pub unit_type: String,
+    pub operating_status: String,
+    pub legal_name: Option<String>,
+    pub founded_on: Option<String>,
+    #[serde(default)]
+    pub roles: Vec<String>,
+    pub city_name: Option<String>,
+    pub country_code: Option<String>,
+    pub country_name: Option<String>,
+    pub last_verified_at: Option<String>,
+}
+
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDirectoryItem {
@@ -180,6 +213,48 @@ impl ApiClient {
     pub async fn check_health(&self) -> Result<HealthResponse, String> {
         let endpoint = self.endpoint(HEALTH_PATH)?;
         self.get_json(endpoint, true).await
+    }
+
+    pub async fn fetch_organizations(
+        &self,
+        kind: OrganizationKind,
+        query: &str,
+        country: Option<&str>,
+        page: u32,
+        page_size: u32,
+    ) -> Result<CataloguePage<OrganizationDirectoryItem>, String> {
+        if !(1..=10_000).contains(&page) || !(1..=50).contains(&page_size) {
+            return Err("The requested catalogue page is outside the supported range.".to_owned());
+        }
+
+        let normalized_country = country.unwrap_or_default().trim().to_ascii_uppercase();
+        if !normalized_country.is_empty()
+            && (normalized_country.len() != 2
+                || !normalized_country.bytes().all(|byte| byte.is_ascii_uppercase()))
+        {
+            return Err("Country must be a two-letter ISO 3166-1 alpha-2 code.".to_owned());
+        }
+
+        let mut endpoint = self.endpoint(CATALOGUE_PATH)?;
+        {
+            let mut query_pairs = endpoint.query_pairs_mut();
+            query_pairs
+                .append_pair("kind", kind.as_query_value())
+                .append_pair("page", &page.to_string())
+                .append_pair("pageSize", &page_size.to_string());
+
+            let normalized_query = query.trim();
+            if !normalized_query.is_empty() {
+                query_pairs
+                    .append_pair("q", &normalized_query.chars().take(100).collect::<String>());
+            }
+
+            if !normalized_country.is_empty() {
+                query_pairs.append_pair("country", &normalized_country);
+            }
+        }
+
+        self.get_json(endpoint, false).await
     }
 
     pub async fn fetch_games(
@@ -383,6 +458,37 @@ mod tests {
         assert_eq!(response.database.postgres_version.as_deref(), Some("18"));
         assert!(response.providers.gg_deals.configured);
         assert!(!response.providers.sec_edgar.configured);
+    }
+
+    #[test]
+    fn parses_the_live_organization_catalogue_contract() {
+        let response: CataloguePage<OrganizationDirectoryItem> = serde_json::from_str(
+            r#"{
+                "data": [{
+                    "id": "studio-001",
+                    "displayName": "Example Studio",
+                    "slug": "example-studio",
+                    "unitType": "studio",
+                    "operatingStatus": "active",
+                    "legalName": null,
+                    "foundedOn": "2010-01-01",
+                    "roles": ["developer"],
+                    "cityName": "Warsaw",
+                    "countryCode": "PL",
+                    "countryName": "Poland",
+                    "lastVerifiedAt": null
+                }],
+                "pagination": {"page": 1, "pageSize": 25, "total": 1, "totalPages": 1},
+                "filters": {"kind": "developers", "q": null, "country": "PL"}
+            }"#,
+        )
+        .expect("organization catalogue response should parse");
+
+        assert_eq!(response.data.len(), 1);
+        assert_eq!(response.data[0].display_name, "Example Studio");
+        assert_eq!(response.data[0].operating_status, "active");
+        assert_eq!(response.data[0].country_code.as_deref(), Some("PL"));
+        assert_eq!(response.pagination.total, 1);
     }
 
     #[test]

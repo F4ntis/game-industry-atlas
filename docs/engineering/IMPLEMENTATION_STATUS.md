@@ -9,7 +9,8 @@
 - [x] Added non-blocking backend health diagnostics for database and server-side providers.
 - [x] Added a reusable async Reqwest client, bounded two-worker Tokio runtime, connection pooling and a 2 MiB response-size limit.
 - [x] Ported the first live games catalogue view with typed models, server-side pagination, bounded search, superseded-request cancellation, stale-response rejection and virtualized rows.
-- [ ] Port developer and publisher catalogues and their complete filter controls.
+- [x] Port developer and publisher directories with country filtering, typed responses, cancellable requests, stale-response rejection and virtualized rows.
+- [ ] Port remaining game status/platform and organization filter controls.
 - [ ] Port evidence-backed game and organisation profiles.
 - [ ] Port device-local saved records, official-retail pricing and SEC EDGAR financial research.
 - [ ] Complete keyboard/accessibility, high-DPI, installer, upgrade and uninstall acceptance tests.
