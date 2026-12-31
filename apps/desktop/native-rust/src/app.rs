@@ -401,7 +401,10 @@ impl AtlasApp {
             .ok();
         let (ui_sender, ui_receiver) = mpsc::channel();
         let api_client = if saved_backend_url {
-            ApiClient::new(&config.backend_url).ok()
+            runtime.as_ref().and_then(|runtime| {
+                let _runtime_guard = runtime.enter();
+                ApiClient::new(&config.backend_url).ok()
+            })
         } else {
             None
         };
