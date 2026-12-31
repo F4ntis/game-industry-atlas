@@ -425,6 +425,12 @@ fn backend_http_client_builder() -> reqwest::ClientBuilder {
         .user_agent("GAME-INDUSTRY-ATLAS-Desktop/0.1.0")
 }
 
+fn blocked_redirect_message(status: StatusCode) -> Option<&'static str> {
+    status.is_redirection().then_some(
+        "The backend attempted to redirect this request. Redirects are blocked; use the canonical backend address.",
+    )
+}
+
 impl ApiClient {
     pub fn new(raw_backend_url: &str) -> Result<Self, String> {
         let backend_url = normalize_backend_url(raw_backend_url)?;
@@ -467,11 +473,8 @@ impl ApiClient {
             })?;
 
         let status = response.status();
-        if status.is_redirection() {
-            return Err(
-                "The backend attempted to redirect this request. Redirects are blocked; use the canonical backend address."
-                    .to_owned(),
-            );
+        if let Some(message) = blocked_redirect_message(status) {
+            return Err(message.to_owned());
         }
         let retry_after = response
             .headers()
@@ -918,7 +921,8 @@ mod tests {
     use super::{
         ApiClient, CataloguePage, GameDirectoryItem, GameProfile, HealthResponse,
         OrganizationDirectoryItem, OrganizationProfile, ProfileEnvelope, api_error_message,
-        backend_http_client_builder, normalize_backend_url, normalize_sec_ticker,
+        backend_http_client_builder, blocked_redirect_message, normalize_backend_url,
+        normalize_sec_ticker,
     };
 
     #[test]
@@ -1057,22 +1061,40 @@ mod tests {
             .enable_all()
             .build()
             .expect("test runtime should build");
-        let error = runtime
-            .block_on(client.check_health())
-            .expect_err("redirect response must not be followed");
+        let endpoint = client
+            .endpoint(HEALTH_PATH)
+            .expect("health endpoint should be valid");
+        let response = runtime
+            .block_on(client.http.get(endpoint).send())
+            .unwrap_or_else(|error| panic!("the client failed before receiving the redirect response: {error:?}"));
+
+        assert_eq!(response.status(), super::StatusCode::FOUND);
+        drop(response);
 
         server.join().expect("initial server should finish");
         let destination_was_contacted = destination_server
             .join()
             .expect("redirect destination check should finish");
         assert!(
-            error.to_ascii_lowercase().contains("redirect"),
-            "unexpected redirect response: {error}"
-        );
-        assert!(
             !destination_was_contacted,
             "the client must not connect to the redirect destination"
         );
+    }
+    #[test]
+    fn rejects_all_redirect_statuses_with_a_canonical_address_error() {
+        for status in [
+            super::StatusCode::MOVED_PERMANENTLY,
+            super::StatusCode::FOUND,
+            super::StatusCode::SEE_OTHER,
+            super::StatusCode::TEMPORARY_REDIRECT,
+            super::StatusCode::PERMANENT_REDIRECT,
+        ] {
+            let message = blocked_redirect_message(status)
+                .expect("every 3xx response must be rejected");
+            assert!(message.contains("Redirects are blocked"));
+        }
+        assert_eq!(blocked_redirect_message(super::StatusCode::OK), None);
+        assert_eq!(blocked_redirect_message(super::StatusCode::NOT_FOUND), None);
     }
     #[test]
     fn parses_sec_financial_response_and_preserves_reported_numeric_value() {
