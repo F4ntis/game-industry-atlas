@@ -4,7 +4,6 @@ const FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/";
 const ALLOWED_FORMS = new Set(["10-K", "20-F", "40-F"]);
 const MIN_INTERVAL_MS = 250;
 const MAX_SEC_RESPONSE_BYTES = 12 * 1024 * 1024;
-const MAX_SEC_RESPONSE_BYTES = 12 * 1024 * 1024;
 
 type SecFetchInit = RequestInit & { next?: { revalidate: number } };
 type SecFetcher = (url: string, init?: SecFetchInit) => Promise<Response>;

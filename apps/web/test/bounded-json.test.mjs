@@ -12,9 +12,16 @@ test("parses a response within the byte limit", async () => {
 });
 
 test("rejects oversized declared Content-Length before reading the body", async () => {
-  const response = new Response("{}", {
-    headers: { "content-length": "1025" },
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("{}"));
+      controller.close();
+    },
   });
+  const response = {
+    headers: new Headers({ "content-length": "1025" }),
+    body,
+  };
   await assert.rejects(
     () => readBoundedJson(response, 1024, "Test provider"),
     (error) => error instanceof BoundedJsonError && error.code === "response_too_large",
