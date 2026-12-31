@@ -316,3 +316,22 @@ h1 { margin: 0; font-size: clamp(29px, 3vw, 39px); line-height: 1.1; font-weight
   .saved-record-actions { width:100%; }
   .saved-record-actions .button { flex:1; }
 }
+
+
+/* SEC EDGAR annual financial research view */
+.sec-lookup-form { margin:18px 0 16px; max-width:620px; }
+.sec-lookup-form .input { min-width:0; text-transform:uppercase; }
+.sec-result-card { border:1px solid var(--line); background:var(--panel); margin-top:16px; }
+.sec-result-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; padding:19px; border-bottom:1px solid var(--line); }
+.sec-result-heading h2 { margin:0; font-size:19px; font-weight:680; letter-spacing:-.02em; }
+.sec-result-heading p:not(.eyebrow) { margin:7px 0 0; color:var(--muted); font-size:11px; }
+.sec-data-table { min-width:850px; }
+.sec-data-table .sec-value { font-variant-numeric:tabular-nums; white-space:nowrap; font-weight:700; }
+.sec-result-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:13px 17px; border-top:1px solid var(--line); color:var(--muted); font-size:10px; }
+.sec-attribution { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-top:16px; padding:13px 15px; border:1px solid var(--line); color:var(--muted); font-size:10px; line-height:1.6; }
+@media (max-width:760px) {
+  .sec-lookup-form { max-width:none; }
+  .sec-lookup-form .input { width:100%; }
+  .sec-result-heading { flex-direction:column; }
+  .sec-result-footer { align-items:flex-start; flex-direction:column; }
+}
