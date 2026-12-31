@@ -922,7 +922,7 @@ mod tests {
         ApiClient, CataloguePage, GameDirectoryItem, GameProfile, HealthResponse,
         OrganizationDirectoryItem, OrganizationProfile, ProfileEnvelope, api_error_message,
         backend_http_client_builder, blocked_redirect_message, normalize_backend_url,
-        normalize_sec_ticker,
+        normalize_sec_ticker, HEALTH_PATH,
     };
 
     #[test]
