@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- Removed unsafe fallbacks from public read-model source/canonical URLs: invalid schemes now become null instead of being returned raw; valid public HTTP(S) URLs have credentials, query strings and fragments stripped.
+- Added read-model regression tests for invalid schemes and sensitive URL components.
 - Hardened GitHub Pages map coordinates so missing/null/blank values cannot be coerced to the false location (0, 0), and malformed role fields cannot break the map.
 - Enforced required map-source attribution from the public snapshot and displayed source name/attribution using text-only DOM nodes.
 - Preserved and displayed the validated publication timestamp for published static snapshots, while labelling preview and unavailable states distinctly.
