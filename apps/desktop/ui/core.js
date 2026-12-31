@@ -48,7 +48,7 @@ export function safeGgDealsUrl(value) {
   if (!value) return null;
   try {
     const url = new URL(value);
-    if (url.protocol !== "https:" || !["gg.deals","www.gg.deals"].includes(url.hostname)) return null;
+    if (url.protocol !== "https:" || url.username || url.password || !["gg.deals","www.gg.deals"].includes(url.hostname)) return null;
     return url.toString();
   } catch { return null; }
 }
@@ -103,4 +103,70 @@ export function buildCsv(rows) {
       return '"'+cell.replace(/"/g,'""')+'"';
     }).join(",");
   }).join("\r\n");
+}
+
+export function buildBackendDiagnostics(health) {
+  const apiStatus=health?.status==="ok"?"connected":health?.status==="degraded"?"degraded":"unknown";
+  const databaseStatus=["connected","not_configured","unavailable"].includes(health?.database?.status)
+    ? health.database.status
+    : "unknown";
+  const ggDealsStatus=health?.providers?.ggDeals?.configured===true
+    ? "configured"
+    : health?.providers?.ggDeals?.configured===false
+      ? "not_configured"
+      : "unknown";
+  return {apiStatus,databaseStatus,ggDealsStatus};
+}
+
+
+const SAVED_RECORD_KINDS = new Set(["games","developers","publishers"]);
+const MAX_SAVED_RECORDS = 500;
+
+export function normalizeSavedRecords(value) {
+  if (!Array.isArray(value)) return [];
+  const normalized = [];
+  const seen = new Set();
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const kind = String(entry.kind ?? "");
+    const identifier = String(entry.identifier ?? "").trim();
+    if (!SAVED_RECORD_KINDS.has(kind) || !identifier || identifier.length > 200 || /[\u0000-\u001f\u007f]/.test(identifier)) continue;
+    const key = kind + "\u0000" + identifier;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const label = String(entry.label ?? "").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0, 200) || identifier;
+    const savedAt = typeof entry.savedAt === "string" && Number.isFinite(Date.parse(entry.savedAt)) ? entry.savedAt : null;
+    normalized.push({kind, identifier, label, savedAt});
+    if (normalized.length >= MAX_SAVED_RECORDS) break;
+  }
+  return normalized;
+}
+
+export function toggleSavedRecord(records, record) {
+  const current = normalizeSavedRecords(records);
+  const candidate = normalizeSavedRecords([record])[0];
+  if (!candidate) return {records: current, saved: false, changed: false};
+  const index = current.findIndex(item => item.kind === candidate.kind && item.identifier === candidate.identifier);
+  if (index >= 0) {
+    current.splice(index, 1);
+    return {records: current, saved: false, changed: true};
+  }
+  if (current.length >= MAX_SAVED_RECORDS) return {records: current, saved: false, changed: false};
+  current.push(candidate);
+  return {records: current, saved: true, changed: true};
+}
+
+
+export function normalizePagination(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const toSafeInteger=(input,fallback)=>{
+    const number=typeof input==="number"?input:Number(input);
+    return Number.isSafeInteger(number)?number:fallback;
+  };
+  const total=Math.max(0,Math.min(1_000_000_000,toSafeInteger(value.total,0)));
+  const pageSize=Math.max(1,Math.min(50,toSafeInteger(value.pageSize,25)));
+  const totalPages=Math.min(10_000,Math.ceil(total/pageSize));
+  const requestedPage=toSafeInteger(value.page,1);
+  const page=Math.max(1,Math.min(requestedPage,Math.max(1,totalPages)));
+  return {page,pageSize,total,totalPages};
 }

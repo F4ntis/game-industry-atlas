@@ -1,6 +1,7 @@
-import { buildCatalogueParams, buildCsv, buildPriceLookupParams, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, safeExternalUrl, safeGgDealsUrl } from "./core.js";
+import { buildBackendDiagnostics, buildCatalogueParams, buildCsv, buildPriceLookupParams, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, normalizePagination, normalizeSavedRecords, safeExternalUrl, safeGgDealsUrl, toggleSavedRecord } from "./core.js";
 
 const STORAGE_KEY = "gia.desktop.backendUrl";
+const SAVED_RECORDS_KEY = "gia.desktop.savedRecords.v1";
 const PRICE_REGIONS = [
   ["au","Australia"],["be","Belgium"],["br","Brazil"],["ca","Canada"],["ch","Switzerland"],
   ["de","Germany"],["dk","Denmark"],["es","Spain"],["eu","Europe"],["fi","Finland"],
@@ -16,14 +17,38 @@ const requestGates = {
 };
 const main = document.getElementById("app-main");
 const navButtons = [...document.querySelectorAll("[data-view]")];
+const initialBackendUrl=readStoredUrl();
 const state = {
-  view:"overview", backendUrl:readStoredUrl(), health:null, connectionError:null,
+  view:"overview", backendUrl:initialBackendUrl, backendUrlDraft:initialBackendUrl, savedRecords:readSavedRecords(), health:null, connectionError:null,
+  healthCheckedAt:null, healthLatencyMs:null, healthStatusCode:null, healthChecking:false,
   games:{items:[],pagination:null}, developers:{items:[],pagination:null}, publishers:{items:[],pagination:null},
   platforms:[], selectedPriceGames:[], priceComparison:null, priceRegion:"pl", query:"", page:1, filters:{status:"",country:"",platform:""}
 };
 
 function readStoredUrl() {
   try { return localStorage.getItem(STORAGE_KEY) || ""; } catch { return ""; }
+}
+
+function readSavedRecords() {
+  try {
+    const stored=localStorage.getItem(SAVED_RECORDS_KEY);
+    return normalizeSavedRecords(stored?JSON.parse(stored):[]);
+  } catch { return []; }
+}
+function persistSavedRecords(records) {
+  try { localStorage.setItem(SAVED_RECORDS_KEY,JSON.stringify(records)); return true; }
+  catch { return false; }
+}
+function updateSavedRecord(record) {
+  const candidate={...record,savedAt:record.savedAt||new Date().toISOString()};
+  const result=toggleSavedRecord(state.savedRecords,candidate);
+  if (!result.changed || !persistSavedRecords(result.records)) return null;
+  state.savedRecords=result.records;
+  return result.saved;
+}
+function showSavedStorageError() {
+  const target=document.getElementById("profile-result");
+  if (target) target.insertAdjacentHTML("afterbegin", '<div class="notice error">The saved-record list could not be updated. Check local application storage or remove older entries.</div>');
 }
 function apiUrl(path) { return state.backendUrl.replace(/\/+$/,"") + path; }
 
@@ -39,11 +64,12 @@ async function apiRequest(path) {
     let payload;
     try { payload = await response.json(); } catch { payload = {}; }
     if (!response.ok) {
-      if (response.status === 503 && payload?.error === "gg_deals_not_configured") {
-        throw new Error("GG.deals is not configured on the backend yet.");
-      }
-      const error=new Error(payload?.message || payload?.error || "The backend returned HTTP " + response.status + ".");
+      const message=response.status===503 && payload?.error==="gg_deals_not_configured"
+        ? "GG.deals is not configured on the backend yet."
+        : payload?.message || payload?.error || "The backend returned HTTP " + response.status + ".";
+      const error=new Error(message);
       error.status=response.status;
+      error.payload=payload;
       error.retryAfterSeconds=Number(response.headers.get("Retry-After"))||null;
       throw error;
     }
@@ -243,14 +269,15 @@ async function compareSelectedPrices() {
 }
 
 function renderPager(pagination) {
-  if (!pagination || pagination.totalPages <= 1) return "";
-  const first = pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.pageSize + 1;
-  const last = Math.min(pagination.page * pagination.pageSize, pagination.total);
-  return '<div class="pager"><span>Showing ' + first + '–' + last + ' of ' + pagination.total + '</span>' +
-    '<div class="pager-actions"><button class="button subtle" type="button" data-page="' + (pagination.page - 1) +
-    '"' + (pagination.page <= 1 ? ' disabled' : '') + '>Previous</button><span>Page ' + pagination.page +
-    ' of ' + pagination.totalPages + '</span><button class="button subtle" type="button" data-page="' +
-    (pagination.page + 1) + '"' + (pagination.page >= pagination.totalPages ? ' disabled' : '') +
+  const safe=normalizePagination(pagination);
+  if (!safe || safe.totalPages <= 1) return "";
+  const first = safe.total === 0 ? 0 : (safe.page - 1) * safe.pageSize + 1;
+  const last = Math.min(safe.page * safe.pageSize, safe.total);
+  return '<div class="pager"><span>Showing ' + first + '–' + last + ' of ' + safe.total + '</span>' +
+    '<div class="pager-actions"><button class="button subtle" type="button" data-page="' + (safe.page - 1) +
+    '"' + (safe.page <= 1 ? ' disabled' : '') + '>Previous</button><span>Page ' + safe.page +
+    ' of ' + safe.totalPages + '</span><button class="button subtle" type="button" data-page="' +
+    (safe.page + 1) + '"' + (safe.page >= safe.totalPages ? ' disabled' : '') +
     '>Next</button></div></div>';
 }
 
@@ -287,16 +314,81 @@ function pricesView() {
     '<div id="profile-result" aria-live="polite"></div><div id="price-result" aria-live="polite"></div><div class="price-attribution"><span>Price data provided by GG.deals. Values are refreshed by the provider; check the linked source for the current offer.</span><a class="inline-link" href="https://gg.deals/" target="_blank" rel="noopener noreferrer">GG.deals — data source ↗</a></div>';
 }
 
+
+function savedView() {
+  const rows=state.savedRecords.map(record=>{
+    const kindLabel=record.kind==="games"?"GAME":record.kind==="developers"?"DEVELOPER":"PUBLISHER";
+    const savedAt=record.savedAt?new Date(record.savedAt).toLocaleDateString("en-GB"):"Date unavailable";
+    const openButton=state.backendUrl
+      ? '<button class="button subtle" type="button" data-profile-kind="'+escapeHtml(record.kind)+'" data-profile-id="'+escapeHtml(record.identifier)+'">Open profile</button>'
+      : '<button class="button subtle" type="button" disabled title="Connect to the backend to open live profiles">Backend required</button>';
+    return '<article class="saved-record"><div class="saved-record-copy"><span>'+kindLabel+'</span><strong>'+escapeHtml(record.label)+'</strong><small>Saved '+escapeHtml(savedAt)+'</small></div><div class="saved-record-actions">'+openButton+'<button class="button subtle" type="button" data-action="remove-saved-record" data-saved-kind="'+escapeHtml(record.kind)+'" data-saved-id="'+escapeHtml(record.identifier)+'">Remove</button></div></article>';
+  }).join("");
+  const content=rows
+    ? '<section class="saved-record-list">'+rows+'</section>'
+    : '<section class="panel">'+emptyState("No saved records yet","Save a game, developer or publisher from its profile. Your list stays on this device and is not sent to the backend.")+'</section>';
+  const offlineNote=!state.backendUrl
+    ? '<div class="notice">Saved records are available offline. Connect to the GIA backend in Connection settings to open their live profiles.</div>'
+    : "";
+  return heading("PERSONAL WORKSPACE","Saved records","A personal, device-local shortlist of games, developers and publishers")+
+    '<div class="saved-record-summary"><strong>'+state.savedRecords.length+' saved '+(state.savedRecords.length===1?"record":"records")+'</strong><span>Stored locally on this device · not synchronized to the backend</span></div>'+
+    offlineNote+content+'<div id="profile-result" aria-live="polite"></div>';
+}
+
 function settingsItem(title,detail) {
   return '<div><strong>'+escapeHtml(title)+'</strong><span>'+escapeHtml(detail)+'</span></div>';
 }
+function diagnosticItem(title,status,detail) {
+  const labels={
+    connected:"Connected",configured:"Configured",not_configured:"Not configured",
+    unavailable:"Unavailable",degraded:"Degraded",checking:"Checking",unknown:"Not checked"
+  };
+  const color=status==="connected"||status==="configured"?"online":
+    status==="unavailable"||status==="degraded"?"offline":
+    status==="not_configured"?"warning":"unknown";
+  return '<div class="diagnostic-row"><div><strong>'+escapeHtml(title)+'</strong><small>'+escapeHtml(detail)+'</small></div><span class="diagnostic-state '+color+'">'+escapeHtml(labels[status]||"Unknown")+'</span></div>';
+}
 function settingsView() {
+  const diagnostics=buildBackendDiagnostics(state.health);
+  const apiStatus=state.healthChecking?"checking":
+    state.connectionError?"unavailable":
+    !state.backendUrl?"not_configured":
+    state.health?diagnostics.apiStatus:"unknown";
+  const apiDetail=(state.backendUrlDraft||state.backendUrl||"No backend address has been saved.")+
+    (state.healthStatusCode?" · HTTP "+state.healthStatusCode:"");
+  const databaseDetail=diagnostics.databaseStatus==="connected"
+    ? [state.health?.database?.postgresVersion,state.health?.database?.postgisVersion].filter(Boolean).join(" · ")||"PostgreSQL and PostGIS are responding."
+    : diagnostics.databaseStatus==="unavailable"
+      ? "The backend responded but could not connect to PostgreSQL."
+      : diagnostics.databaseStatus==="not_configured"
+        ? "DATABASE_URL is not configured in the backend environment."
+        : "Connect to the backend to retrieve database status.";
+  const providerDetail=diagnostics.ggDealsStatus==="configured"
+    ? "The server reports the GG.deals provider key is present. The key is not shared with this client."
+    : diagnostics.ggDealsStatus==="not_configured"
+      ? "GG_DEALS_API_KEY is missing from the backend environment."
+      : "Provider status is unknown until the backend health endpoint responds.";
+  const checkedAt=state.healthCheckedAt
+    ? new Date(state.healthCheckedAt).toLocaleString()
+    : "Never";
+  const latency=state.healthLatencyMs===null?"Not measured":state.healthLatencyMs+" ms";
   return heading("SYSTEM","Connection settings","Connect this desktop client to your separately hosted GIA backend. The API address is stored locally on this device.")+
     '<div class="settings-layout"><section class="settings-card"><h2>Backend API</h2><p>Use the HTTPS base URL of the deployed GIA Next.js backend, for example <code>https://api.example.com</code>. For local development, use <code>http://localhost:3000</code>.</p>'+
-    '<form id="settings-form"><label class="input-label" for="backend-url">API base URL</label><input class="input" id="backend-url" name="backendUrl" type="url" autocomplete="url" spellcheck="false" placeholder="https://api.example.com" value="'+escapeHtml(state.backendUrl)+'">'+
+    '<form id="settings-form"><label class="input-label" for="backend-url">API base URL</label><input class="input" id="backend-url" name="backendUrl" type="url" autocomplete="url" spellcheck="false" placeholder="https://api.example.com" value="'+escapeHtml(state.backendUrlDraft)+'">'+
     '<p class="field-help">Do not paste provider API keys, passwords or other secrets here. The GG.deals key belongs only in the backend hosting environment.</p>'+
-    '<div class="settings-actions"><button class="button primary" type="submit">Save and connect</button><button class="button subtle" type="button" data-action="test-connection">Test connection</button><button class="button subtle" type="button" data-action="disconnect">Disconnect</button></div></form><div id="settings-message" style="margin-top:14px"></div></section>'+
-    '<section class="settings-card"><h2>Connection requirements</h2><div class="settings-list">'+
+    '<div class="settings-actions"><button class="button primary" type="submit"'+
+      (state.healthChecking?" disabled":"")+'>'+"Save and connect"+'</button><button class="button subtle" type="button" data-action="test-connection"'+
+      (state.healthChecking?" disabled":"")+'>'+
+      (state.healthChecking?"Checking…":"Test connection")+
+      '</button><button class="button subtle" type="button" data-action="disconnect">Disconnect</button></div></form><div id="settings-message" style="margin-top:14px"></div></section>'+
+    '<section class="settings-card"><div class="diagnostics-heading"><div><h2>Backend diagnostics</h2><p>Independent checks for the API, database and price provider.</p></div><button class="button subtle" type="button" data-action="run-diagnostics"'+(state.healthChecking?" disabled":"")+'>'+(state.healthChecking?"Checking…":"Run diagnostics")+'</button></div>'+
+      '<div class="diagnostics-list">'+
+        diagnosticItem("GIA API",apiStatus,apiDetail)+
+        diagnosticItem("PostgreSQL / PostGIS",diagnostics.databaseStatus,databaseDetail)+
+        diagnosticItem("GG.deals provider",diagnostics.ggDealsStatus,providerDetail)+
+      '</div><div class="diagnostics-meta"><div><span>Last checked</span><strong>'+escapeHtml(checkedAt)+'</strong></div><div><span>Response time</span><strong>'+escapeHtml(latency)+'</strong></div></div>'+
+      (state.connectionError?'<div class="notice error diagnostics-error">'+escapeHtml(state.connectionError)+'</div>':'')+
+    '</section><section class="settings-card requirements-card"><h2>Connection requirements</h2><div class="settings-list">'+
       settingsItem("Separate backend","The desktop product does not read the GitHub Pages snapshot or ship a private database.")+
       settingsItem("HTTPS and CORS","The backend must allow the Tauri desktop origins. Configure DESKTOP_ALLOWED_ORIGINS if your deployment uses a custom origin.")+
       settingsItem("Provider credentials","GG_DEALS_API_KEY must be configured on the server. It is never included in the desktop bundle or browser storage.")+
@@ -305,15 +397,16 @@ function settingsView() {
 }
 
 function pageContent() {
-  if (!state.backendUrl && state.view!=="settings") return overviewView();
+  if (!state.backendUrl && !["settings","saved"].includes(state.view)) return overviewView();
   if (state.view==="overview") return overviewView();
+  if (state.view==="saved") return savedView();
   if (["games","developers","publishers"].includes(state.view)) return directoryView(state.view);
   if (state.view==="prices") return pricesView();
   if (state.view==="settings") return settingsView();
   return overviewView();
 }
 function render() {
-  const names={overview:"Overview",games:"Games",developers:"Developers",publishers:"Publishers",prices:"Price intelligence",settings:"Connection settings"};
+  const names={overview:"Overview",games:"Games",developers:"Developers",publishers:"Publishers",saved:"Saved records",prices:"Price intelligence",settings:"Connection settings"};
   document.getElementById("current-section").textContent=names[state.view]||"Overview";
   navButtons.forEach(button=>button.classList.toggle("active",button.dataset.view===state.view));
   main.innerHTML=pageContent();
@@ -328,8 +421,19 @@ function render() {
 async function checkConnection() {
   const requestId=requestGates.connection.next();
   const backendUrl=state.backendUrl;
+  state.healthChecking=true;
+  state.health=null;
+  state.connectionError=null;
+  state.healthLatencyMs=null;
+  state.healthStatusCode=null;
+  setConnectionStatus("warning","Checking backend","Requesting health status");
+  const startedAt=performance.now();
   if (!backendUrl) {
-    state.health=null; state.connectionError="No backend address has been saved.";
+    state.health=null;
+    state.connectionError="No backend address has been saved.";
+    state.healthCheckedAt=null;
+    state.healthLatencyMs=null;
+    state.healthChecking=false;
     setConnectionStatus("offline","Not connected","Configure API address");
     return false;
   }
@@ -338,15 +442,39 @@ async function checkConnection() {
     if (!requestGates.connection.isCurrent(requestId) || state.backendUrl!==backendUrl) return false;
     state.health=health;
     state.connectionError=null;
-    const db=state.health?.database?.status;
+    state.healthCheckedAt=new Date().toISOString();
+    state.healthLatencyMs=Math.max(0,Math.round(performance.now()-startedAt));
+    state.healthStatusCode=200;
+    const diagnostics=buildBackendDiagnostics(health);
+    const db=diagnostics.databaseStatus;
     setConnectionStatus(db==="connected"?"online":"warning",db==="connected"?"Connected":"API reachable",db||"Backend available");
     return true;
   } catch(error) {
     if (!requestGates.connection.isCurrent(requestId) || state.backendUrl!==backendUrl) return false;
-    state.health=null; state.connectionError=error.message||"Connection failed.";
-    setConnectionStatus("offline","Connection failed","Check backend settings");
+    state.health=error?.payload?.application==="game-industry-atlas"?error.payload:null;
+    state.healthStatusCode=Number(error?.status)||null;
+    state.connectionError=error.message||"Connection failed.";
+    state.healthCheckedAt=new Date().toISOString();
+    state.healthLatencyMs=Math.max(0,Math.round(performance.now()-startedAt));
+    const degraded=state.health?.status==="degraded";
+    setConnectionStatus(degraded?"warning":"offline",degraded?"Backend degraded":"Connection failed",degraded?"Database unavailable":"Check backend settings");
     return false;
+  } finally {
+    if (requestGates.connection.isCurrent(requestId)) state.healthChecking=false;
   }
+}
+
+
+
+function markConnectionInputError(error) {
+  requestGates.connection.invalidate();
+  state.health=null;
+  state.connectionError=error?.message||"Invalid backend address.";
+  state.healthCheckedAt=null;
+  state.healthLatencyMs=null;
+  state.healthStatusCode=null;
+  state.healthChecking=false;
+  setConnectionStatus("offline","Connection failed","Check backend settings");
 }
 
 async function fetchCatalogue(kind,query,page=1,filters=state.filters) {
@@ -434,7 +562,13 @@ function profileTable(headers,rows) {
     '</tr></thead><tbody>'+rows.join("")+'</tbody></table></div>';
 }
 
-function renderGameProfile(profile) {
+
+function savedProfileButton(kind,identifier,label) {
+  const saved=state.savedRecords.some(record=>record.kind===kind&&record.identifier===identifier);
+  return '<button class="button subtle saved-record-toggle'+(saved?" is-saved":"")+'" type="button" data-action="toggle-saved-record" data-profile-kind="'+escapeHtml(kind)+'" data-profile-id="'+escapeHtml(identifier)+'" data-profile-label="'+escapeHtml(label)+'" aria-pressed="'+(saved?"true":"false")+'">'+(saved?"Saved":"Save record")+'</button>';
+}
+
+function renderGameProfile(profile,identifier) {
   const website=safeExternalUrl(profile.officialWebsiteUrl);
   const genres=(profile.genres||[]).map(item=>'<span class="profile-chip">'+escapeHtml(item.name)+'</span>').join("");
   const aliases=(profile.aliases||[]).map(item=>'<div class="profile-list-item"><div><strong>'+escapeHtml(item.alias)+'</strong><small>'+
@@ -456,7 +590,7 @@ function renderGameProfile(profile) {
   return '<section class="profile-panel"><div class="profile-header"><div><p class="eyebrow">VERIFIED GAME PROFILE</p><h2>'+
     escapeHtml(profile.title)+'</h2><p>'+escapeHtml([profile.gameType.replaceAll("_"," "),profile.developmentStatus.replaceAll("_"," "),profile.slug].filter(Boolean).join(" · "))+
     '</p></div><div class="profile-header-actions">'+(website?'<a class="button subtle" href="'+escapeHtml(website)+'" target="_blank" rel="noopener noreferrer">Official website ↗</a>':'')+
-    '<button class="icon-button" type="button" data-action="close-profile" aria-label="Close profile">×</button></div></div>'+
+    '<button class="icon-button" type="button" data-action="close-profile" aria-label="Close profile">×</button>'+savedProfileButton("games",identifier,profile.title)+'</div></div>'+
     '<div class="profile-body">'+
       (profile.description?'<p class="profile-description">'+escapeHtml(profile.description)+'</p>':'<p class="profile-empty">No approved public description is available.</p>')+
       '<div class="profile-facts">'+
@@ -473,7 +607,7 @@ function renderGameProfile(profile) {
     '</div></section>';
 }
 
-function renderOrganizationProfile(profile,kind) {
+function renderOrganizationProfile(profile,kind,identifier) {
   const website=safeExternalUrl(profile.websiteUrl);
   const locations=(profile.locations||[]).map(item=>'<div class="profile-list-item"><div><strong>'+
     escapeHtml([item.cityName,item.countryName].filter(Boolean).join(", ")||item.locationKind.replaceAll("_"," "))+
@@ -489,7 +623,7 @@ function renderOrganizationProfile(profile,kind) {
     (kind==="developers"?"DEVELOPER PROFILE":"PUBLISHER PROFILE")+'</p><h2>'+escapeHtml(profile.displayName)+'</h2><p>'+
     escapeHtml([profile.unitType.replaceAll("_"," "),profile.operatingStatus.replaceAll("_"," "),profile.slug].filter(Boolean).join(" · "))+
     '</p></div><div class="profile-header-actions">'+(website?'<a class="button subtle" href="'+escapeHtml(website)+'" target="_blank" rel="noopener noreferrer">Official website ↗</a>':'')+
-    '<button class="icon-button" type="button" data-action="close-profile" aria-label="Close profile">×</button></div></div>'+
+    '<button class="icon-button" type="button" data-action="close-profile" aria-label="Close profile">×</button>'+savedProfileButton(kind,identifier,profile.displayName)+'</div></div>'+
     '<div class="profile-body">'+
       (profile.description?'<p class="profile-description">'+escapeHtml(profile.description)+'</p>':'<p class="profile-empty">No approved public description is available.</p>')+
       '<div class="profile-facts">'+
@@ -523,7 +657,7 @@ async function showProfile(kind,identifier,button) {
       target.innerHTML='<div class="notice">No public profile is available for this record.</div>';
       return;
     }
-    target.innerHTML=kind==="games"?renderGameProfile(profile):renderOrganizationProfile(profile,kind);
+    target.innerHTML=kind==="games"?renderGameProfile(profile,identifier):renderOrganizationProfile(profile,kind,identifier);
   } catch(error) {
     if (!requestGates.profile.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
     target.innerHTML='<div class="notice error">'+escapeHtml(error.message||"The profile could not be loaded.")+' <button class="button subtle" type="button" data-profile-kind="'+escapeHtml(kind)+'" data-profile-id="'+escapeHtml(identifier)+'">Retry profile</button></div>';
@@ -561,7 +695,7 @@ async function showPrice(gameId,title,button) {
 }
 
 function setView(view) {
-  if (!["overview","games","developers","publishers","prices","settings"].includes(view)) return;
+  if (!["overview","games","developers","publishers","saved","prices","settings"].includes(view)) return;
   state.selectedPriceGames=[];
   state.priceComparison=null;
   requestGates.directory.invalidate();
@@ -572,13 +706,23 @@ function setView(view) {
 }
 async function connectFromSettings() {
   try {
-    state.backendUrl=normalizeBackendUrl(document.getElementById("backend-url")?.value);
+    const enteredUrl=document.getElementById("backend-url")?.value??"";
+    state.backendUrlDraft=enteredUrl;
+    state.backendUrl=normalizeBackendUrl(enteredUrl);
+    state.backendUrlDraft=state.backendUrl;
     localStorage.setItem(STORAGE_KEY,state.backendUrl);
-    const ok=await checkConnection();
-    if (ok) { await loadOverviewData(); state.view="overview"; render(); }
-    else render();
+    const requestedUrl=state.backendUrl;
+    const pending=checkConnection();
+    render();
+    const ok=await pending;
+    if (ok && state.view==="settings" && state.backendUrl===requestedUrl) {
+      await loadOverviewData();
+      if (state.view==="settings" && state.backendUrl===requestedUrl) state.view="overview";
+    }
+    render();
   } catch(error) {
-    state.connectionError=error.message; render();
+    markConnectionInputError(error);
+    render();
   }
 }
 
@@ -593,12 +737,30 @@ document.addEventListener("click",async event=>{
     }
     return;
   }
+  const saveAction=event.target.closest('[data-action="toggle-saved-record"]');
+  if (saveAction) {
+    const saved=updateSavedRecord({kind:saveAction.dataset.profileKind,identifier:saveAction.dataset.profileId,label:saveAction.dataset.profileLabel});
+    if (saved===null) { showSavedStorageError(); return; }
+    if (state.view==="saved") { render(); return; }
+    saveAction.textContent=saved?"Saved":"Save record";
+    saveAction.setAttribute("aria-pressed",saved?"true":"false");
+    saveAction.classList.toggle("is-saved",saved);
+    return;
+  }
   const profileButton=event.target.closest("[data-profile-id]");
   if (profileButton) {
     showProfile(profileButton.dataset.profileKind,profileButton.dataset.profileId,profileButton);
     return;
   }
   const action=event.target.closest("[data-action]");
+  if (action && action.dataset.action==="remove-saved-record") {
+    const record=state.savedRecords.find(item=>item.kind===action.dataset.savedKind&&item.identifier===action.dataset.savedId);
+    if (!record) return;
+    const saved=updateSavedRecord(record);
+    if (saved===null) { showSavedStorageError(); return; }
+    render();
+    return;
+  }
   if (action && action.dataset.action==="close-profile") {
     const target=document.getElementById("profile-result");
     if (target) target.innerHTML="";
@@ -626,28 +788,56 @@ document.addEventListener("click",async event=>{
       render();
     }
     if (action.dataset.action==="disconnect") {
-      state.backendUrl=""; state.health=null; state.connectionError=null;
+      state.backendUrl=""; state.backendUrlDraft=""; state.health=null; state.connectionError=null;
+      state.healthCheckedAt=null; state.healthLatencyMs=null; state.healthStatusCode=null; state.healthChecking=false;
+      requestGates.connection.invalidate();
       try { localStorage.removeItem(STORAGE_KEY); } catch {}
       setConnectionStatus("offline","Not connected","Configure API address");
       setView("overview");
     }
+    if (action.dataset.action==="run-diagnostics") {
+      try {
+        const enteredUrl=document.getElementById("backend-url")?.value??"";
+        state.backendUrlDraft=enteredUrl;
+        state.backendUrl=normalizeBackendUrl(enteredUrl);
+        state.backendUrlDraft=state.backendUrl;
+        const pending=checkConnection();
+        render();
+        await pending;
+      } catch(error) {
+        markConnectionInputError(error);
+      }
+      render();
+    }
     if (action.dataset.action==="test-connection") {
       try {
-        state.backendUrl=normalizeBackendUrl(document.getElementById("backend-url")?.value);
-        const ok=await checkConnection();
+        const enteredUrl=document.getElementById("backend-url")?.value??"";
+        state.backendUrlDraft=enteredUrl;
+        state.backendUrl=normalizeBackendUrl(enteredUrl);
+        state.backendUrlDraft=state.backendUrl;
+        const pending=checkConnection();
+        render();
+        const ok=await pending;
+        render();
         const target=document.getElementById("settings-message");
         if (target) target.innerHTML=ok
           ? '<div class="notice success">Backend responded successfully. Save the address to keep this connection.</div>'
           : '<div class="notice error">'+escapeHtml(state.connectionError||"Connection failed.")+'</div>';
       } catch(error) {
+        markConnectionInputError(error);
+        render();
         const target=document.getElementById("settings-message");
-        if (target) target.innerHTML='<div class="notice error">'+escapeHtml(error.message)+'</div>';
+        if (target) target.innerHTML='<div class="notice error">'+escapeHtml(error.message||"Invalid backend address.")+'</div>';
       }
     }
   }
   if (event.target.closest("#compare-selected-prices")) compareSelectedPrices();
   const priceButton=event.target.closest("[data-price-gameid]");
   if (priceButton && priceButton.tagName!=="INPUT") showPrice(priceButton.dataset.priceGameid,priceButton.dataset.priceTitle,priceButton);
+});
+
+document.addEventListener("input",event=>{
+  if (event.target.id==="backend-url") state.backendUrlDraft=event.target.value;
 });
 
 document.addEventListener("change",event=>{

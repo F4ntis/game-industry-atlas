@@ -104,7 +104,7 @@ The public GitHub Pages website and Windows desktop application are separate pro
 | Component | Current state |
 | --- | --- |
 | Public web workspace | Published on GitHub Pages. |
-| Windows desktop app | Dedicated Tauri client; source now targets **v0.3.0**. Latest published installer is still **v0.1.0** while PR #15 is under review. Connects to the separately hosted API. |
+| Windows desktop app | Dedicated Tauri client; merged **v0.3.0** source is on `main`, and this diagnostics branch prepares **v0.4.0**. Latest official GitHub Release is still **v0.1.0**; newer build installers are validated through Actions artifacts until a tagged release is published. Connects to the separately hosted API. |
 | Public data snapshot | Uses `static-preview` mode. Catalogue arrays remain empty until reviewed records are approved for publication. |
 | Next.js API and authentication | Application code is in the repository; the desktop client uses read-only desktop API routes. Production hosting and connection settings still need deployment. |
 | PostgreSQL / PostGIS | Database schema, migrations and integration tests are included; production data is not bundled with the desktop app. |

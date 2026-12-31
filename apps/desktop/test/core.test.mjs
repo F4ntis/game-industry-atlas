@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildCatalogueParams,buildCsv,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,safeExternalUrl,safeGgDealsUrl} from "../ui/core.js";
+import {buildBackendDiagnostics,buildCatalogueParams,buildCsv,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,normalizePagination,normalizeSavedRecords,safeExternalUrl,safeGgDealsUrl,toggleSavedRecord} from "../ui/core.js";
 
 test("normalizes secure backend URLs and removes trailing slashes",()=>{
   assert.equal(normalizeBackendUrl(" https://api.example.com/ "),"https://api.example.com");
@@ -101,4 +101,169 @@ test("returns an empty CSV for an empty export and rejects malformed rows",()=>{
 test("neutralizes formula prefixes after a byte-order mark",()=>{
   const value=String.fromCharCode(0xFEFF)+"=1+1";
   assert.equal(buildCsv([[value]]),'"'+ "'"+value +'"');
+});
+
+test("classifies a healthy API, connected database and configured price provider",()=>{
+  assert.deepEqual(buildBackendDiagnostics({
+    status:"ok",
+    database:{status:"connected",postgresVersion:"18",postgisVersion:"3.7"},
+    providers:{ggDeals:{configured:true}}
+  }),{
+    apiStatus:"connected",
+    databaseStatus:"connected",
+    ggDealsStatus:"configured"
+  });
+});
+test("distinguishes a reachable API from missing database and provider configuration",()=>{
+  assert.deepEqual(buildBackendDiagnostics({
+    status:"ok",
+    database:{status:"not_configured"},
+    providers:{ggDeals:{configured:false}}
+  }),{
+    apiStatus:"connected",
+    databaseStatus:"not_configured",
+    ggDealsStatus:"not_configured"
+  });
+});
+test("returns unknown diagnostic states when health data is unavailable",()=>{
+  assert.deepEqual(buildBackendDiagnostics(null),{
+    apiStatus:"unknown",
+    databaseStatus:"unknown",
+    ggDealsStatus:"unknown"
+  });
+  assert.deepEqual(buildBackendDiagnostics({
+    status:"degraded",
+    database:{status:"unavailable"},
+    providers:{ggDeals:{configured:true}}
+  }),{
+    apiStatus:"degraded",
+    databaseStatus:"unavailable",
+    ggDealsStatus:"configured"
+  });
+});
+
+
+test("normalizes saved records, removes invalid entries and deduplicates by type and identifier",()=>{
+  const records=normalizeSavedRecords([
+    {kind:"games",identifier:"witcher-3",label:"The Witcher 3",savedAt:"2026-12-30T10:00:00.000Z"},
+    {kind:"games",identifier:"witcher-3",label:"Duplicate"},
+    {kind:"developers",identifier:"cd-projekt",label:"CD Projekt"},
+    {kind:"unknown",identifier:"ignored",label:"Ignored"},
+    {kind:"publishers",identifier:"",label:"Missing identifier"},null
+  ]);
+  assert.equal(records.length,2);
+  assert.deepEqual(records.map(item=>item.kind),["games","developers"]);
+  assert.equal(records[0].label,"The Witcher 3");
+  assert.equal(records[0].savedAt,"2026-12-30T10:00:00.000Z");
+  assert.equal(records[1].savedAt,null);
+});
+
+test("saved records reject control characters and oversized identifiers",()=>{
+  assert.deepEqual(normalizeSavedRecords([{kind:"games",identifier:"bad"+String.fromCharCode(10)+"identifier"},{kind:"games",identifier:"x".repeat(201)}]),[]);
+});
+
+test("toggleSavedRecord adds and removes a record without changing other saved entries",()=>{
+  const existing=[{kind:"games",identifier:"witcher-3",label:"The Witcher 3"}];
+  const added=toggleSavedRecord(existing,{kind:"developers",identifier:"cd-projekt",label:"CD Projekt"});
+  assert.equal(added.saved,true);
+  assert.equal(added.changed,true);
+  assert.equal(added.records.length,2);
+  const removed=toggleSavedRecord(added.records,{kind:"games",identifier:"witcher-3",label:"The Witcher 3"});
+  assert.equal(removed.saved,false);
+  assert.equal(removed.changed,true);
+  assert.deepEqual(removed.records,[{kind:"developers",identifier:"cd-projekt",label:"CD Projekt",savedAt:null}]);
+});
+
+test("toggleSavedRecord rejects unsupported record kinds without mutating state",()=>{
+  const existing=[{kind:"games",identifier:"witcher-3",label:"The Witcher 3"}];
+  const result=toggleSavedRecord(existing,{kind:"settings",identifier:"backend"});
+  assert.equal(result.changed,false);
+  assert.deepEqual(result.records,normalizeSavedRecords(existing));
+});
+
+
+test("saved record storage is bounded to 500 records",()=>{
+  const records=Array.from({length:500},(_,index)=>({kind:"games",identifier:"game-"+index,label:"Game "+index}));
+  assert.equal(normalizeSavedRecords(records).length,500);
+  const result=toggleSavedRecord(records,{kind:"publishers",identifier:"new-publisher",label:"New Publisher"});
+  assert.equal(result.changed,false);
+  assert.equal(result.records.length,500);
+});
+
+
+test("normalizes long labels and invalid saved timestamps safely",()=>{
+  const [record]=normalizeSavedRecords([{
+    kind:"games",
+    identifier:"game-with-long-name",
+    label:"x".repeat(250),
+    savedAt:"not-a-date"
+  }]);
+  assert.equal(record.label.length,200);
+  assert.equal(record.savedAt,null);
+});
+
+test("can remove a saved record when the local list is at its maximum size",()=>{
+  const records=Array.from({length:500},(_,index)=>({
+    kind:"games",identifier:"game-"+index,label:"Game "+index
+  }));
+  const result=toggleSavedRecord(records,{kind:"games",identifier:"game-250",label:"Game 250"});
+  assert.equal(result.changed,true);
+  assert.equal(result.saved,false);
+  assert.equal(result.records.length,499);
+  assert.equal(result.records.some(item=>item.identifier==="game-250"),false);
+});
+
+
+test("normalizes pagination using bounded integer values",()=>{
+  assert.deepEqual(normalizePagination({page:2,pageSize:25,total:51}),{
+    page:2,pageSize:25,total:51,totalPages:3
+  });
+  assert.deepEqual(normalizePagination({page:20,pageSize:25,total:51}),{
+    page:3,pageSize:25,total:51,totalPages:3
+  });
+});
+
+test("rejects malformed pagination values instead of reflecting them into HTML",()=>{
+  assert.deepEqual(normalizePagination({
+    page:'1" onclick="alert(1)',
+    pageSize:"<script>",
+    total:"<img src=x>",
+    totalPages:"999999999999999999999999"
+  }),{
+    page:1,pageSize:25,total:0,totalPages:0
+  });
+  assert.equal(normalizePagination(null),null);
+  assert.equal(normalizePagination([]),null);
+});
+
+test("pagination bounds reject negative and excessive counts",()=>{
+  assert.deepEqual(normalizePagination({page:-4,pageSize:50000,total:-10}),{
+    page:1,pageSize:50,total:0,totalPages:0
+  });
+  assert.equal(normalizePagination({page:1,pageSize:25,total:9_000_000_000}).total,1_000_000_000);
+});
+
+
+test("rejects GG.deals URLs that contain user information",()=>{
+  assert.equal(safeGgDealsUrl("https://user:password@gg.deals/game/example/"),null);
+  assert.equal(safeGgDealsUrl("https://attacker@www.gg.deals/game/example/"),null);
+});
+
+test("normalizes control characters and repeated whitespace in saved labels",()=>{
+  const [record]=normalizeSavedRecords([{
+    kind:"games",
+    identifier:"game-1",
+    label:"  A\n\t Game\u0000 Title  "
+  }]);
+  assert.equal(record.label,"A Game Title");
+});
+
+
+test("pagination follows the desktop API maximum page and page-size limits",()=>{
+  assert.deepEqual(normalizePagination({
+    page:50000,pageSize:25,total:1_000_000
+  }),{
+    page:10000,pageSize:25,total:1_000_000,totalPages:10000
+  });
+  assert.equal(normalizePagination({page:2,pageSize:100,total:200}).pageSize,50);
 });
