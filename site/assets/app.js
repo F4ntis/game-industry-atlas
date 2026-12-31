@@ -397,16 +397,66 @@
         <div class="map-error" id="${id}-error" hidden>Map tiles could not be loaded. Navigation and the rest of the atlas are still available.</div>
       </div>`;
   }
+  const SNAPSHOT_STALE_AFTER_MS = 90 * 60 * 1000;
+  const SNAPSHOT_CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000;
+  const MAX_TIMEOUT_MS = 2_147_483_647;
+  let snapshotFreshnessTimer = null;
+
+  function snapshotFreshnessStatus(snapshotData, currentStatus, now = Date.now()) {
+    if (currentStatus !== "available") return "unavailable";
+    if (snapshotData?.mode !== "published") return "preview";
+    if (typeof snapshotData.generatedAt !== "string") return "invalid";
+    const publishedAt = Date.parse(snapshotData.generatedAt);
+    if (!Number.isFinite(publishedAt)) return "invalid";
+    if (publishedAt - now > SNAPSHOT_CLOCK_SKEW_TOLERANCE_MS) return "future";
+    return now - publishedAt > SNAPSHOT_STALE_AFTER_MS ? "stale" : "fresh";
+  }
+
+  function scheduleSnapshotFreshnessUpdate() {
+    if (snapshotFreshnessTimer !== null) {
+      window.clearTimeout(snapshotFreshnessTimer);
+      snapshotFreshnessTimer = null;
+    }
+
+    const freshness = snapshotFreshnessStatus(snapshot, snapshotStatus);
+    const publishedAt = Date.parse(snapshot.generatedAt || "");
+    if (!Number.isFinite(publishedAt)) return;
+
+    const transitionAt = freshness === "future"
+      ? publishedAt - SNAPSHOT_CLOCK_SKEW_TOLERANCE_MS + 1
+      : freshness === "fresh"
+        ? publishedAt + SNAPSHOT_STALE_AFTER_MS + 1
+        : null;
+    if (transitionAt === null) return;
+
+    const delay = Math.min(MAX_TIMEOUT_MS, Math.max(1, transitionAt - Date.now()));
+    snapshotFreshnessTimer = window.setTimeout(() => {
+      snapshotFreshnessTimer = null;
+      renderPage();
+      scheduleSnapshotFreshnessUpdate();
+    }, delay);
+  }
+
   function overviewPage() {
     const organizations = snapshot.organizations?.length ?? 0;
     const games = snapshot.games?.length ?? 0;
     const countries = snapshot.countries?.length ?? 0;
     const sourcesActive = (snapshot.sources || []).filter((source) => source.status === "active").length;
-    const snapshotBadge = snapshotStatus === "available" && snapshot.mode === "published" && typeof snapshot.generatedAt === "string"
-      ? `<span class="chip"><span class="chip-dot"></span><time datetime="${escapeHtml(snapshot.generatedAt)}" title="UTC: ${escapeHtml(snapshot.generatedAt)}">Updated ${escapeHtml(new Date(snapshot.generatedAt).toLocaleString())} (local)</time></span>`
-      : snapshotStatus === "available"
-        ? '<span class="chip warning"><span class="chip-dot"></span> Static preview · no published timestamp</span>'
-        : '<span class="chip warning"><span class="chip-dot"></span> Snapshot unavailable</span>';
+    const freshness = snapshotFreshnessStatus(snapshot, snapshotStatus);
+    const snapshotTime = typeof snapshot.generatedAt === "string"
+      ? `<time datetime="${escapeHtml(snapshot.generatedAt)}" title="UTC: ${escapeHtml(snapshot.generatedAt)}">${escapeHtml(new Date(snapshot.generatedAt).toLocaleString())} (local)</time>`
+      : "";
+    const snapshotBadge = freshness === "fresh"
+      ? `<span class="chip"><span class="chip-dot"></span>Fresh · updated ${snapshotTime}</span>`
+      : freshness === "stale"
+        ? `<span class="chip warning"><span class="chip-dot"></span>Stale · last update ${snapshotTime}</span>`
+        : freshness === "future"
+          ? `<span class="chip warning"><span class="chip-dot"></span>Clock mismatch · published time is in the future ${snapshotTime}</span>`
+          : freshness === "invalid"
+            ? '<span class="chip warning"><span class="chip-dot"></span>Published timestamp invalid</span>'
+            : freshness === "preview"
+              ? '<span class="chip warning"><span class="chip-dot"></span>Static preview · no published timestamp</span>'
+              : '<span class="chip warning"><span class="chip-dot"></span>Snapshot unavailable</span>';
     return `
       <div class="page-stack">
         ${pageHeader("GLOBAL GAMING INDUSTRY", "Industry overview", "A connected view of the companies, games, markets and people behind the global gaming industry.", snapshotBadge + '<span class="chip warning"><span class="chip-dot"></span> No live API</span>')}
@@ -933,6 +983,7 @@
   window.addEventListener("hashchange", renderPage);
   window.GIA_PUBLIC_SNAPSHOT_READY = loadSnapshot().then(() => {
     window.GIA_PUBLIC_SNAPSHOT = snapshot;
+    scheduleSnapshotFreshnessUpdate();
     return snapshot;
   });
   window.GIA_PUBLIC_SNAPSHOT_READY.then(renderPage).catch(renderPage);
