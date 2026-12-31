@@ -189,3 +189,26 @@ test("saved record storage is bounded to 500 records",()=>{
   assert.equal(result.changed,false);
   assert.equal(result.records.length,500);
 });
+
+
+test("normalizes long labels and invalid saved timestamps safely",()=>{
+  const [record]=normalizeSavedRecords([{
+    kind:"games",
+    identifier:"game-with-long-name",
+    label:"x".repeat(250),
+    savedAt:"not-a-date"
+  }]);
+  assert.equal(record.label.length,200);
+  assert.equal(record.savedAt,null);
+});
+
+test("can remove a saved record when the local list is at its maximum size",()=>{
+  const records=Array.from({length:500},(_,index)=>({
+    kind:"games",identifier:"game-"+index,label:"Game "+index
+  }));
+  const result=toggleSavedRecord(records,{kind:"games",identifier:"game-250",label:"Game 250"});
+  assert.equal(result.changed,true);
+  assert.equal(result.saved,false);
+  assert.equal(result.records.length,499);
+  assert.equal(result.records.some(item=>item.identifier==="game-250"),false);
+});
