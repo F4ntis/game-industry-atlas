@@ -63,8 +63,7 @@ function createWorker(options = {}) {
       return true;
     },
   };
-  const fetchImpl = options.fetchImpl ?? (async (input) => {
-    calls.fetch.push(typeof input === "string" ? input : input.url);
+  const fetchImpl = options.fetchImpl ?? (async () => {
     return new Response("network", { status: 200 });
   });
   const self = {
