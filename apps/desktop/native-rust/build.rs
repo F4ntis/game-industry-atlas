@@ -12,9 +12,8 @@ fn main() {
         return;
     }
 
-    let output_directory = PathBuf::from(
-        env::var_os("OUT_DIR").expect("Cargo must provide an OUT_DIR"),
-    );
+    let output_directory =
+        PathBuf::from(env::var_os("OUT_DIR").expect("Cargo must provide an OUT_DIR"));
     let icon_path = output_directory.join("gia-native.ico");
     fs::write(&icon_path, brand_icon::encode_ico())
         .expect("the native Windows icon must be generated");
@@ -26,7 +25,12 @@ fn main() {
             .expect("Windows icon path must be valid UTF-8"),
     );
     resources.set("ProductName", "GAME INDUSTRY ATLAS");
-    resources.set("FileDescription", "GAME INDUSTRY ATLAS - Native Desktop Client");
+    resources.set(
+        "FileDescription",
+        "GAME INDUSTRY ATLAS - Native Desktop Client",
+    );
     resources.set("CompanyName", "F4ntis");
-    resources.compile().expect("the native Windows icon resource must compile");
+    resources
+        .compile()
+        .expect("the native Windows icon resource must compile");
 }
