@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { isSameOriginMutation } from "@/lib/request-origin";
 import type { AppRoleKey } from "@gia/database/user-access";
 
 export type ApiPermission =
@@ -60,15 +61,11 @@ export async function authorizeApiRequest(
       { status: 403, headers: { "Cache-Control": "no-store" } },
     );
   }
-  if (mutation) {
-    const origin = request.headers.get("origin");
-    const fetchSite = request.headers.get("sec-fetch-site");
-    if ((origin && origin !== new URL(request.url).origin) || (!origin && fetchSite === "cross-site")) {
-      return Response.json(
-        { error: "origin_not_allowed", message: "Cross-origin actions are not allowed." },
-        { status: 403, headers: { "Cache-Control": "no-store" } },
-      );
-    }
+  if (mutation && !isSameOriginMutation(request)) {
+    return Response.json(
+      { error: "origin_not_allowed", message: "Cross-origin actions are not allowed." },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
   }
   if (!hasAppPermission(session.user.roles, permission)) {
     return Response.json(

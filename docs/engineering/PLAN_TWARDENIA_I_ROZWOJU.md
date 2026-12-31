@@ -208,7 +208,7 @@ Każdy endpoint powinien określać metodę, parametry, limity, schemat odpowied
 | Odświeżenie trasy / 404 | Hash routes i jawny 404 fallback | Refresh na podstronie |
 | Zmniejszona animacja / klawiatura | Reduced motion, focus ring, Escape, Tab, Enter działają | Test keyboard i prefers-reduced-motion |
 | Mały ekran / zoom | Bez poziomego scrolla i zasłoniętych kontrolek | 320px, tablet, 200% zoom |
-| XSS w nazwie/źródle | Treść renderowana przez escape/textContent; brak wykonywalnego HTML | Payload <img onerror=...> jako nazwa |
+| XSS w nazwie/źródle | Treść renderowana przez escape/textContent; brak wykonywalnego HTML | Payload HTML zawierający znacznik obrazu z atrybutem onerror jako nazwa |
 | CSV formula injection | Wartości neutralizowane przed eksportem | =, +, -, @, BOM i białe znaki |
 
 Service Worker ma działać jako optymalizacja, nigdy jako warunek działania strony. Nieudana operacja cache nie może zmienić udanego fetch() w błąd aplikacji. Zasoby third-party i tiles nie są częścią offline promise.

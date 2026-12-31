@@ -30,7 +30,8 @@
     "desktop:dev": "npm run dev --workspace @gia/desktop",
     "desktop:build": "npm run build --workspace @gia/desktop",
     "desktop:test": "npm run test --workspace @gia/desktop",
-    "sec-edgar:test": "npm run test --workspace @gia/web"
+    "sec-edgar:test": "npm run test --workspace @gia/web",
+    "web:test": "npm run test --workspace @gia/web"
   },
   "engines": {
     "node": ">=22.18.0"

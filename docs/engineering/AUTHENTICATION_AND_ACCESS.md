@@ -53,7 +53,7 @@ User records are keyed by the numeric GitHub user ID. The GitHub login, display 
 
 ## Protected routes and request safety
 
-Moderation APIs call the shared server-side permission guard. Mutating requests also reject disallowed cross-origin requests, bound body sizes and use `Cache-Control: no-store`. Read-only public directory/profile APIs remain separate from moderation permissions.
+Moderation APIs call the shared server-side permission guard. Mutating requests are fail-closed: a supplied Origin must exactly match the request origin; when Origin is absent, Sec-Fetch-Site must explicitly be `same-origin`. Missing/contradictory Fetch Metadata and cross-origin requests are rejected. Mutation handlers also bound body sizes and use `Cache-Control: no-store`. Read-only public directory/profile APIs remain separate from moderation permissions.
 
 The former shared `GIA_REVIEW_TOKEN` mechanism is no longer used by the moderation panels. Remove that variable from deployment environments after upgrading; do not keep both authorization schemes enabled.
 
