@@ -3521,7 +3521,7 @@ impl AtlasApp {
                 }
                 ui.add_space(8.0);
                 ui.label(
-                    RichText::new("Values retain the issuer's reported unit and period. The view covers selected annual 10-K, 20-F and 40-F facts only; missing concepts remain unavailable.")
+                    RichText::new("Values retain the issuer's reported unit and period. The view covers selected annual 10-K, 10-K/A, 20-F, 20-F/A, 40-F and 40-F/A facts only; missing concepts remain unavailable.")
                         .size(10.0)
                         .color(MUTED),
                 );
