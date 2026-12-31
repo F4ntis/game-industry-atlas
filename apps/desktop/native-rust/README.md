@@ -40,7 +40,7 @@ cargo run --manifest-path apps/desktop/native-rust/Cargo.toml
 cargo build --manifest-path apps/desktop/native-rust/Cargo.toml --release
 ~~~
 
-Saved records are kept in the user's OS application config directory and are never sent to the backend. The old Tauri WebView localStorage is a separate store and is not imported automatically by this prototype.
+Saved records are kept in the user's OS application config directory and are never sent to the backend. The old Tauri WebView localStorage is a separate store and is not read directly. The current migration bridge accepts a user-exported JSON file, validates it and merges it without overwriting existing records. A future release may add an assisted export path, but must not silently scrape or delete the old store.
 
 The release profile enables full LTO, a single codegen unit, symbol stripping and abort-on-panic. These are build-time choices; actual memory, startup and interaction performance still require measurements on Windows.
 

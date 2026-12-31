@@ -212,6 +212,7 @@ scripts/                  Validation scripts
 - [Architecture decisions](docs/architecture/README.md)
 - [Database foundation](docs/engineering/DATABASE_FOUNDATION.md)
 - [Windows desktop application](docs/engineering/WINDOWS_DESKTOP_APP.md)
+- [Nadrzędny plan hardeningu i rozwoju (od uruchomienia lokalnego do wydania)](docs/engineering/PLAN_TWARDENIA_I_ROZWOJU.md)
 - [GG.deals price integration](docs/engineering/GG_DEALS_PRICING.md)
 - [GitHub Pages deployment](docs/engineering/GITHUB_PAGES.md)
 - [Authentication and application roles](docs/engineering/AUTHENTICATION_AND_ACCESS.md)

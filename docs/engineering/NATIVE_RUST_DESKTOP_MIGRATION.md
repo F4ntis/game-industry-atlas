@@ -40,8 +40,8 @@ The toolkit choice is therefore provisional until the catalogue and profile modu
 - [x] Render the returned games page with virtualized rows.
 - [x] Port developer and publisher catalogues with country filtering using the same API client and typed models.
 - [x] Use bounded query lengths, paginated results, request cancellation and stale-response rejection for organization directories.
-- [ ] Port all remaining game status/platform and organization filter controls.
-- [ ] Add debounced text search after measuring interaction latency and request volume.
+- [x] Port game status/platform and organization country filter controls.
+- [x] Add 350 ms debounced text search to games, organizations and the price picker; Enter/Search/Refresh and explicit filter changes remain immediate.
 
 ### Stage 3 — records and research tools
 
@@ -50,7 +50,7 @@ The toolkit choice is therefore provisional until the catalogue and profile modu
 - [x] Cancel profile requests on selection changes, navigation and backend changes; ignore stale results.
 - [x] Port device-local saved records with a versioned JSON format, a 500-record limit, a 512 KiB file limit, validation, deduplication, atomic replacement and filesystem tests.
 - [x] Add profile save/remove actions and a virtualized offline Saved records view; preserve read-only behavior for unknown or malformed store formats.
-- [ ] Add an explicit one-time import path for entries stored in the legacy Tauri WebView localStorage.
+- [x] Add a bounded, validated JSON-file import path for legacy saved-record exports; the current bridge requires a manual export from the Tauri client and does not read its WebView localStorage directly.
 - [x] Port official-retail price lookup and comparison through the existing GIA backend: up to 10 games, 19 regions, current/historical aggregated retail lows, provider attribution and missing-record reporting.
 - [x] Keep GG.deals credentials server-side, exclude keyshops, and make the CSV clipboard export spreadsheet-formula-safe.
 - [x] Port SEC EDGAR annual US-GAAP research through the dedicated GIA backend route, with asynchronous lookup, cancellation, ticker validation, bounded response handling, source attribution and HTTPS-only SEC filing links.
@@ -91,4 +91,4 @@ No performance improvement is claimed by this first prototype. Its purpose is to
 
 ## Current limitations
 
-The native migration branch now contains live catalogues, evidence-backed profiles, device-local saved records, official-retail price comparison and SEC EDGAR financial research. The current Windows CI run remains required to validate the current code. Remaining work includes the final catalogue filter controls, legacy Tauri saved-record import, UI/accessibility coverage, Windows installer acceptance and measured performance comparison; no speed or memory improvement is claimed before those measurements. The Tauri client remains the functional desktop product until the native client has passed the staged migration and acceptance plan.
+The native migration branch contains live catalogues and filters, debounced search, evidence-backed profiles, device-local saved records, a manual JSON import bridge, official-retail price comparison and SEC EDGAR research. The current Windows CI run remains the acceptance gate for the latest source. Remaining work includes full module parity, automatic/assisted localStorage migration, UI/accessibility coverage, Windows installer acceptance and measured performance comparison; no speed or memory improvement is claimed before those measurements. The Tauri client remains the functional desktop product until the native client has passed the staged migration and acceptance plan.

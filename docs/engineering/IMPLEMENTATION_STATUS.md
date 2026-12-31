@@ -10,15 +10,17 @@
 - [x] Added a reusable async Reqwest client, bounded two-worker Tokio runtime, connection pooling and a 2 MiB response-size limit.
 - [x] Ported the first live games catalogue view with typed models, server-side pagination, bounded search, superseded-request cancellation, stale-response rejection and virtualized rows.
 - [x] Port developer and publisher directories with country filtering, typed responses, cancellable requests, stale-response rejection and virtualized rows.
-- [ ] Port remaining game status/platform and organization filter controls.
+- [x] Port game status/platform and organization country filter controls.
 - [x] Port evidence-backed game and organization profiles with credits, releases, aliases, genres, franchise/lineage links, locations and relationships.
 - [x] Add source attribution and safe external evidence links; cancel stale profile requests and preserve the return path to the catalogue.
 - [x] Port device-local Saved records with a versioned bounded JSON store, validation, deduplication, atomic replacement and a 500-record cap.
 - [x] Add save/remove controls to profiles and a virtualized local Saved records workspace with offline visibility and backend-required profile opening.
-- [ ] Add a one-time import path for the legacy Tauri localStorage list.
+- [x] Add a bounded JSON-file bridge for legacy saved-record exports; automatic reading of Tauri WebView localStorage is not implemented and still requires a user-triggered export/import.
 - [x] Port official-retail price comparison with 10-game batching, 19 regions, cross-page selection, current/historical lows, server-side provider credentials, attribution and formula-safe CSV clipboard export.
 - [x] Port SEC EDGAR financial research through the separate backend route, with asynchronous native lookup, ticker validation, annual facts and official SEC filing links.
 - [ ] Complete keyboard/accessibility, high-DPI, installer, upgrade and uninstall acceptance tests.
+- [ ] Add browser E2E coverage for the Pages shell and critical server-backed workflows.
+- [ ] Add desktop UI automation for navigation, retry states, cancellation and settings.
 - [ ] Measure startup, idle memory, CPU, interaction latency and installer size against the current Tauri build.
 - [ ] Cut over the production release only after feature parity and successful Windows acceptance.
 

@@ -1,0 +1,418 @@
+# GAME INDUSTRY ATLAS — nadrzędny plan techniczny, hardening i wydania
+
+**Wersja dokumentu:** 1.0  
+**Stan audytu:** 31 grudnia 2026 r.  
+**Zakres:** publiczna strona GitHub Pages/PWA, aplikacja Windows Tauri (obecne wydanie), równoległy klient natywny Rust, Next.js API, PostgreSQL/PostGIS, worker, CI/CD i dokumentacja.  
+**Status:** plan operacyjny i lista kryteriów odbioru; nie jest deklaracją, że wszystkie opisane zabezpieczenia i testy są już wdrożone.
+
+---
+
+## 1. Cel i zasady odbioru
+
+Celem GIA jest dostarczenie wiarygodnego atlasu branży gier, a nie tylko interfejsu, który wygląda na kompletny. Produkt ma pokazywać informacje, których pochodzenie, zakres, data obserwacji i prawa do publikacji są znane. Nieznane dane pozostają nieznane. Automatyczne odkrycie rekordu nie oznacza zatwierdzenia.
+
+Nie da się uczciwie zagwarantować, że „nigdy nie wystąpi żaden błąd”. Można natomiast ograniczyć prawdopodobieństwo awarii, zmniejszyć ich skutki, wykrywać regresje i zapewnić bezpieczny powrót do poprzedniej wersji. Każda istotna funkcja otrzymuje:
+1. jawny kontrakt wejścia i wyjścia;
+2. limit czasu, rozmiaru i częstotliwości;
+3. stan ładowania, brak danych, błąd i możliwość ponowienia;
+4. regułę anulowania albo odrzucania nieaktualnych wyników;
+5. test pozytywny, negatywny i przynajmniej jeden test awarii;
+6. kryterium akceptacji oraz właściciela operacyjnego.
+
+**Zasada wydania:** brak wymaganej kontroli oznacza „niezweryfikowane”, a nie „działa”. Zielony test jednostkowy nie zastępuje testu integracyjnego, testu instalatora ani ręcznej akceptacji produktu.
+
+## 2. Nienaruszalne granice architektury
+
+| Element | Odpowiedzialność | Czego nie może robić |
+| --- | --- | --- |
+| site/ — GitHub Pages | Publiczny, statyczny interfejs i jawny plik JSON snapshotu; PWA i offline cache | Uruchamiać Next.js, wykonywać zapytań SQL, przechowywać sekrety, obsługiwać prywatnej moderacji |
+| apps/web/ — Next.js | Serwer WWW, publiczne API, Auth.js/GitHub OAuth, chronione operacje | Ujawniać prywatnych danych w publicznych odpowiedziach lub snapshotach |
+| packages/database/ | Schemat, migracje, zapytania i transakcje PostgreSQL/PostGIS | Przyjmować niezaufane zapytania jako SQL albo publikować rekordy bez sprawdzenia praw |
+| apps/worker/ | Odkrywanie i staging danych z zewnętrznych źródeł | Samodzielnie zatwierdzać/publikować kandydatów bez dozwolonego procesu review |
+| Tauri Desktop v0.4.0 | Obecnie dystrybuowany klient Windows | Zastępować serwera, przechowywać kluczy dostawców ani używać Pages snapshotu jako źródła danych |
+| apps/desktop/native-rust/ | Równoległy prototyp klienta eframe/egui | Być nazywanym wydaniem produkcyjnym przed parytetem funkcji i akceptacją Windows |
+
+GitHub Pages, aplikacja desktopowa i backend są trzema niezależnymi elementami. Statyczna strona może publikować wyłącznie rekordy zatwierdzone do publicznego udostępnienia. Desktop pobiera aktualne dane z API. Backend jest jedynym miejscem, w którym znajdują się poświadczenia dostawców i bezpośredni dostęp do bazy.
+
+### Przepływ danych
+
+~~~text
+Źródła zewnętrzne
+  -> worker: limit, normalizacja, deduplikacja, staging
+  -> evidence + source policy + rights review
+  -> człowiek: approve / reject / duplicate
+  -> canonical database + provenance + audit
+  -> public API / kontrolowany snapshot
+  -> statyczna strona lub klient desktopowy
+
+Auth.js / role / moderation -> wyłącznie Next.js API + PostgreSQL
+~~~
+
+Dane surowe, prywatne kolejki, identyfikatory kont, notatki moderatorów i logi operacyjne nie trafiają do publicznego snapshotu. Przed każdą publikacją ponownie sprawdza się status źródła, evidence i uprawnienia do redystrybucji.
+
+## 3. Mapa repozytorium i źródła prawdy
+
+- README.md — publiczny opis projektu i uruchomienie lokalne.
+- docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md — zakres funkcjonalny produktu.
+- docs/product/AUDYT_PRZED_IMPLEMENTACJĄ.md — ryzyka produktowe i jakość danych.
+- docs/engineering/IMPLEMENTATION_STATUS.md — aktualny status implementacji; aktualizować po każdym etapie.
+- docs/engineering/NATIVE_RUST_DESKTOP_MIGRATION.md — etapy migracji natywnej.
+- docs/engineering/WINDOWS_DESKTOP_APP.md — obecny desktop Windows i jego API.
+- docs/engineering/GITHUB_PAGES.md oraz docs/product/GITHUB_PAGES_PRODUCT_PLAN.md — granica statycznej strony.
+- docs/engineering/SEC_EDGAR.md, GG_DEALS_PRICING.md, AUTHENTICATION_AND_ACCESS.md i dokumenty źródeł — kontrakty integracji.
+- DATA_LICENSES.md, ASSET_REGISTER.md, THIRD_PARTY_NOTICES.md — prawa do danych, grafik i komponentów.
+- .github/workflows/ — wykonywalna definicja kontroli i wydań.
+
+Dokumentacja opisuje intencję; kod i testy są dowodem zachowania. Jeżeli opis i kod się różnią, przed wydaniem należy ustalić właściwy kontrakt, poprawić jedno i drugie, a nie tylko zmienić status na ukończone.
+
+## 4. Uruchomienie od pustego środowiska
+
+### 4.1. Wymagania lokalne
+
+- Git i dostęp do repozytorium.
+- Node.js zgodny z engines w root package.json (obecnie >=22.18.0).
+- npm zgodny z lockfile i workspaces.
+- Python 3 do walidacji dokumentacji i statycznej strony.
+- Docker Desktop / Docker Engine z Compose do lokalnego PostgreSQL 18 + PostGIS 3.7.
+- Dla natywnego klienta: Rust 1.95 lub nowszy oraz toolchain/linker wymagany przez Windows.
+- Dla Tauri: wymagania Windows WebView2, NSIS i narzędzia opisane w apps/desktop/README.md.
+
+Wersje narzędzi należy przypinać lub kontrolować CI. Nie aktualizować Node, Rust, Next.js, eframe ani GitHub Actions w tym samym commicie co zmiana logiki biznesowej, jeśli nie jest to konieczne.
+
+### 4.2. Instalacja i środowisko
+
+PowerShell, z katalogu repozytorium:
+
+~~~powershell
+git clone https://github.com/F4ntis/game-industry-atlas.git
+Set-Location game-industry-atlas
+Copy-Item .env.example .env.local
+npm ci
+~~~
+
+Wartości w .env.example są wyłącznie lokalnymi przykładami. Przed uruchomieniem uzupełnij wyłącznie te klucze, które są potrzebne do konkretnego zadania. Nie kopiuj produkcyjnych sekretów do repozytorium, logów, klienta desktopowego ani strony.
+
+### 4.3. Baza danych
+
+~~~powershell
+docker compose up -d database
+npm run db:migrate
+npm run db:status
+npm run db:test
+~~~
+
+Najpierw sprawdź healthcheck kontenera, a potem status migracji. Migracje muszą być idempotentne, posiadać checksumy i być uruchamiane przed wdrożeniem kodu wymagającego nowych kolumn. Nigdy nie naprawiaj produkcyjnego schematu ręcznie bez migracji i wpisu w dokumentacji. Test smoke ma kończyć transakcję rollbackiem; nie wolno kierować go do produkcyjnej bazy.
+
+### 4.4. Kontrola aplikacji
+
+~~~powershell
+npm run validate:app
+npm run validate:docs
+npm run lint
+npm run typecheck
+npm run build
+npm run wikidata:test
+npm run official-sites:test
+npm run sec-edgar:test
+~~~
+
+Dla bazy wymagane są oba przebiegi npm run db:test po migracjach. Pierwszy test sprawdza funkcjonalność, drugi wykrywa pozostawione dane lub niedeterministyczny rollback.
+
+Uruchomienie serwera lokalnego:
+
+~~~powershell
+npm run dev
+~~~
+
+### 4.5. Natywny Rust — oddzielna kontrola
+
+~~~powershell
+cargo fmt --manifest-path apps/desktop/native-rust/Cargo.toml -- --check
+cargo test --manifest-path apps/desktop/native-rust/Cargo.toml --locked
+cargo clippy --manifest-path apps/desktop/native-rust/Cargo.toml --all-targets --locked -- -D warnings
+cargo build --manifest-path apps/desktop/native-rust/Cargo.toml --release --locked
+~~~
+
+Uruchomienie lokalne opisuje apps/desktop/native-rust/README.md. Nie zastępuj istniejącego Tauri binarką z katalogu target bez odrębnej akceptacji. Wersja crate, lockfile, toolchain i konfiguracja release muszą być zgodne z Windows workflow.
+
+## 5. Kontrakty backendu i odporność sieciowa
+
+Każdy endpoint powinien określać metodę, parametry, limity, schemat odpowiedzi, statusy błędów, cache, wymagany poziom dostępu i zasady logowania. Zmiany niekompatybilne wymagają wersjonowania albo okresu kompatybilności wstecznej.
+
+### Zasady obowiązkowe
+
+1. Waliduj wszystkie parametry na serwerze (typ, długość, zakres, enum, UUID/ticker/region).
+2. Używaj zapytań parametryzowanych i limitów paginacji; nie pobieraj całych tabel do pamięci.
+3. Każdy request zewnętrzny ma timeout połączenia i całkowity timeout, limit rozmiaru odpowiedzi i limit współbieżności.
+4. Retry tylko dla błędów przejściowych, z exponential backoff + jitter, uwzględnieniem Retry-After. Nie ponawiaj bezwarunkowo mutacji.
+5. Operacje mutujące mają klucz idempotencji albo deterministyczne zabezpieczenie przed powtórzeniem.
+6. Klient anuluje zastąpione zapytania i odrzuca odpowiedź z nieaktualnym request ID.
+7. Cache ma limit rozmiaru, TTL, invalidację i regułę źródła. Nie cache’uj chronionych odpowiedzi w PWA.
+8. Nie loguj tokenów, kluczy, pełnych query z wrażliwymi danymi ani prywatnych payloadów.
+9. Błędy zwracają stabilny kod maszynowy i bezpieczny komunikat; stack trace pozostaje po stronie logów serwera.
+10. 429 ma zawierać Retry-After; 5xx nie może być prezentowany jako pusty, prawidłowy wynik.
+
+### Kontrakt statusów
+
+| Status | Znaczenie w kliencie | Działanie |
+| --- | --- | --- |
+| 400 / 422 | Błąd parametrów lub walidacji | Pokaż konkretną wskazówkę; nie retry automatycznie |
+| 401 | Brak/wygaśnięcie sesji (API chronione) | Ponowna autoryzacja w przeglądarce/server flow |
+| 403 | Brak uprawnienia lub blokada origin | Pokaż odmowę; nie próbuj obchodzić |
+| 404 | Brak rekordu/endpointu | Pokaż stan „nie znaleziono” |
+| 409 | Konflikt wersji lub unikalności | Odśwież i poproś o ponowne potwierdzenie |
+| 429 | Limit klienta/dostawcy | Zablokuj ponowienie do Retry-After |
+| 502 / 503 / 504 | Dostawca, backend lub timeout niedostępny | Pokaż „tymczasowo niedostępne”; zachowaj poprzedni widok |
+| Nieprawidłowy JSON / zbyt duża odpowiedź | Kontrakt lub provider niezgodny | Odrzuć całą odpowiedź, zapisz korelację, nie renderuj częściowego payloadu |
+
+## 6. Macierz awarii — aplikacja desktopowa
+
+| Zdarzenie | Wymagane zachowanie | Test odbioru |
+| --- | --- | --- |
+| Brak internetu / DNS | UI pozostaje responsywny; komunikat offline; zapisane lokalne rekordy dostępne | Odłącz sieć podczas zapytania i na starcie |
+| TLS / certyfikat błędny | Połączenie odrzucone; żadnego fallbacku do HTTP dla zdalnego hosta | Serwer z nieprawidłowym certyfikatem |
+| Timeout / backend 5xx | Anuluj/spraw, zachowaj ostatni poprawny widok i zaoferuj Retry | Mock 504 i 503 |
+| 401 / 403 | Czytelny brak autoryzacji/uprawnień, bez nieskończonych ponowień | Kontrakt API z mockiem |
+| 404 / usunięty rekord | Stan „rekord nie istnieje”; usuń martwy link po odświeżeniu | Otwórz rekord usunięty z API |
+| 409 / konflikt | Odśwież dane, pokaż konflikt i nie nadpisuj lokalnie | Symuluj conflict response |
+| 422 / filtr poza enum | Zachowaj formularz, wskaż niepoprawne pole | Test granicznych parametrów |
+| 429 | Countdown / informacja o Retry-After; nie wykonuj burzy retry | Odpowiedź 429 z Retry-After |
+| Nieprawidłowy JSON / body > 2 MiB | Odrzuć odpowiedź i pokaż błąd integralności/rozmiaru | Uszkodzony i duży payload |
+| Zmiana filtra podczas requestu | Abort starego taska i ignorowanie stale request ID | Dwa requesty w odwrotnej kolejności odpowiedzi |
+| Zmiana backendu | Anuluj wszystkie taski, wyczyść dane zależne od poprzedniego serwera i zweryfikuj nowy adres | Zmień host przy aktywnym request |
+| Tokio runtime niedostępny | Bez panic; kontrolowany komunikat | Wstrzyknięty błąd inicjalizacji runtime |
+| Uszkodzony config | Bez nadpisywania starego pliku; ustawienia z bezpiecznym domyślnym stanem | Malformed config file |
+| Brak uprawnień do katalogu | Zachowaj aplikację w trybie ograniczonym, wyjaśnij brak zapisu | Katalog tylko do odczytu |
+| Dysk pełny / atomic replace nieudany | Nie utracaj poprzedniego pliku; nie potwierdzaj zapisu | Symulowany błąd zapisu/tempfile persist |
+| JSON zapisów uszkodzony / obca wersja | Tryb read-only, nie usuwaj i nie migruj automatycznie | Wersja nieznana i zły JSON |
+| Import pusty / zły / zbyt duży / duplikaty | Waliduj cały plik, raportuj pominięcia, brak częściowego zapisu | Pliki 0 B, >512 KiB, duplikaty, nieprawidłowy typ |
+| Import przekracza 500 rekordów | Odrzuć całą zmianę; zachowaj poprzedni store | Store na limicie + 1 rekord |
+| Zamknięcie okna w trakcie requestu | Żaden task nie może zapisać wyniku do już zamkniętego UI | Ręczny test zamknięcia w różnych ekranach |
+| HiDPI / zmiana DPI / wielkość okna | Brak uciętych paneli, zachowane proporcje i scroll | 100/125/150/200%, różne rozdzielczości |
+| Crash / panic | Kontrolowany restart/komunikat; dane zapisywane atomowo; brak uszkodzenia store | Fault injection, test restartu |
+| Instalacja/aktualizacja/deinstalacja | Nie usuwa user data bez zgody; stare wydanie dostępne jako rollback | Czysta VM Windows, upgrade, uninstall, reinstall |
+
+## 7. Macierz awarii — strona statyczna i PWA
+
+| Zdarzenie | Wymagane zachowanie | Test odbioru |
+| --- | --- | --- |
+| Snapshot HTTP 404 / 500 / offline | Pokaż status unavailable, nie udawaj zera jako wyniku live | Mock fetch fail |
+| Snapshot ma zły schemaVersion lub brak tablic | Odrzuć cały snapshot, bez renderowania mieszanych danych | JSON z brakującym polem |
+| CDN MapLibre niedostępny | Dashboard i nawigacja działają, mapa pokazuje samodzielny komunikat | Zablokuj CDN |
+| Map tiles niedostępne | Mapa pokazuje błąd/atrybucję, reszta UI działa | Wyłącz sieć po ładowaniu |
+| Service Worker instalowany offline | Instalacja nie blokuje strony; PWA działa online bez cache | Czysty profil offline |
+| Cache Storage quota / denied | Network response wraca normalnie, aplikacja działa online | Mock cache.put exception |
+| Cache stary po wdrożeniu | Nowy cache key z SHA; nowy shell pobierany network-first | Dwa buildy i odświeżenie |
+| Plik APP_SHELL usunięty | Walidator blokuje deploy z konkretną nazwą brakującego zasobu | Usuń plik w testowej gałęzi |
+| API/auth/private request | Service Worker nie przechwytuje ani nie cache’uje | Request z Authorization, credentials include, /api/ |
+| Odświeżenie trasy / 404 | Hash routes i jawny 404 fallback | Refresh na podstronie |
+| Zmniejszona animacja / klawiatura | Reduced motion, focus ring, Escape, Tab, Enter działają | Test keyboard i prefers-reduced-motion |
+| Mały ekran / zoom | Bez poziomego scrolla i zasłoniętych kontrolek | 320px, tablet, 200% zoom |
+| XSS w nazwie/źródle | Treść renderowana przez escape/textContent; brak wykonywalnego HTML | Payload <img onerror=...> jako nazwa |
+| CSV formula injection | Wartości neutralizowane przed eksportem | =, +, -, @, BOM i białe znaki |
+
+Service Worker ma działać jako optymalizacja, nigdy jako warunek działania strony. Nieudana operacja cache nie może zmienić udanego fetch() w błąd aplikacji. Zasoby third-party i tiles nie są częścią offline promise.
+
+## 8. Backend, baza i worker — operacyjna macierz awarii
+
+| Problem | Zabezpieczenie / procedura |
+| --- | --- |
+| PostgreSQL niedostępny | Readiness degraded, bounded retry, brak zapisu; publiczne statyczne zasoby nie zależą od DB |
+| Migracja nie powiodła się | Stop release, zachowaj backup, sprawdź checksum/status, napraw przez nową migrację; nie edytuj historii |
+| Connection pool wyczerpany | Limity pool, timeouty, metryki pool wait, paginacja i kontrola równoległości |
+| Deadlock / serializacja | Krótkie transakcje, retry wyłącznie dla określonych SQLSTATE i tylko operacji idempotentnych |
+| Worker powtórzył job | Idempotentny klucz źródło + external ID + wersja; transakcyjne checkpointy |
+| API provider 429/5xx | Rate limit per źródło, backoff+jitter, circuit breaker, monitoring age-of-data |
+| SEC User-Agent nie skonfigurowany | Provider health configured=false; API zwraca jawny stan niedostępności |
+| SEC limit / wiele instancji | Wspólny limiter lub zewnętrzny coordinator; lokalny limiter pamięciowy nie wystarcza dla wielu replik |
+| GG.deals quota exhausted | DB usage reservations, 429/Retry-After, brak pętli automatycznych |
+| OAuth callback/DB error | Fail closed; żadnego tymczasowego przyznania roli |
+| Role zmienione / konto suspended | Sprawdzaj stan i role po stronie API; klient nie jest źródłem autoryzacji |
+| CSRF / obcy Origin | Weryfikuj Origin i Fetch Metadata dla mutacji; testuj brak i błędny Origin |
+| CORS mismatch desktop | Allowlist konkretnych originów; CORS nie jest mechanizmem autoryzacji |
+| SSRF / DNS rebinding | Dozwolone schematy/hosty, blokowanie prywatnych IP, rewalidacja redirectów i resolved IP dla crawlerów |
+| API payload zbyt duży | Limit body, parser z ograniczeniem i jawne 413/502 |
+| Snapshot exporter nie powiódł się | Nie publikuj pliku; zachowaj last-known-good snapshot i status export failure |
+| Prawa do danych cofnięte | Zablokuj kolejną publikację, zidentyfikuj snapshoty i wykonaj kontrolowaną korektę/wycofanie |
+| Logi zawierają sekret | Redakcja loggera, rotacja sekretu i incident runbook |
+
+### Backup i odtwarzanie
+
+Przed pierwszym publicznym wdrożeniem backendu należy:
+- ustawić automatyczne kopie PostgreSQL oraz okres retencji;
+- przećwiczyć odtworzenie do izolowanej bazy;
+- udokumentować procedurę point-in-time recovery, jeśli operator hostingu ją wspiera;
+- zmierzyć RPO/RTO zamiast wpisywać deklaratywne wartości;
+- testować zgodność snapshotu publicznego z odtworzoną bazą;
+- przechowywać konfigurację i sekrety poza backupem repozytorium.
+
+Brak przetestowanego restore drill oznacza, że backup jest „skonfigurowany”, nie „potwierdzony”.
+
+## 9. Bezpieczeństwo, prywatność i prawa do danych
+
+### Wymagane kontrole
+
+- Sekrety tylko w secret store hostingu/CI; nigdy NEXT_PUBLIC_*, site/, logi czy pliki instalatora.
+- Osobne konta/role DB i minimalne uprawnienia dla runtime, worker i migracji.
+- Zasada deny-by-default dla API moderacji.
+- Weryfikacja uprawnień na serwerze przy każdej mutacji.
+- Parametryzowane SQL, walidacja schematów i limity długości tablic/tekstów.
+- Ochrona przed SSRF, XSS, SQL injection, CSRF, open redirect i path traversal.
+- Security headers i CSP dopasowane do MapLibre, Auth.js i używanych CDN; nie dodawać unsafe-eval lub szerokiego wildcard bez analizy.
+- Aktualizacje dependencies kontrolowane lockfilem; pinned GitHub Actions SHAs, minimalne permissions.
+- SBOM i dependency/license/security review przed wydaniem.
+- CSV export neutralizuje formuły arkusza.
+- Publiczne dane mają evidence, datę, źródło i dozwolony zakres redystrybucji.
+- Nie przechowuj surowej treści lub artworku, jeśli warunki źródła tego nie zezwalają.
+- Logi nie zawierają OAuth tokenów, API key, pełnych URL z sekretami, prywatnych notatek ani dumpów rekordów.
+
+### Szczególnie ważne dla GIA
+
+IGDB jest używane jako wtórne źródło odkrywania, nie automatyczny autorytet. Wikidata i oficjalne witryny wymagają własnej polityki jakości. SEC EDGAR nie jest globalną bazą notowań. Dane z różnych metodologii, okresów, walut i zakresów nie mogą być porównywane bez ostrzeżenia. GG.deals udostępnia agregat cen official-retail w istniejącej integracji; nie należy przedstawiać go jako osobnych aktualnych ofert Steam/GOG/Epic. Nie używać partner-only Steam sales data bez właściwego dostępu.
+
+## 10. Obserwowalność i diagnostyka
+
+Każde żądanie backendu powinno otrzymać correlation/request ID. Logi serwera powinny rejestrować:
+- endpoint, metodę, status, czas i request ID;
+- źródło/provider i rodzaj joba, bez tajnych parametrów;
+- czas w kolejce, retries, rate limit, timeout, liczbę rekordów;
+- etap pipeline’u: fetched, normalized, staged, reviewed, published;
+- liczbę rekordów pominiętych z powodu quality/rights checks.
+
+Monitoring minimalny:
+- uptime i latency p50/p95/p99 API;
+- liczba 4xx/5xx, timeoutów, 429 i circuit-breaker state;
+- DB pool wait, slow query, deadlock, migration status;
+- worker queue age, failed jobs, retries, checkpoint lag;
+- freshness snapshotu i liczba rekordów w poszczególnych stanach review;
+- stan integracji źródeł i limity dostawców;
+- desktop crash/installer failure raportowane z opt-in i bez danych prywatnych.
+
+Health endpoint nie jest zamiennikiem monitoringu: odpowiada na ograniczone pytanie „czy zależność jest gotowa”, a nie „czy cały produkt jest poprawny”.
+
+## 11. Testy — poziomy i obowiązkowe bramki
+
+| Poziom | Co sprawdza | Obecny stan / brak |
+| --- | --- | --- |
+| Static validation | Schematy snapshotu, referencje plików, dokumentacja, manifest | Skrypty istnieją; należy rozszerzać tylko o realne inwarianty |
+| Unit | Walidacja tickerów, URL, CSV, normalizacja, cache policy, limity | Część istnieje w Rust/Node; rozszerzać wraz z kodem |
+| Contract/API | Request/response statusy i schematy endpointów | Część testów SEC; brak pełnego OpenAPI/contract suite |
+| DB integration | Migracje, indeksy, transakcje, rights gates, rollback | PostGIS smoke suite istnieje; utrzymywać na każdej zmianie DB |
+| Browser E2E | Login, role, katalogi, profile, map, filters, errors | Brakuje pełnej Playwright smoke suite |
+| Desktop UI E2E | Nawigacja, request cancellation, save/import, settings | Testy jednostkowe Rust; UI/E2E do dodania |
+| Accessibility | Keyboard, screen reader, contrast, zoom, reduced motion | Brak pełnego audytu automatycznego i ręcznego |
+| PWA fault injection | Offline, cache quota, stale cache, invalid snapshot, CDN fail | Dodany test runtime; rozszerzać o real browser harness |
+| Install acceptance | Clean install, upgrade, downgrade policy, uninstall, retained user data | Brak testów Windows VM |
+| Load/performance | API throughput, DB pool, memory, CPU, first render, startup | Brak wartości bazowych i pomiarów porównawczych |
+| Security | Dependency scan, secret scan, authz regression, SSRF, XSS, CSRF | Trzeba włączyć/udokumentować jako release gate |
+
+**Gating dla PR:**
+1. formatowanie, lint i typecheck;
+2. unit tests;
+3. docs/app/site validators;
+4. DB migration + smoke rollback suite;
+5. build produkcyjny web;
+6. Rust fmt/test/Clippy/build na Windows;
+7. Pages artifact build i PWA runtime tests;
+8. sprawdzenie uprawnień, sekretów i lockfile zmian.
+
+**Gating dla release:**
+- zielone wszystkie PR gates;
+- ręczne smoke testy backendu i desktopu;
+- test instalatora na czystym Windows 10/11 x64 VM;
+- sprawdzony rollback i pozostawienie user data;
+- aktualna dokumentacja release i znanych ograniczeń;
+- brak nierozwiązanych P0/P1.
+
+## 12. Wydanie, migracje i rollback
+
+### Backend i baza
+1. Wykonaj backup i sprawdź jego odtwarzalność.
+2. Wprowadź zmianę schema w trybie expand-contract: najpierw kompatybilna kolumna/tabela, potem aplikacja, później ewentualne usunięcie.
+3. Deploy kodu, zastosuj migracje, sprawdź migration checksums i health.
+4. Uruchom read-only smoke tests, potem kontrolowane joby.
+5. Nie publikuj snapshotu, dopóki rights gate i walidacja nie przejdą.
+6. Przy błędzie zatrzymaj ingestion/publication, zachowaj ostatni dobry snapshot i odtwórz z backupu albo wykonaj forward-fix przez nową migrację.
+
+### GitHub Pages
+1. Zbuduj pliki wyłącznie z site/.
+2. Skopiuj logo z oficjalnego pliku repo.
+3. Nadaj unikalny cache ID per commit.
+4. Zweryfikuj local refs, schemat JSON, Service Worker, PWA i JS syntax.
+5. Uruchom testy offline/cache/error.
+6. Upload artifact; deploy tylko po bramkach.
+7. W razie złego snapshotu lub bundle'u wdroż poprzedni znany dobry artifact/commit. Nie publikuj częściowego eksportu.
+
+### Desktop
+1. Pozostaw Tauri v0.4.0 jako aktualne wydanie.
+2. Natywny Rust testuj i publikuj jako artefakt prerelease/test, nie jako produkcyjny link.
+3. Odbierz parytet funkcjonalny i testy Windows.
+4. Dopiero po akceptacji utwórz nowy tag i release z sumą SHA256, instrukcją aktualizacji, znanymi ograniczeniami i rollback release.
+5. Użytkownikowe zapisy muszą przetrwać upgrade; migracja storage musi być wersjonowana i możliwa do odzyskania.
+6. Nie usuwaj Tauri i starego formatu zapisów w tym samym wydaniu, które po raz pierwszy przełącza na Rust.
+
+## 13. Roadmapa hardeningu — priorytety i kryteria zamknięcia
+
+| Priorytet | Zadanie | Kryterium zamknięcia |
+| --- | --- | --- |
+| P0 | Zielone Pages validator + runtime tests | CI potwierdza app shell, cache SHA, offline i błędy Cache Storage |
+| P0 | Zielone Rust fmt/test/Clippy/build | Windows job przechodzi wszystkie kroki, bez wyciszenia ostrzeżeń |
+| P0 | Kontrakt API i błędów desktopowych | Testy 400/401/403/404/409/422/429/5xx/timeout/body limit |
+| P0 | Tauri pozostaje wydaniem | Brak niezamierzonego przełączenia release URL/installer |
+| P1 | Testy E2E web/desktop | Playwright smoke krytycznych ścieżek i UI automation |
+| P1 | Auth/CSRF/CORS/role security tests | Każdy chroniony route ma pozytywne i negatywne testy permission |
+| P1 | Snapshot exporter i rollback | Eksport atomowy, schema, rights gate, last-good fallback |
+| P1 | Backups/restore drill | Zapisane mierzone RPO/RTO i odtworzenie testowe |
+| P1 | Crash/error reporting i redacted logs | Korelacja requestów, diagnostyka bez sekretów |
+| P1 | Installer acceptance | Clean install/upgrade/uninstall na Windows 10/11 x64 |
+| P1 | Accessibility i HiDPI | Ręczny keyboard/screen-reader/zoom test i raport |
+| P2 | Performance baseline | Porównanie Tauri vs Rust w tych samych warunkach i zapis wyników |
+| P2 | Pozostałe moduły Rust | Parytet z mapą modułów produktu przed cutover |
+| P2 | Supply-chain hardening | SBOM, dependency review, podpis/aktualizacje i incident runbook |
+
+Zadania oznacza się jako ukończone dopiero po dołączeniu testu lub odnośnika do runu CI i spełnieniu kryterium. Status „implemented” oddziela się od „tested” i „accepted”.
+
+## 14. Aktualny stan projektu — 31 grudnia 2026
+
+### Potwierdzone w repozytorium
+- Pages jest osobnym statycznym produktem z pustym, jawnie oznaczonym snapshotem preview.
+- Desktop Tauri v0.4.0 pozostaje obecnym wydaniem produkcyjnym.
+- Native Rust ma osobny crate, asynchroniczny API client, katalogi, profile, zapisy lokalne, ceny official-retail i widok SEC EDGAR.
+- SEC EDGAR ma własny endpoint serwerowy i testy; dane nie są zapisywane do canonical DB.
+- Backend utrzymuje role, OAuth, evidence/rights workflows oraz bazę.
+- Service Worker cache’uje wyłącznie publiczne same-origin pliki; testy PWA są dodawane w PR.
+
+### Jeszcze nieodebrane / niepotwierdzone
+- Finalne Windows cargo fmt, cargo test, clippy -D warnings, native release build i NSIS installer na najnowszym commicie.
+- Pełny parytet modułów desktopowych.
+- Automatyczny end-to-end import starego localStorage Tauri; obecna ścieżka opiera się na eksporcie JSON i ręcznym imporcie.
+- Pełne UI/E2E/accessibility testy, installer upgrade/uninstall, signing/auto-update.
+- Zmierzone zużycie RAM/CPU i czas startu.
+- Produkcyjne hostowanie API/DB/worker, backup/restore drills i publiczny snapshot exporter — wymagają osobnego wdrożenia i konfiguracji operatora.
+- Pełny publiczny katalog danych: obecny snapshot pozostaje pustym preview i nie wolno go zapełniać fikcyjnymi rekordami.
+
+Nie wolno opisywać tych punktów jako gotowych, dopóki nie przejdą odpowiednich testów i akceptacji.
+
+## 15. Runbook incydentu
+
+1. **Wykryj i sklasyfikuj:** strona, desktop, API, DB, worker, provider, publikacja danych.
+2. **Ogranicz wpływ:** zatrzymaj wadliwy job/publikację/endpoint; nie wykonuj masowych retry.
+3. **Zachowaj dowody:** request IDs, timestamp, commit SHA, workflow run, migration status; usuń sekrety z materiału.
+4. **Przywróć usługę:** rollback znanego dobrego artifactu albo forward-fix; przy DB wykonaj zatwierdzoną procedurę backup/restore.
+5. **Zweryfikuj:** zdrowie systemu, rights status, testy smoke, snapshot i logi.
+6. **Zamknij incydent:** przyczyna źródłowa, zakres danych, wpływ, poprawka, regresja w testach i dokumentacji.
+
+Incydent związany z wyciekiem sekretów, prywatnych danych lub publikacją danych bez praw wymaga natychmiastowego odcięcia publikacji, rotacji sekretów i osobnej oceny zakresu naruszenia.
+
+## 16. Utrzymanie dokumentacji
+
+Każda funkcja dodana do produktu powinna aktualizować:
+- kontrakt API i walidację parametrów;
+- schemat danych/migrację, jeśli dotyczy;
+- politykę źródła, evidence i prawa do redystrybucji;
+- testy pozytywne, negatywne i awaryjne;
+- status implementacji;
+- instrukcję uruchomienia, konfiguracji i diagnozy;
+- changelog i release notes dla zmian użytkownika.
+
+Ten dokument jest mapą procesu i kryteriów. Specyfikacja produktu, ADR, dokumenty poszczególnych integracji oraz testy pozostają szczegółowymi źródłami prawdy dla własnych obszarów.
