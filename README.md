@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/F4ntis/game-industry-atlas/releases/latest/download/GAME-INDUSTRY-ATLAS-Setup.exe"><img src="https://img.shields.io/badge/Download-Windows%20installer-D92D32?style=for-the-badge&logo=windows&logoColor=white" alt="Download the Windows installer"></a>
   <a href="https://f4ntis.github.io/game-industry-atlas/"><img src="https://img.shields.io/badge/Open-Web%20workspace-20252d?style=for-the-badge&logo=githubpages&logoColor=white" alt="Open the web workspace"></a>
-  <a href="https://github.com/F4ntis/game-industry-atlas/releases"><img src="https://img.shields.io/badge/Releases-v0.1.0-20252d?style=for-the-badge&logo=github&logoColor=white" alt="View releases"></a>
+  <a href="https://github.com/F4ntis/game-industry-atlas/releases"><img src="https://img.shields.io/badge/Releases-v0.4.0-20252d?style=for-the-badge&logo=github&logoColor=white" alt="View releases"></a>
 </p>
 
 <p align="center">
@@ -75,11 +75,11 @@ These rules are part of the product architecture, not just presentation guidelin
 ## Download the Windows application
 
 <blockquote>
-  <strong>GAME INDUSTRY ATLAS Desktop v0.1.0</strong><br>
+  <strong>GAME INDUSTRY ATLAS Desktop v0.4.0</strong><br>
   Windows 10/11 · 64-bit · NSIS installer · Per-user installation
   <br><br>
   <a href="https://github.com/F4ntis/game-industry-atlas/releases/latest/download/GAME-INDUSTRY-ATLAS-Setup.exe"><strong>Download GAME-INDUSTRY-ATLAS-Setup.exe</strong></a>
-  · <a href="https://github.com/F4ntis/game-industry-atlas/releases/tag/desktop-v0.1.0">Release notes and assets</a>
+  · <a href="https://github.com/F4ntis/game-industry-atlas/releases/tag/desktop-v0.4.0">Release notes and assets</a>
 </blockquote>
 
 1. Download `GAME-INDUSTRY-ATLAS-Setup.exe` using the link above.
@@ -91,7 +91,7 @@ The installer includes the dedicated desktop interface and uses the Microsoft Ed
 
 **Windows security notice:** this release is not signed with a commercial code-signing certificate. Windows may display a SmartScreen or unknown-publisher warning. Download the installer only from the official repository release linked above.
 
-To update the application, run the installer from a newer release. Version 0.1.0 does not include automatic in-app updates.
+To update the application, run the installer from a newer release. Version 0.4.0 does not include automatic in-app updates.
 
 ### Browser version
 
@@ -104,7 +104,7 @@ The public GitHub Pages website and Windows desktop application are separate pro
 | Component | Current state |
 | --- | --- |
 | Public web workspace | Published on GitHub Pages. |
-| Windows desktop app | Dedicated Tauri client; merged **v0.3.0** source is on `main`, and this diagnostics branch prepares **v0.4.0**. Latest official GitHub Release is still **v0.1.0**; newer build installers are validated through Actions artifacts until a tagged release is published. Connects to the separately hosted API. |
+| Windows desktop app | Dedicated Tauri client **v0.4.0**, published as the official [GitHub Release](https://github.com/F4ntis/game-industry-atlas/releases/tag/desktop-v0.4.0). Connects to the separately hosted API and keeps saved records on the local device. |
 | Public data snapshot | Uses `static-preview` mode. Catalogue arrays remain empty until reviewed records are approved for publication. |
 | Next.js API and authentication | Application code is in the repository; the desktop client uses read-only desktop API routes. Production hosting and connection settings still need deployment. |
 | PostgreSQL / PostGIS | Database schema, migrations and integration tests are included; production data is not bundled with the desktop app. |
