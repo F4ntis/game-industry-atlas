@@ -14,46 +14,35 @@ fn set_pixel(pixels: &mut [u8], size: u32, x: i32, y: i32, color: [u8; 4]) {
     pixels[index..index + 4].copy_from_slice(&color);
 }
 
-fn inside_round_rect(
-    x: f32,
-    y: f32,
+#[derive(Clone, Copy)]
+struct RoundedRect {
     left: f32,
     top: f32,
     right: f32,
     bottom: f32,
     radius: f32,
-) -> bool {
-    if x < left || x >= right || y < top || y >= bottom {
+}
+
+fn inside_round_rect(x: f32, y: f32, rect: RoundedRect) -> bool {
+    if x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom {
         return false;
     }
-    let center_x = x.clamp(left + radius, right - radius);
-    let center_y = y.clamp(top + radius, bottom - radius);
+    let center_x = x.clamp(rect.left + rect.radius, rect.right - rect.radius);
+    let center_y = y.clamp(rect.top + rect.radius, rect.bottom - rect.radius);
     let dx = x - center_x;
     let dy = y - center_y;
-    dx * dx + dy * dy <= radius * radius
+    dx * dx + dy * dy <= rect.radius * rect.radius
 }
 
 fn fill_round_rect(
     pixels: &mut [u8],
     size: u32,
-    left: f32,
-    top: f32,
-    right: f32,
-    bottom: f32,
-    radius: f32,
+    rect: RoundedRect,
     color: [u8; 4],
 ) {
-    for y in max(0, top.floor() as i32)..min(size as i32, bottom.ceil() as i32) {
-        for x in max(0, left.floor() as i32)..min(size as i32, right.ceil() as i32) {
-            if inside_round_rect(
-                x as f32 + 0.5,
-                y as f32 + 0.5,
-                left,
-                top,
-                right,
-                bottom,
-                radius,
-            ) {
+    for y in max(0, rect.top.floor() as i32)..min(size as i32, rect.bottom.ceil() as i32) {
+        for x in max(0, rect.left.floor() as i32)..min(size as i32, rect.right.ceil() as i32) {
+            if inside_round_rect(x as f32 + 0.5, y as f32 + 0.5, rect) {
                 set_pixel(pixels, size, x, y, color);
             }
         }
@@ -159,11 +148,13 @@ pub fn render_rgba(size: u32) -> Vec<u8> {
     fill_round_rect(
         &mut pixels,
         size,
-        scaled(0.0),
-        scaled(0.0),
-        scaled(256.0),
-        scaled(256.0),
-        scaled(52.0),
+        RoundedRect {
+            left: scaled(0.0),
+            top: scaled(0.0),
+            right: scaled(256.0),
+            bottom: scaled(256.0),
+            radius: scaled(52.0),
+        },
         BACKGROUND,
     );
 
@@ -172,15 +163,25 @@ pub fn render_rgba(size: u32) -> Vec<u8> {
             let px = x as f32 + 0.5;
             let py = y as f32 + 0.5;
             if inside_round_rect(
-                px, py,
-                scaled(16.0), scaled(16.0),
-                scaled(240.0), scaled(240.0),
-                scaled(41.0),
+                px,
+                py,
+                RoundedRect {
+                    left: scaled(16.0),
+                    top: scaled(16.0),
+                    right: scaled(240.0),
+                    bottom: scaled(240.0),
+                    radius: scaled(41.0),
+                },
             ) && !inside_round_rect(
-                px, py,
-                scaled(20.0), scaled(20.0),
-                scaled(236.0), scaled(236.0),
-                scaled(37.0),
+                px,
+                py,
+                RoundedRect {
+                    left: scaled(20.0),
+                    top: scaled(20.0),
+                    right: scaled(236.0),
+                    bottom: scaled(236.0),
+                    radius: scaled(37.0),
+                },
             ) {
                 set_pixel(&mut pixels, size, x as i32, y as i32, BORDER);
             }
@@ -287,7 +288,7 @@ pub fn encode_ico() -> Vec<u8> {
 
 fn encode_dib(size: u32, rgba: &[u8]) -> Vec<u8> {
     let row_bytes = size as usize * 4;
-    let mask_row_bytes = (size as usize + 31) / 32 * 4;
+    let mask_row_bytes = size.div_ceil(32) as usize * 4;
     let xor_bytes = row_bytes * size as usize;
     let mask_bytes = mask_row_bytes * size as usize;
     let mut dib = Vec::with_capacity(40 + xor_bytes + mask_bytes);
