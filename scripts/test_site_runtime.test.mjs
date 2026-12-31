@@ -41,6 +41,13 @@ const coordinatesSource = appSource.slice(coordinatesStart, coordinatesEnd);
 const publicCoordinates = vm.runInNewContext(
   `(() => { ${coordinatesSource}; return publicCoordinates; })()`,
 );
+const attributionStart = appSource.indexOf("  function hasMapAttribution(location) {");
+const attributionEnd = appSource.indexOf("\n  function publicLocationCount", attributionStart);
+assert.ok(attributionStart >= 0 && attributionEnd > attributionStart);
+const attributionSource = appSource.slice(attributionStart, attributionEnd);
+const hasMapAttribution = vm.runInNewContext(
+  `(() => { ${attributionSource}; return hasMapAttribution; })()`,
+);
 
 const csvHelperStart = enhancerSource.indexOf("  function neutralizeCsvFormula(value) {");
 const csvHelperEnd = enhancerSource.indexOf("\n  function exportTable", csvHelperStart);
@@ -517,11 +524,23 @@ test("public map coordinates reject null, empty, missing and out-of-range values
   assert.deepEqual(Array.from(publicCoordinates({ longitude: "12.5", latitude: "-33.25" })), [12.5, -33.25]);
 });
 
+test("public map markers require source attribution when the source policy requires it", () => {
+  assert.equal(hasMapAttribution({ attributionRequired: false }), true);
+  assert.equal(hasMapAttribution({ attributionRequired: true, sourceAttribution: "© Example" }), true);
+  assert.equal(hasMapAttribution({ attributionRequired: true, sourceAttribution: "" }), false);
+  assert.equal(hasMapAttribution({ attributionRequired: true, sourceAttribution: "   " }), false);
+  assert.equal(hasMapAttribution({ attributionRequired: true }), false);
+  assert.equal(hasMapAttribution({ sourceAttribution: "© Example" }), true);
+  assert.equal(hasMapAttribution({}), false);
+});
+
 test("map role and popup fields tolerate malformed snapshot data without HTML injection", () => {
   assert.match(appSource, /Array\.isArray\(location\.roles\) && location\.roles\.includes\(role\)/);
   assert.match(appSource, /Array\.isArray\(location\.roles\) \? location\.roles\.filter/);
   assert.ok(appSource.includes("title.textContent = properties.name"));
   assert.ok(appSource.includes("detail.textContent ="));
+  assert.ok(appSource.includes("source.textContent = properties.source"));
+  assert.ok(appSource.includes("attribution.textContent = properties.sourceAttribution"));
   assert.ok(appSource.includes(".setDOMContent(popup)"));
   assert.ok(appSource.includes("escapeHtml(cells[index] ??"));
   assert.doesNotMatch(appSource, /\.setHTML\s*\(/);
