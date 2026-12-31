@@ -34,6 +34,21 @@ const readBoundedSnapshotJson = await vm.runInNewContext(
   { TextDecoder, Uint8Array, JSON },
 );
 
+const coordinatesStart = appSource.indexOf("  function publicCoordinates(location) {");
+const coordinatesEnd = appSource.indexOf("\n  function publicLocationCount", coordinatesStart);
+assert.ok(coordinatesStart >= 0 && coordinatesEnd > coordinatesStart);
+const coordinatesSource = appSource.slice(coordinatesStart, coordinatesEnd);
+const publicCoordinates = vm.runInNewContext(
+  `() => { ${coordinatesSource}; return publicCoordinates; }`() ,
+)();
+
+const csvHelperStart = enhancerSource.indexOf("  function neutralizeCsvFormula(value) {");
+const csvHelperEnd = enhancerSource.indexOf("\n  function exportTable", csvHelperStart);
+assert.ok(csvHelperStart >= 0 && csvHelperEnd > csvHelperStart);
+const csvHelperSource = enhancerSource.slice(csvHelperStart, csvHelperEnd);
+const neutralizeCsvFormula = vm.runInNewContext(
+  `() => { ${csvHelperSource}; return neutralizeCsvFormula; }`() ,
+)();
 
 function request(url, options = {}) {
   return {
@@ -487,6 +502,41 @@ test("an impossible published timestamp cannot replace a cached snapshot", async
   const result = await dispatchFetch(worker, request(snapshotUrl));
   assert.deepEqual(await result.json(), validSnapshot);
   assert.equal(worker.calls.cachePut.includes(snapshotUrl), false);
+});
+
+test("public map coordinates reject null, empty, missing and out-of-range values", () => {
+  assert.equal(publicCoordinates(null), null);
+  assert.equal(publicCoordinates({ latitude: 0 }), null);
+  assert.equal(publicCoordinates({ longitude: null, latitude: 0 }), null);
+  assert.equal(publicCoordinates({ longitude: "", latitude: "" }), null);
+  assert.equal(publicCoordinates({ longitude: "   ", latitude: "10" }), null);
+  assert.equal(publicCoordinates({ longitude: 181, latitude: 0 }), null);
+  assert.equal(publicCoordinates({ longitude: 0, latitude: -91 }), null);
+  assert.deepEqual(publicCoordinates({ longitude: 0, latitude: 0 }), [0, 0]);
+  assert.deepEqual(publicCoordinates({ longitude: -180, latitude: 90 }), [-180, 90]);
+  assert.deepEqual(publicCoordinates({ longitude: "12.5", latitude: "-33.25" }), [12.5, -33.25]);
+});
+
+test("map role and popup fields tolerate malformed snapshot role values", () => {
+  assert.match(appSource, /Array\.isArray\(location\.roles\) && location\.roles\.includes\(role\)/);
+  assert.match(appSource, /Array\.isArray\(location\.roles\) \? location\.roles\.filter/);
+});
+
+test("CSV export neutralizes formula-leading cells including whitespace and BOM", () => {
+  const cases = [
+    ["=1+1", "'=1+1"],
+    ["+SUM(A1:A2)", "'+SUM(A1:A2)"],
+    ["-1+2", "'-1+2"],
+    ["@SUM(A1:A2)", "'@SUM(A1:A2)"],
+    [" \t=HYPERLINK(\"https://example.invalid\")", "' \t=HYPERLINK(\"https://example.invalid\")"],
+    ["\uFEFF+1", "'\uFEFF+1"],
+    ["ordinary studio name", "ordinary studio name"],
+    ["", ""],
+  ];
+  for (const [input, expected] of cases) {
+    assert.equal(neutralizeCsvFormula(input), expected);
+  }
+  assert.match(enhancerSource, /neutralizeCsvFormula\(value\)\.replace/);
 });
 
 test("the browser snapshot loader uses a streaming byte limit before JSON parsing", () => {
