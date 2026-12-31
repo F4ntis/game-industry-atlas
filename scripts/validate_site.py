@@ -280,8 +280,9 @@ def main() -> int:
         for token in (
             "aria-expanded", "Escape", "ctrlKey", "hashchange", "maplibregl",
             "snapshot.json", "GIA_PUBLIC_SNAPSHOT_READY", "data.schemaVersion !== 1",
-            "publicCoordinates", "Array.isArray(location.roles)", ".setDOMContent(popup)",
-            "title.textContent = properties.name"
+            "publicCoordinates", "hasMapAttribution", "sourceAttribution",
+            "Array.isArray(location.roles)", ".setDOMContent(popup)",
+            "title.textContent = properties.name", "attribution.textContent = properties.sourceAttribution"
         ):
             if token not in js_text:
                 fail(f"site/assets/app.js: expected workspace behaviour is missing: {token}")
