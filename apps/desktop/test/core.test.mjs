@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildBackendDiagnostics,buildCatalogueParams,buildCsv,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,safeExternalUrl,safeGgDealsUrl} from "../ui/core.js";
+import {buildBackendDiagnostics,buildCatalogueParams,buildCsv,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,normalizeSavedRecords,safeExternalUrl,safeGgDealsUrl,toggleSavedRecord} from "../ui/core.js";
 
 test("normalizes secure backend URLs and removes trailing slashes",()=>{
   assert.equal(normalizeBackendUrl(" https://api.example.com/ "),"https://api.example.com");
@@ -140,4 +140,43 @@ test("returns unknown diagnostic states when health data is unavailable",()=>{
     databaseStatus:"unavailable",
     ggDealsStatus:"configured"
   });
+});
+
+
+test("normalizes saved records, removes invalid entries and deduplicates by type and identifier",()=>{
+  const records=normalizeSavedRecords([
+    {kind:"games",identifier:"witcher-3",label:"The Witcher 3",savedAt:"2026-12-30T10:00:00.000Z"},
+    {kind:"games",identifier:"witcher-3",label:"Duplicate"},
+    {kind:"developers",identifier:"cd-projekt",label:"CD Projekt"},
+    {kind:"unknown",identifier:"ignored",label:"Ignored"},
+    {kind:"publishers",identifier:"",label:"Missing identifier"},null
+  ]);
+  assert.equal(records.length,2);
+  assert.deepEqual(records.map(item=>item.kind),["games","developers"]);
+  assert.equal(records[0].label,"The Witcher 3");
+  assert.equal(records[0].savedAt,"2026-12-30T10:00:00.000Z");
+  assert.equal(records[1].savedAt,null);
+});
+
+test("saved records reject control characters and oversized identifiers",()=>{
+  assert.deepEqual(normalizeSavedRecords([{kind:"games",identifier:"bad\\nidentifier"},{kind:"games",identifier:"x".repeat(201)}]),[]);
+});
+
+test("toggleSavedRecord adds and removes a record without changing other saved entries",()=>{
+  const existing=[{kind:"games",identifier:"witcher-3",label:"The Witcher 3"}];
+  const added=toggleSavedRecord(existing,{kind:"developers",identifier:"cd-projekt",label:"CD Projekt"});
+  assert.equal(added.saved,true);
+  assert.equal(added.changed,true);
+  assert.equal(added.records.length,2);
+  const removed=toggleSavedRecord(added.records,{kind:"games",identifier:"witcher-3",label:"The Witcher 3"});
+  assert.equal(removed.saved,false);
+  assert.equal(removed.changed,true);
+  assert.deepEqual(removed.records,[{kind:"developers",identifier:"cd-projekt",label:"CD Projekt",savedAt:null}]);
+});
+
+test("toggleSavedRecord rejects unsupported record kinds without mutating state",()=>{
+  const existing=[{kind:"games",identifier:"witcher-3",label:"The Witcher 3"}];
+  const result=toggleSavedRecord(existing,{kind:"settings",identifier:"backend"});
+  assert.equal(result.changed,false);
+  assert.deepEqual(result.records,normalizeSavedRecords(existing));
 });
