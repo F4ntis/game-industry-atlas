@@ -17,7 +17,7 @@ const enhancerSource = await readFile(
 );
 
 const scopeUrl = "https://f4ntis.github.io/game-industry-atlas/";
-const cacheNameMatch = workerSource.match(/const CACHE_NAME = `\\$\\{CACHE_PREFIX\\}([^\\x60]+)\\x60;/);
+const cacheNameMatch = workerSource.match(/const CACHE_NAME = .\$\{CACHE_PREFIX\}([^\x60]+)\x60;/);
 assert.ok(cacheNameMatch, "the service worker must declare its build-scoped cache name");
 const activeCacheName = `gia-pages-${cacheNameMatch[1]}`;
 
