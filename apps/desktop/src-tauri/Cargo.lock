@@ -800,7 +800,7 @@ dependencies = [
 
 [[package]]
 name = "game-industry-atlas-desktop"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "tauri",
  "tauri-build",

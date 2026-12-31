@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased] - 2026-12-31
+
+### Fixed
+- Replaced the text-only desktop brand mark with the shared GIA SVG logo in the sidebar and window favicon.
+- Generate the Windows application, installer and uninstaller icons from the shared SVG using the pinned Tauri CLI.
+- Create a desktop shortcut on fresh installations and upgrades from versions before 0.4.1; preserve the preference on later updates.
+
 ## [0.4.0] - 2026-12-31
 
 ### Added

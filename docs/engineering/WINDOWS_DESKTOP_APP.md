@@ -22,7 +22,7 @@ The official Windows installer is published as a GitHub Release asset:
 
 To update the application, download and run the installer from the latest release again. The desktop release line is not configured for automatic in-app updates.
 
-The installer targets 64-bit Windows. It uses the Microsoft Edge WebView2 runtime. If that runtime is missing, the installer silently downloads and installs its bootstrapper; an internet connection is therefore required for that first-time setup.
+The installer targets 64-bit Windows. Application, installer, uninstaller and desktop shortcut icons are generated from `apps/desktop/ui/app-icon.svg` by the pinned Tauri CLI before builds and tests. The first 0.4.1 installation creates a desktop shortcut automatically, including upgrades from versions before 0.4.1; later updates preserve a user's decision to remove it. The installer uses the Microsoft Edge WebView2 runtime. If that runtime is missing, the installer silently downloads and installs its bootstrapper; an internet connection is therefore required for that first-time setup.
 
 ## Current desktop features
 
