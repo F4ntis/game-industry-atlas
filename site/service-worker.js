@@ -211,6 +211,11 @@ self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const complete = await precachePublicShell();
     if (!complete) {
+      try {
+        await caches.delete(CACHE_NAME);
+      } catch {
+        // Failed-cache cleanup must not interfere with the previous active worker.
+      }
       throw new Error("The public app shell could not be cached completely; the previous service worker remains active.");
     }
     await self.skipWaiting();
