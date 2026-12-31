@@ -77,8 +77,16 @@ export function normalizeSecUserAgent(value: unknown): string {
     throw new SecEdgarError("sec_edgar_not_configured", "SEC_EDGAR_USER_AGENT is not configured.", 503);
   }
   const agent = value.trim();
-  const email = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(agent);
-  if (agent.length < 10 || agent.length > 300 || /[\r\n]/.test(agent) || !email) {
+  const emailMatch = agent.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  const applicationDescription = emailMatch
+    ? agent.replace(emailMatch[0], "").trim()
+    : "";
+  if (
+    agent.length > 300 ||
+    /[\r\n]/.test(agent) ||
+    !emailMatch ||
+    applicationDescription.length < 3
+  ) {
     throw new SecEdgarError(
       "sec_edgar_not_configured",
       "SEC_EDGAR_USER_AGENT must identify the application and include a valid contact email address.",
