@@ -289,3 +289,30 @@ h1 { margin: 0; font-size: clamp(29px, 3vw, 39px); line-height: 1.1; font-weight
   .requirements-card .settings-list div { padding:0 0 12px; }
   .diagnostic-row { align-items:flex-start; }
 }
+
+
+/* Device-local saved catalogue records */
+.saved-record-summary {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  margin:0 0 14px; padding:13px 15px; border:1px solid var(--line); background:var(--panel);
+}
+.saved-record-summary strong { color:#e7e8e6; font-size:12px; }
+.saved-record-summary span { color:var(--muted); font-size:10px; text-align:right; }
+.saved-record-list { display:grid; gap:8px; }
+.saved-record {
+  display:flex; align-items:center; justify-content:space-between; gap:18px;
+  padding:15px 16px; border:1px solid var(--line); background:#171819;
+}
+.saved-record-copy { min-width:0; display:grid; gap:5px; }
+.saved-record-copy > span { color:#b9777e; font-size:9px; font-weight:750; letter-spacing:.1em; }
+.saved-record-copy strong { color:#ececea; font-size:13px; overflow-wrap:anywhere; }
+.saved-record-copy small { color:#858b91; font-size:10px; }
+.saved-record-actions { display:flex; align-items:center; gap:8px; flex:0 0 auto; }
+.saved-record-toggle.is-saved { border-color:#614047; color:#e0afb4; }
+@media (max-width:640px) {
+  .saved-record-summary { align-items:flex-start; flex-direction:column; }
+  .saved-record-summary span { text-align:left; }
+  .saved-record { align-items:flex-start; flex-direction:column; }
+  .saved-record-actions { width:100%; }
+  .saved-record-actions .button { flex:1; }
+}
