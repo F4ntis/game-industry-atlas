@@ -423,6 +423,7 @@ impl ApiClient {
             .pool_idle_timeout(Duration::from_secs(90))
             .pool_max_idle_per_host(4)
             .tcp_keepalive(Some(Duration::from_secs(30)))
+            .redirect(reqwest::redirect::Policy::none())
             .user_agent("GAME-INDUSTRY-ATLAS-Desktop/0.1.0")
             .build()
             .map_err(|error| format!("Could not initialize the HTTPS client: {error}"))?;
@@ -459,6 +460,13 @@ impl ApiClient {
             })?;
 
         let status = response.status();
+        let retry_after = response
+            .headers()
+            .get(reqwest::header::RETRY_AFTER)
+            .and_then(|value| value.to_str().ok())
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(|value| value.chars().take(80).collect::<String>());
         if response
             .content_length()
             .is_some_and(|length| length > MAX_RESPONSE_BYTES as u64)
@@ -485,7 +493,7 @@ impl ApiClient {
         let degraded_health_response = is_degraded_health_response(status, &body, allow_degraded);
 
         if !status.is_success() && !degraded_health_response {
-            return Err(api_error_message(status, &body));
+            return Err(api_error_message(status, &body, retry_after.as_deref()));
         }
 
         serde_json::from_slice(&body)
@@ -813,15 +821,37 @@ fn is_degraded_health_response(status: StatusCode, body: &[u8], allow_degraded: 
         .is_some_and(|value| value.eq_ignore_ascii_case("degraded"))
 }
 
-fn api_error_message(status: StatusCode, body: &[u8]) -> String {
+fn bounded_error_text(value: &str) -> Option<String> {
+    let sanitized = value
+        .chars()
+        .filter(|character| !character.is_control())
+        .take(240)
+        .collect::<String>();
+    let sanitized = sanitized.trim();
+    (!sanitized.is_empty()).then(|| sanitized.to_owned())
+}
+
+fn api_error_message(
+    status: StatusCode,
+    body: &[u8],
+    retry_after: Option<&str>,
+) -> String {
     let payload = serde_json::from_slice::<Value>(body).ok();
-    payload
+    let detail = payload
         .as_ref()
         .and_then(|value| value.get("message").or_else(|| value.get("error")))
         .and_then(Value::as_str)
-        .filter(|message| !message.trim().is_empty())
-        .map(str::to_owned)
-        .unwrap_or_else(|| format!("The backend returned HTTP {}.", status.as_u16()))
+        .and_then(bounded_error_text)
+        .unwrap_or_else(|| format!("The backend returned HTTP {}.", status.as_u16()));
+
+    if status == StatusCode::TOO_MANY_REQUESTS {
+        return match retry_after.and_then(bounded_error_text) {
+            Some(value) => format!("{detail} Retry after: {value}."),
+            None => format!("{detail} Wait before trying again."),
+        };
+    }
+
+    detail
 }
 
 pub fn normalize_backend_url(raw: &str) -> Result<String, String> {
@@ -870,9 +900,59 @@ pub fn normalize_backend_url(raw: &str) -> Result<String, String> {
 mod tests {
     use super::{
         ApiClient, CataloguePage, GameDirectoryItem, GameProfile, HealthResponse,
-        OrganizationDirectoryItem, OrganizationProfile, ProfileEnvelope, normalize_backend_url,
-        normalize_sec_ticker,
+        OrganizationDirectoryItem, OrganizationProfile, ProfileEnvelope, api_error_message,
+        normalize_backend_url, normalize_sec_ticker,
     };
+
+    #[test]
+    fn formats_http_errors_without_controls_or_unbounded_provider_text() {
+        use super::StatusCode;
+
+        let plain = api_error_message(
+            StatusCode::BAD_REQUEST,
+            br#"{"message":"Invalid query parameter."}"#,
+            None,
+        );
+        assert_eq!(plain, "Invalid query parameter.");
+
+        let control_chars = api_error_message(
+            StatusCode::BAD_REQUEST,
+            b"{\"message\":\"Invalid\\nparameter\\tvalue\"}",
+            None,
+        );
+        assert_eq!(control_chars, "Invalidparameter value");
+        
+        let huge_message = "x".repeat(1000);
+        let body = serde_json::json!({ "message": huge_message });
+        let bounded = api_error_message(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            body.to_string().as_bytes(),
+            None,
+        );
+        assert_eq!(bounded.len(), 240);
+    }
+
+    #[test]
+    fn includes_retry_after_for_rate_limited_responses_without_retrying() {
+        use super::StatusCode;
+
+        assert_eq!(
+            api_error_message(
+                StatusCode::TOO_MANY_REQUESTS,
+                br#"{"message":"Provider rate limit reached."}"#,
+                Some("30"),
+            ),
+            "Provider rate limit reached. Retry after: 30."
+        );
+        assert_eq!(
+            api_error_message(
+                StatusCode::TOO_MANY_REQUESTS,
+                br#"{"message":"Provider rate limit reached."}"#,
+                None,
+            ),
+            "Provider rate limit reached. Wait before trying again."
+        );
+    }
 
     #[test]
     fn normalizes_sec_tickers_and_rejects_unsafe_values() {
