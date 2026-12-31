@@ -25,6 +25,7 @@ const APP_SHELL = [
   "./assets/logo.webp",
   "./data/snapshot.json"
 ];
+const PRECACHE_COMPLETE_PATH = "./__gia_precache_complete__";
 
 function scopedUrl(path) {
   return new URL(path, self.registration.scope).href;
