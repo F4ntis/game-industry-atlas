@@ -308,6 +308,7 @@ Health endpoint nie jest zamiennikiem monitoringu: odpowiada na ograniczone pyta
 | Browser snapshot reader | Nagłówek Content-Length, streaming cap 10 MiB, fatal UTF-8, arrayBuffer fallback | Testy wykonawcze helpera loadera dodane; pozostają testy na rzeczywistej przeglądarce |
 | Public map coordinates | Odrzucanie null/undefined/pustych i poza zakresem współrzędnych; role muszą mieć typ tablicy | Testy VM sprawdzają puste pola, granice ±180/±90, (0,0) i zapis liczbowy jako string; Pages CI aktualnego SHA do potwierdzenia |
 | Static CSV export | Neutralizacja prefiksów formuł po whitespace/BOM przed cudzysłowieniem CSV | Testy helpera obejmują =, +, -, @, tab, BOM i zwykły tekst; Pages CI aktualnego SHA do potwierdzenia |
+| Snapshot freshness | Kontrakt przechowywał generatedAt, ale stan strony go odrzucał i użytkownik nie widział wieku snapshotu | Loader zachowuje generatedAt tylko w trybie published; overview pokazuje lokalny czas z oryginalnym UTC w title oraz osobne etykiety preview/unavailable | Implemented; test runtime i walidator strony dodane; CI aktualnego SHA do potwierdzenia |
 | Install acceptance | Clean install, upgrade, downgrade policy, uninstall, retained user data | Brak testów Windows VM |
 | Load/performance | API throughput, DB pool, memory, CPU, first render, startup | Brak wartości bazowych i pomiarów porównawczych |
 | Security | Dependency scan, secret scan, authz regression, SSRF, XSS, CSRF | Trzeba włączyć/udokumentować jako release gate |
@@ -466,7 +467,7 @@ Ta sekcja rozdziela trzy stany: **implemented** (kod istnieje), **tested** (konk
 
 ### Znane ryzyka, które nadal wymagają pracy
 
-1. **Snapshot publiczny:** brak backendowego eksportera i harmonogramu odświeżania co 30 minut. Obecny snapshot jest pustym static-preview; nie zastępuj go sztucznymi rekordami.
+1. **Snapshot publiczny:** brak backendowego eksportera i harmonogramu odświeżania co 30 minut. UI pokazuje czas publikacji dla przyszłego `mode=published`, ale nie tworzy ani nie pobiera snapshotu. Obecny snapshot jest pustym static-preview; nie zastępuj go sztucznymi rekordami.
 2. **Windows release:** brak potwierdzonego clean install / upgrade / uninstall, testów HiDPI, podpisywania oraz pomiarów porównawczych Tauri vs Rust.
 3. **UI/E2E:** brakuje pełnych testów przeglądarkowych i automatyzacji interfejsu desktopowego; unit tests nie obejmują nawigacji z klawiatury, czytników ekranu i realnych błędów okien/dialogów.
 4. **Operacje produkcyjne:** repozytorium zawiera migracje i smoke tests, lecz samo nie dowodzi, że środowisko hostingu ma backup, monitoring, restore drill, alerty i przetestowany rollback.
