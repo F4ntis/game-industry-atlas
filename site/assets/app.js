@@ -683,7 +683,7 @@
       });
 
       map.on("load", () => {
-        const locations = (snapshot.mapLocations || []).filter((location) => role === "all" || (location.roles || []).includes(role));
+        const locations = (snapshot.mapLocations || []).filter((location) => role === "all" || (Array.isArray(location.roles) && location.roles.includes(role)));
         const geojson = {
           type: "FeatureCollection",
           features: locations.flatMap((location) => {
@@ -697,7 +697,7 @@
                 name: location.displayName || "Organization",
                 city: location.cityName || "",
                 country: location.countryName || location.countryCode || "",
-                roles: (location.roles || []).join(" · "),
+                roles: Array.isArray(location.roles) ? location.roles.filter((item) => typeof item === "string").join(" · ") : "",
                 source: location.sourceName || ""
               }
             }];
