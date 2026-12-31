@@ -986,7 +986,7 @@ mod tests {
         use std::io::Write;
         use std::net::TcpListener;
         use std::thread;
-        use std::time::Duration;
+        use std::time::{Duration, Instant};
 
         let destination =
             TcpListener::bind("127.0.0.1:0").expect("redirect destination should bind");
@@ -997,24 +997,48 @@ mod tests {
             .local_addr()
             .expect("redirect destination address");
         let destination_server = thread::spawn(move || {
-            thread::sleep(Duration::from_millis(200));
-            match destination.accept() {
-                Ok(_) => true,
-                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => false,
-                Err(error) => panic!("checking redirect destination failed: {error}"),
+            let deadline = Instant::now() + Duration::from_secs(2);
+            loop {
+                match destination.accept() {
+                    Ok(_) => break true,
+                    Err(error)
+                        if error.kind() == std::io::ErrorKind::WouldBlock
+                            && Instant::now() < deadline =>
+                    {
+                        thread::sleep(Duration::from_millis(10));
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => break false,
+                    Err(error) => panic!("checking redirect destination failed: {error}"),
+                }
             }
         });
 
         let listener = TcpListener::bind("127.0.0.1:0").expect("local test server should bind");
+        listener
+            .set_nonblocking(true)
+            .expect("local test server should be non-blocking");
         let address = listener.local_addr().expect("local server address");
         let server = thread::spawn(move || {
-            let (mut stream, _) = listener
-                .accept()
-                .expect("the client should make the initial request");
-            let body = br#"{"message":"redirect intentionally blocked"}"#;
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let mut stream = loop {
+                match listener.accept() {
+                    Ok((stream, _)) => break stream,
+                    Err(error)
+                        if error.kind() == std::io::ErrorKind::WouldBlock
+                            && Instant::now() < deadline =>
+                    {
+                        thread::sleep(Duration::from_millis(10));
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                        panic!("the client did not make the initial request within five seconds");
+                    }
+                    Err(error) => panic!("accepting the initial request failed: {error}"),
+                }
+            };
+            let body = br#"{\"message\":\"redirect intentionally blocked\"}"#;
             write!(
                 stream,
-                "HTTP/1.1 302 Found\r\nLocation: http://{destination_address}/redirected\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                "HTTP/1.1 302 Found\\r\\nLocation: http://{destination_address}/redirected\\r\\nContent-Type: application/json\\r\\nContent-Length: {}\\r\\nConnection: close\\r\\n\\r\\n",
                 body.len()
             )
             .expect("redirect headers should write");
