@@ -12,7 +12,7 @@ use crate::saved::{
 use eframe::egui::{self, Align, Color32, RichText, Stroke, Ui};
 use rfd::AsyncFileDialog;
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::runtime::{Builder, Runtime};
 use url::Url;
 
@@ -86,6 +86,8 @@ const GAME_STATUS_FILTERS: [(&str, &str); 8] = [
     ("cancelled", "Cancelled"),
     ("unknown", "Unknown"),
 ];
+
+const SEARCH_DEBOUNCE: Duration = Duration::from_millis(350);
 
 const PRICE_REGIONS: [(&str, &str); 19] = [
     ("au", "Australia"),
@@ -284,6 +286,10 @@ const NAVIGATION: [(View, &str, &str); 8] = [
     (View::Settings, "08", "Connection settings"),
 ];
 
+fn is_search_debounce_ready(deadline: Option<Instant>, now: Instant) -> bool {
+    deadline.is_some_and(|deadline| now >= deadline)
+}
+
 pub struct AtlasApp {
     config: AppConfig,
     backend_draft: String,
@@ -307,6 +313,7 @@ pub struct AtlasApp {
     games_status: String,
     games_platform: String,
     games_query_draft: String,
+    games_search_due: Option<Instant>,
     games_request_id: u64,
     games_abort: Option<tokio::task::AbortHandle>,
     games_loading: bool,
@@ -318,6 +325,7 @@ pub struct AtlasApp {
     organizations_query_draft: String,
     organizations_country: String,
     organizations_country_draft: String,
+    organizations_search_due: Option<Instant>,
     organizations_request_id: u64,
     organizations_abort: Option<tokio::task::AbortHandle>,
     organizations_loading: bool,
@@ -409,6 +417,7 @@ impl AtlasApp {
             games_status: String::new(),
             games_platform: String::new(),
             games_query_draft: String::new(),
+            games_search_due: None,
             games_request_id: 0,
             games_abort: None,
             games_loading: false,
@@ -420,6 +429,7 @@ impl AtlasApp {
             organizations_query_draft: String::new(),
             organizations_country: String::new(),
             organizations_country_draft: String::new(),
+            organizations_search_due: None,
             organizations_request_id: 0,
             organizations_abort: None,
             organizations_loading: false,
@@ -1596,6 +1606,9 @@ impl AtlasApp {
                     .hint_text("Search games by title or verified alias")
                     .char_limit(100),
             );
+            if search_response.changed() {
+                self.games_search_due = Some(Instant::now() + SEARCH_DEBOUNCE);
+            }
             let enter_pressed = search_response.lost_focus()
                 && ui.input(|input| input.key_pressed(egui::Key::Enter));
             if ui
@@ -1624,11 +1637,20 @@ impl AtlasApp {
             }
         });
 
+        if is_search_debounce_ready(self.games_search_due, Instant::now()) {
+            self.games_search_due = None;
+            let draft = self.games_query_draft.trim().chars().take(100).collect::<String>();
+            if draft != self.games_query {
+                should_search = true;
+            }
+        }
+
         if self.render_game_filters(ui) {
             should_search = true;
         }
 
         if should_search {
+            self.games_search_due = None;
             self.games_query = self.games_query_draft.trim().chars().take(100).collect();
             self.games_query_draft = self.games_query.clone();
             self.start_games_load(1);
@@ -1841,12 +1863,15 @@ impl AtlasApp {
                     .hint_text("Search organizations by name")
                     .char_limit(100),
             );
-            ui.add_sized(
+            let country_response = ui.add_sized(
                 [112.0, 34.0],
                 egui::TextEdit::singleline(&mut self.organizations_country_draft)
                     .hint_text("Country")
                     .char_limit(2),
             );
+            if search_response.changed() || country_response.changed() {
+                self.organizations_search_due = Some(Instant::now() + SEARCH_DEBOUNCE);
+            }
             let enter_pressed = search_response.lost_focus()
                 && ui.input(|input| input.key_pressed(egui::Key::Enter));
             if ui
@@ -1875,7 +1900,22 @@ impl AtlasApp {
             }
         });
 
+        if is_search_debounce_ready(self.organizations_search_due, Instant::now()) {
+            self.organizations_search_due = None;
+            let query = self
+                .organizations_query_draft
+                .trim()
+                .chars()
+                .take(100)
+                .collect::<String>();
+            let country = self.organizations_country_draft.trim().to_ascii_uppercase();
+            if query != self.organizations_query || country != self.organizations_country {
+                should_search = true;
+            }
+        }
+
         if should_search {
+            self.organizations_search_due = None;
             self.organizations_query = self
                 .organizations_query_draft
                 .trim()
@@ -2817,6 +2857,9 @@ impl AtlasApp {
                     .hint_text("Search games by title or verified alias")
                     .char_limit(100),
             );
+            if search_response.changed() {
+                self.games_search_due = Some(Instant::now() + SEARCH_DEBOUNCE);
+            }
             let enter_pressed = search_response.lost_focus()
                 && ui.input(|input| input.key_pressed(egui::Key::Enter));
             if ui
@@ -2858,11 +2901,20 @@ impl AtlasApp {
                 Some("Market changed. Compare the selected games again.".to_owned());
         }
 
+        if is_search_debounce_ready(self.games_search_due, Instant::now()) {
+            self.games_search_due = None;
+            let draft = self.games_query_draft.trim().chars().take(100).collect::<String>();
+            if draft != self.games_query {
+                should_search = true;
+            }
+        }
+
         if self.render_game_filters(ui) {
             should_search = true;
         }
 
         if should_search {
+            self.games_search_due = None;
             self.games_query = self.games_query_draft.trim().chars().take(100).collect();
             self.games_query_draft = self.games_query.clone();
             self.start_games_load(1);
@@ -3574,6 +3626,8 @@ impl AtlasApp {
                                 self.organizations_query_draft.clear();
                                 self.organizations_country.clear();
                                 self.organizations_country_draft.clear();
+                                self.organizations_search_due = None;
+                                self.games_search_due = None;
                                 self.games_query.clear();
                                 self.games_query_draft.clear();
                                 self.error = None;
@@ -3690,7 +3744,6 @@ impl AtlasApp {
             );
         });
     }
-
 }
 
 impl eframe::App for AtlasApp {
@@ -3698,6 +3751,12 @@ impl eframe::App for AtlasApp {
         self.poll_api_results();
         self.render_sidebar(ui);
         self.render_topbar(ui);
+        if !matches!(self.active_view, View::Games | View::Prices) {
+            self.games_search_due = None;
+        }
+        if !matches!(self.active_view, View::Developers | View::Publishers) {
+            self.organizations_search_due = None;
+        }
 
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(BACKGROUND).inner_margin(24.0))
@@ -3727,6 +3786,8 @@ impl eframe::App for AtlasApp {
             || self.profile_loading
             || self.price_loading
             || self.sec_loading
+            || self.games_search_due.is_some()
+            || self.organizations_search_due.is_some()
         {
             ui.ctx().request_repaint_after(Duration::from_millis(100));
         }
@@ -3735,7 +3796,25 @@ impl eframe::App for AtlasApp {
 
 #[cfg(test)]
 mod tests {
-    use super::{csv_cell, safe_external_url, safe_gg_deals_url, safe_sec_url};
+    use super::{
+        csv_cell, is_search_debounce_ready, safe_external_url, safe_gg_deals_url, safe_sec_url,
+    };
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn debounced_search_waits_until_the_full_idle_window_has_elapsed() {
+        let start = Instant::now();
+        let due = start + Duration::from_millis(350);
+
+        assert!(!is_search_debounce_ready(None, due));
+        assert!(!is_search_debounce_ready(Some(due), start));
+        assert!(!is_search_debounce_ready(
+            Some(due),
+            due - Duration::from_nanos(1)
+        ));
+        assert!(is_search_debounce_ready(Some(due), due));
+        assert!(is_search_debounce_ready(Some(due), due + Duration::from_secs(1)));
+    }
 
     #[test]
     fn sec_filing_links_are_restricted_to_https_sec_hosts() {
