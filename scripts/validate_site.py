@@ -192,7 +192,7 @@ def main() -> int:
             if token not in worker_text:
                 fail(f"site/service-worker.js: safe offline caching rule is missing: {token}")
         if "__GIA_BUILD_ID__" not in worker_text and not re.search(
-            r'const CACHE_NAME = `gia-pages-[0-9a-f]{40}`;', worker_text
+            r'const CACHE_NAME = `${CACHE_PREFIX}[0-9a-f]{40}`;', worker_text
         ):
             fail("site/service-worker.js: cache name must use a source placeholder or a stamped 40-character commit SHA")
         shell_match = re.search(r"const APP_SHELL = \[(.*?)\];", worker_text, re.S)
