@@ -171,8 +171,7 @@ impl ApiClient {
             body.extend_from_slice(&chunk);
         }
 
-        let degraded_health_response =
-            is_degraded_health_response(status, &body, allow_degraded);
+        let degraded_health_response = is_degraded_health_response(status, &body, allow_degraded);
 
         if !status.is_success() && !degraded_health_response {
             return Err(api_error_message(status, &body));
