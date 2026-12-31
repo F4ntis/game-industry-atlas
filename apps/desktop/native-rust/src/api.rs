@@ -822,13 +822,21 @@ fn is_degraded_health_response(status: StatusCode, body: &[u8], allow_degraded: 
 }
 
 fn bounded_error_text(value: &str) -> Option<String> {
-    let sanitized = value
+    let normalized = value
         .chars()
-        .filter(|character| !character.is_control())
-        .take(240)
-        .collect::<String>();
-    let sanitized = sanitized.trim();
-    (!sanitized.is_empty()).then(|| sanitized.to_owned())
+        .map(|character| {
+            if character.is_control() {
+                ' '
+            } else {
+                character
+            }
+        })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let sanitized = normalized.chars().take(240).collect::<String>();
+    (!sanitized.is_empty()).then_some(sanitized)
 }
 
 fn api_error_message(
@@ -920,7 +928,7 @@ mod tests {
             b"{\"message\":\"Invalid\\nparameter\\tvalue\"}",
             None,
         );
-        assert_eq!(control_chars, "Invalidparameter value");
+        assert_eq!(control_chars, "Invalid parameter value");
         
         let huge_message = "x".repeat(1000);
         let body = serde_json::json!({ "message": huge_message });
