@@ -31,6 +31,7 @@ The installer targets 64-bit Windows. It uses the Microsoft Edge WebView2 runtim
 - Clickable game and organisation profiles with evidence-filtered descriptions, releases, genres, credits, locations, relationships and source links.
 - Platform filters are populated from active `gia.platforms` reference records rather than a hard-coded list.
 - Price lookup for games with evidence-reviewed Steam app identifiers.
+- Read-only annual SEC EDGAR lookup for public companies by exact ticker, with direct filing links; this is a research view, not a canonical database publication.
 - Official-retail prices only; keyshop values are excluded.
 - Backend address settings stored locally on the device.
 - Provider credentials remain on the server and are not shipped in the installer.
@@ -39,7 +40,7 @@ The standard GG.deals API supplies an aggregated lowest official-retail price ra
 
 ## Backend deployment requirements
 
-Deploy the Next.js application and PostgreSQL/PostGIS database separately. Configure the backend environment, including `DATABASE_URL` and `GG_DEALS_API_KEY`. Never add the GG.deals key to the desktop settings, client code, Pages workflow or static-site snapshot.
+Deploy the Next.js application and PostgreSQL/PostGIS database separately. Configure the backend environment, including `DATABASE_URL`, `GG_DEALS_API_KEY` and (for the SEC research view) `SEC_EDGAR_USER_AGENT`. Never add the GG.deals key to the desktop settings, client code, Pages workflow or static-site snapshot.
 
 The desktop API endpoints are:
 
@@ -48,6 +49,7 @@ The desktop API endpoints are:
 - `GET /api/desktop/profile?kind=games|developers|publishers&id=<slug-or-uuid>` — public evidence-filtered profiles.
 - `GET /api/desktop/platforms` — active platform reference list for catalogue filters.
 - `GET /api/desktop/prices?gameIds=<uuid,...>&region=pl`
+- `GET /api/desktop/sec-financials?ticker=EA` — annual SEC company facts for one SEC-listed ticker; requires the server-side `SEC_EDGAR_USER_AGENT` environment variable but no API key.
 
 Tauri origins are allowlisted by default. For a custom origin, add it to `DESKTOP_ALLOWED_ORIGINS` on the backend. The API exposes only read-only public catalogue and price operations; protected review and publication remain server-side.
 
