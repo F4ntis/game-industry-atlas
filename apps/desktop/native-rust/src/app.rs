@@ -3822,8 +3822,8 @@ impl eframe::App for AtlasApp {
 #[cfg(test)]
 mod tests {
     use super::{
-        csv_cell, is_search_debounce_ready, safe_external_url, safe_gg_deals_url,
-        safe_sec_url, search_repaint_delay,
+        csv_cell, is_search_debounce_ready, safe_external_url, safe_gg_deals_url, safe_sec_url,
+        search_repaint_delay,
     };
     use std::time::{Duration, Instant};
 
@@ -3850,10 +3850,7 @@ mod tests {
         let start = Instant::now();
         let due = start + Duration::from_millis(350);
 
-        assert_eq!(
-            search_repaint_delay(None, start),
-            None
-        );
+        assert_eq!(search_repaint_delay(None, start), None);
         assert_eq!(
             search_repaint_delay(Some(due), start),
             Some(Duration::from_millis(350))
@@ -3862,10 +3859,7 @@ mod tests {
             search_repaint_delay(Some(due), start + Duration::from_millis(250)),
             Some(Duration::from_millis(100))
         );
-        assert_eq!(
-            search_repaint_delay(Some(due), due),
-            Some(Duration::ZERO)
-        );
+        assert_eq!(search_repaint_delay(Some(due), due), Some(Duration::ZERO));
         assert_eq!(
             search_repaint_delay(Some(due), due + Duration::from_millis(1)),
             None

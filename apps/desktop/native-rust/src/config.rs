@@ -135,7 +135,10 @@ mod tests {
     fn missing_settings_file_is_a_first_run_not_an_error() {
         let directory = tempdir().expect("temporary directory");
         let path = directory.path().join("settings.toml");
-        assert_eq!(load_from_path(&path).expect("missing config defaults"), AppConfig::default());
+        assert_eq!(
+            load_from_path(&path).expect("missing config defaults"),
+            AppConfig::default()
+        );
     }
 
     #[test]
@@ -150,10 +153,16 @@ mod tests {
         };
 
         save_to_path(&path, &first).expect("first config should save");
-        assert_eq!(load_from_path(&path).expect("first config should load"), first);
+        assert_eq!(
+            load_from_path(&path).expect("first config should load"),
+            first
+        );
 
         save_to_path(&path, &second).expect("existing config should be replaced");
-        assert_eq!(load_from_path(&path).expect("second config should load"), second);
+        assert_eq!(
+            load_from_path(&path).expect("second config should load"),
+            second
+        );
     }
 
     #[test]

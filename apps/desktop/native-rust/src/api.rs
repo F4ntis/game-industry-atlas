@@ -839,11 +839,7 @@ fn bounded_error_text(value: &str) -> Option<String> {
     (!sanitized.is_empty()).then_some(sanitized)
 }
 
-fn api_error_message(
-    status: StatusCode,
-    body: &[u8],
-    retry_after: Option<&str>,
-) -> String {
+fn api_error_message(status: StatusCode, body: &[u8], retry_after: Option<&str>) -> String {
     let payload = serde_json::from_slice::<Value>(body).ok();
     let detail = payload
         .as_ref()
@@ -929,7 +925,7 @@ mod tests {
             None,
         );
         assert_eq!(control_chars, "Invalid parameter value");
-        
+
         let huge_message = "x".repeat(1000);
         let body = serde_json::json!({ "message": huge_message });
         let bounded = api_error_message(

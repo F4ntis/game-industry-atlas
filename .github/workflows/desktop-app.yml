@@ -77,20 +77,6 @@ jobs:
         run: npm run desktop:test
       - name: Check native Rust formatting
         run: cargo fmt --manifest-path apps/desktop/native-rust/Cargo.toml -- --check
-      - name: Capture native Rust formatting diff
-        if: always()
-        run: |
-          cargo fmt --manifest-path apps/desktop/native-rust/Cargo.toml
-          git diff --binary -- apps/desktop/native-rust/src > native-rust-rustfmt.patch
-          Write-Host "Rust formatting diff size: $((Get-Item native-rust-rustfmt.patch).Length) bytes"
-      - name: Upload native Rust formatting diff
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: native-rust-formatting-diff
-          path: native-rust-rustfmt.patch
-          if-no-files-found: warn
-          retention-days: 2
       - name: Test native Rust desktop client
         run: cargo test --manifest-path apps/desktop/native-rust/Cargo.toml --locked
       - name: Lint native Rust desktop client
