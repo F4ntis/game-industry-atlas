@@ -122,7 +122,9 @@ fn load_from_path(path: &Path) -> Result<Vec<SavedRecord>, String> {
     let contents =
         fs::read(path).map_err(|error| format!("Could not read saved records: {error}"))?;
     if contents.len() as u64 > MAX_STORAGE_BYTES {
-        return Err("The saved-record file exceeds the safety limit. It was left unchanged.".to_owned());
+        return Err(
+            "The saved-record file exceeds the safety limit. It was left unchanged.".to_owned(),
+        );
     }
 
     let stored: SavedRecordsFile = serde_json::from_slice(&contents)
@@ -166,9 +168,12 @@ fn save_to_path(path: &Path, records: &[SavedRecord]) -> Result<(), String> {
         .sync_all()
         .map_err(|error| format!("Could not flush saved records to disk: {error}"))?;
 
-    temporary
-        .persist(path)
-        .map_err(|error| format!("Could not safely replace the saved-record file: {}", error.error))?;
+    temporary.persist(path).map_err(|error| {
+        format!(
+            "Could not safely replace the saved-record file: {}",
+            error.error
+        )
+    })?;
 
     Ok(())
 }
@@ -223,7 +228,10 @@ fn normalize_label(value: &str, fallback: &str) -> String {
         .filter(|character| !character.is_control())
         .collect::<String>();
     let normalized = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
-    let label = normalized.chars().take(MAX_LABEL_LENGTH).collect::<String>();
+    let label = normalized
+        .chars()
+        .take(MAX_LABEL_LENGTH)
+        .collect::<String>();
 
     if label.is_empty() {
         fallback.chars().take(MAX_LABEL_LENGTH).collect()
@@ -311,15 +319,7 @@ mod tests {
             .map(|index| sample(SavedRecordKind::Game, &format!("game-{index}"), "Game"))
             .collect::<Vec<_>>();
 
-        assert!(
-            toggle_record(
-                &records,
-                SavedRecordKind::Game,
-                "game-new",
-                "New game",
-            )
-            .is_err()
-        );
+        assert!(toggle_record(&records, SavedRecordKind::Game, "game-new", "New game",).is_err());
     }
 
     #[test]
@@ -349,7 +349,10 @@ mod tests {
         fs::write(&path, &original).expect("fixture should write");
 
         assert!(load_from_path(&path).is_err());
-        assert_eq!(fs::read(&path).expect("file should remain readable"), original);
+        assert_eq!(
+            fs::read(&path).expect("file should remain readable"),
+            original
+        );
     }
 
     #[test]

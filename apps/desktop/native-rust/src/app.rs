@@ -482,12 +482,7 @@ impl AtlasApp {
         self.organizations_error = None;
     }
 
-    fn toggle_saved_record(
-        &mut self,
-        kind: SavedRecordKind,
-        identifier: &str,
-        label: &str,
-    ) {
+    fn toggle_saved_record(&mut self, kind: SavedRecordKind, identifier: &str, label: &str) {
         if self.saved_storage_read_only {
             return;
         }
@@ -512,11 +507,7 @@ impl AtlasApp {
         match self.active_profile_target.as_ref()? {
             ProfileTarget::Game {
                 identifier, label, ..
-            } => Some((
-                SavedRecordKind::Game,
-                identifier.clone(),
-                label.clone(),
-            )),
+            } => Some((SavedRecordKind::Game, identifier.clone(), label.clone())),
             ProfileTarget::Organization {
                 identifier,
                 label,
@@ -1988,18 +1979,8 @@ impl AtlasApp {
                 &self.saved_records.len().to_string(),
                 "Stored on this device",
             );
-            Self::metric_card(
-                ui,
-                "MAXIMUM",
-                "500",
-                "Validated entries",
-            );
-            Self::metric_card(
-                ui,
-                "SYNC",
-                "LOCAL ONLY",
-                "No backend synchronization",
-            );
+            Self::metric_card(ui, "MAXIMUM", "500", "Validated entries");
+            Self::metric_card(ui, "SYNC", "LOCAL ONLY", "No backend synchronization");
         });
 
         if let Some(message) = self.saved_storage_error.as_deref() {
@@ -2108,11 +2089,7 @@ impl AtlasApp {
         }
 
         if let Some(record) = record_to_remove {
-            self.toggle_saved_record(
-                record.kind,
-                &record.identifier,
-                &record.label,
-            );
+            self.toggle_saved_record(record.kind, &record.identifier, &record.label);
         }
 
         if let Some(record) = record_to_open {
@@ -2420,10 +2397,7 @@ impl eframe::App for AtlasApp {
                     });
             });
 
-        if self.checking
-            || self.games_loading
-            || self.organizations_loading
-            || self.profile_loading
+        if self.checking || self.games_loading || self.organizations_loading || self.profile_loading
         {
             ui.ctx().request_repaint_after(Duration::from_millis(100));
         }
