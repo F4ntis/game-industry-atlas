@@ -159,7 +159,7 @@ test("normalizes saved records, removes invalid entries and deduplicates by type
 });
 
 test("saved records reject control characters and oversized identifiers",()=>{
-  assert.deepEqual(normalizeSavedRecords([{kind:"games",identifier:"bad\\nidentifier"},{kind:"games",identifier:"x".repeat(201)}]),[]);
+  assert.deepEqual(normalizeSavedRecords([{kind:"games",identifier:"bad"+String.fromCharCode(10)+"identifier"},{kind:"games",identifier:"x".repeat(201)}]),[]);
 });
 
 test("toggleSavedRecord adds and removes a record without changing other saved entries",()=>{
