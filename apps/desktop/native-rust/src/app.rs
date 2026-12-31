@@ -590,9 +590,9 @@ impl AtlasApp {
             ui.add_space(8.0);
         }
 
-        if let Some(message) = self.games_error.as_deref() {
+        if let Some(message) = self.games_error.clone() {
             Self::section_card(ui, "Catalogue request failed", |ui| {
-                ui.label(RichText::new(message).size(12.0).color(RED));
+                ui.label(RichText::new(message.as_str()).size(12.0).color(RED));
                 ui.add_space(8.0);
                 if ui.button("Retry request").clicked() {
                     self.start_games_load(1);

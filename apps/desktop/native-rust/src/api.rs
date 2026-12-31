@@ -171,7 +171,8 @@ impl ApiClient {
             body.extend_from_slice(&chunk);
         }
 
-        let degraded_health_response = allow_degraded && status == StatusCode::SERVICE_UNAVAILABLE;
+        let degraded_health_response =
+            is_degraded_health_response(status, &body, allow_degraded);
 
         if !status.is_success() && !degraded_health_response {
             return Err(api_error_message(status, &body));
@@ -213,6 +214,22 @@ impl ApiClient {
 
         self.get_json(endpoint, false).await
     }
+}
+
+fn is_degraded_health_response(status: StatusCode, body: &[u8], allow_degraded: bool) -> bool {
+    if !allow_degraded || status != StatusCode::SERVICE_UNAVAILABLE {
+        return false;
+    }
+
+    serde_json::from_slice::<Value>(body)
+        .ok()
+        .and_then(|payload| {
+            payload
+                .get("status")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        })
+        .is_some_and(|value| value.eq_ignore_ascii_case("degraded"))
 }
 
 fn api_error_message(status: StatusCode, body: &[u8]) -> String {
@@ -273,6 +290,32 @@ mod tests {
     use super::{
         ApiClient, CataloguePage, GameDirectoryItem, HealthResponse, normalize_backend_url,
     };
+
+    #[test]
+    fn only_a_degraded_health_payload_is_accepted_with_http_503() {
+        use super::{StatusCode, is_degraded_health_response};
+
+        assert!(is_degraded_health_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            br#"{"status":"degraded"}"#,
+            true,
+        ));
+        assert!(!is_degraded_health_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            br#"{"status":"ok"}"#,
+            true,
+        ));
+        assert!(!is_degraded_health_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            br#"{"error":"temporarily unavailable"}"#,
+            true,
+        ));
+        assert!(!is_degraded_health_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            br#"{"status":"degraded"}"#,
+            false,
+        ));
+    }
 
     #[test]
     fn normalizes_a_remote_https_origin() {
