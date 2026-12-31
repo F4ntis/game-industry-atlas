@@ -1091,8 +1091,8 @@ mod tests {
             super::StatusCode::TEMPORARY_REDIRECT,
             super::StatusCode::PERMANENT_REDIRECT,
         ] {
-            let message = blocked_redirect_message(status)
-                .expect("every 3xx response must be rejected");
+            let message =
+                blocked_redirect_message(status).expect("every 3xx response must be rejected");
             assert!(message.contains("Redirects are blocked"));
         }
         assert_eq!(blocked_redirect_message(super::StatusCode::OK), None);
