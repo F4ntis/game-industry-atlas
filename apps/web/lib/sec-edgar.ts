@@ -6,14 +6,16 @@ type SecFetchInit = RequestInit & { next?: { revalidate: number } };
 type SecFetcher = (url: string, init?: SecFetchInit) => Promise<Response>;
 
 export class SecEdgarError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-    readonly status: number,
-    readonly retryAfterSeconds: number | null = null,
-  ) {
+  readonly code: string;
+  readonly status: number;
+  readonly retryAfterSeconds: number | null;
+
+  constructor(code: string, message: string, status: number, retryAfterSeconds: number | null = null) {
     super(message);
     this.name = "SecEdgarError";
+    this.code = code;
+    this.status = status;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
