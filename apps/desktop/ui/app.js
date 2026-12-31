@@ -103,7 +103,7 @@ function emptyState(title,description,button="") {
 function connectionPrompt() {
   return '<section class="panel">'+emptyState(
     "Connect your GIA backend",
-    "The desktop client is a separate application. It reads current catalogue and price data from your hosted GIA API; it does not use the GitHub Pages snapshot. Configure the HTTPS backend address to continue.",
+    "The desktop client is a separate application. It reads current catalogue, price and SEC research data from your hosted GIA API; it does not use the GitHub Pages snapshot. Configure the HTTPS backend address to continue.",
     '<button class="button primary" type="button" data-action="settings">Open connection settings</button>'
   )+'</section>';
 }
@@ -138,6 +138,7 @@ function overviewView() {
         moduleRow("Developer directory","Browse game studios and development teams.","developers")+
         moduleRow("Publisher directory","Explore publishers and their verified company records.","publishers")+
         moduleRow("Price intelligence","Check the lowest available official-store price.","prices")+
+        moduleRow("Financial data","Review annual public-company facts and source filings.","financials")+
       '</div></section><section class="panel"><div class="panel-header"><h2>System status</h2><span>CONNECTION</span></div><div class="panel-body connection-summary">'+
         summaryLine("API endpoint",state.backendUrl)+
         summaryLine("Database",database==="connected"?"Connected":database.replaceAll("_"," "))+
@@ -439,6 +440,12 @@ function settingsView() {
     : diagnostics.ggDealsStatus==="not_configured"
       ? "GG_DEALS_API_KEY is missing from the backend environment."
       : "Provider status is unknown until the backend health endpoint responds.";
+  const secEdgarStatus=state.health?.providers?.secEdgar?.configured===true?"configured":state.health?.providers?.secEdgar?.configured===false?"not_configured":"unknown";
+  const secEdgarDetail=secEdgarStatus==="configured"
+    ? "SEC EDGAR User-Agent is configured on the backend; the contact email is not shared with this client."
+    : secEdgarStatus==="not_configured"
+      ? "SEC_EDGAR_USER_AGENT is missing or does not include a valid contact email."
+      : "SEC EDGAR readiness is unknown until the backend health endpoint responds.";
   const checkedAt=state.healthCheckedAt
     ? new Date(state.healthCheckedAt).toLocaleString()
     : "Never";
@@ -457,12 +464,14 @@ function settingsView() {
         diagnosticItem("GIA API",apiStatus,apiDetail)+
         diagnosticItem("PostgreSQL / PostGIS",diagnostics.databaseStatus,databaseDetail)+
         diagnosticItem("GG.deals provider",diagnostics.ggDealsStatus,providerDetail)+
+        diagnosticItem("SEC EDGAR",secEdgarStatus,secEdgarDetail)+
       '</div><div class="diagnostics-meta"><div><span>Last checked</span><strong>'+escapeHtml(checkedAt)+'</strong></div><div><span>Response time</span><strong>'+escapeHtml(latency)+'</strong></div></div>'+
       (state.connectionError?'<div class="notice error diagnostics-error">'+escapeHtml(state.connectionError)+'</div>':'')+
     '</section><section class="settings-card requirements-card"><h2>Connection requirements</h2><div class="settings-list">'+
       settingsItem("Separate backend","The desktop product does not read the GitHub Pages snapshot or ship a private database.")+
       settingsItem("HTTPS and CORS","The backend must allow the Tauri desktop origins. Configure DESKTOP_ALLOWED_ORIGINS if your deployment uses a custom origin.")+
       settingsItem("Provider credentials","GG_DEALS_API_KEY must be configured on the server. It is never included in the desktop bundle or browser storage.")+
+      settingsItem("SEC EDGAR","No API key is needed. The backend must set SEC_EDGAR_USER_AGENT with a monitored contact email.")+
       settingsItem("Public catalogue","The client reads only published records. Protected review and publishing actions remain server-side.")+
     '</div></section></div>';
 }
@@ -478,7 +487,7 @@ function pageContent() {
   return overviewView();
 }
 function render() {
-  const names={overview:"Overview",games:"Games",developers:"Developers",publishers:"Publishers",saved:"Saved records",prices:"Price intelligence",settings:"Connection settings"};
+  const names={overview:"Overview",games:"Games",developers:"Developers",publishers:"Publishers",saved:"Saved records",prices:"Price intelligence",financials:"Financial data",settings:"Connection settings"};
   document.getElementById("current-section").textContent=names[state.view]||"Overview";
   navButtons.forEach(button=>button.classList.toggle("active",button.dataset.view===state.view));
   main.innerHTML=pageContent();
