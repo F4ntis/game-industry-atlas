@@ -74,10 +74,10 @@ pub fn normalize_backend_url(raw: &str) -> Result<String, String> {
         .ok_or_else(|| "The backend address must contain a hostname.".to_owned())?
         .to_ascii_lowercase();
 
-    if parsed.scheme() == "http"
-        && !matches!(host.as_str(), "localhost" | "127.0.0.1" | "::1")
-    {
-        return Err("Use HTTPS for remote backends. HTTP is allowed only for localhost.".to_owned());
+    if parsed.scheme() == "http" && !matches!(host.as_str(), "localhost" | "127.0.0.1" | "::1") {
+        return Err(
+            "Use HTTPS for remote backends. HTTP is allowed only for localhost.".to_owned(),
+        );
     }
 
     parsed.set_path("");
@@ -86,8 +86,8 @@ pub fn normalize_backend_url(raw: &str) -> Result<String, String> {
 
 pub fn health_endpoint(raw_backend_url: &str) -> Result<Url, String> {
     let normalized = normalize_backend_url(raw_backend_url)?;
-    let base = Url::parse(&normalized)
-        .map_err(|_| "The saved backend address is invalid.".to_owned())?;
+    let base =
+        Url::parse(&normalized).map_err(|_| "The saved backend address is invalid.".to_owned())?;
 
     base.join(HEALTH_PATH)
         .map_err(|_| "Could not construct the backend health endpoint.".to_owned())
@@ -124,7 +124,10 @@ pub fn check_health(raw_backend_url: &str) -> Result<HealthResponse, String> {
         status_code.as_u16() == 503 && payload.status.eq_ignore_ascii_case("degraded");
 
     if !status_code.is_success() && !expected_degraded_response {
-        return Err(format!("The backend returned HTTP {}.", status_code.as_u16()));
+        return Err(format!(
+            "The backend returned HTTP {}.",
+            status_code.as_u16()
+        ));
     }
 
     Ok(payload)
@@ -132,7 +135,7 @@ pub fn check_health(raw_backend_url: &str) -> Result<HealthResponse, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{health_endpoint, normalize_backend_url, HealthResponse};
+    use super::{HealthResponse, health_endpoint, normalize_backend_url};
 
     #[test]
     fn normalizes_a_remote_https_origin() {
@@ -174,8 +177,8 @@ mod tests {
 
     #[test]
     fn builds_a_fixed_health_endpoint() {
-        let endpoint = health_endpoint("https://api.example.org/")
-            .expect("health endpoint should be valid");
+        let endpoint =
+            health_endpoint("https://api.example.org/").expect("health endpoint should be valid");
         assert_eq!(
             endpoint.as_str(),
             "https://api.example.org/api/desktop/health"

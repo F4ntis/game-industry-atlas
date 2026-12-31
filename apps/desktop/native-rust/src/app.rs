@@ -1,4 +1,4 @@
-use crate::api::{check_health, normalize_backend_url, HealthResponse};
+use crate::api::{HealthResponse, check_health, normalize_backend_url};
 use crate::config::AppConfig;
 use eframe::egui::{self, Align, Color32, RichText, Stroke, Ui};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -79,9 +79,9 @@ impl AtlasApp {
         let received = match self.health_receiver.as_ref() {
             Some(receiver) => match receiver.try_recv() {
                 Ok(result) => Some(result),
-                Err(TryRecvError::Disconnected) => {
-                    Some(Err("The background connection check stopped unexpectedly.".to_owned()))
-                }
+                Err(TryRecvError::Disconnected) => Some(Err(
+                    "The background connection check stopped unexpectedly.".to_owned(),
+                )),
                 Err(TryRecvError::Empty) => None,
             },
             None => None,
@@ -166,8 +166,18 @@ impl AtlasApp {
                     ui.label(RichText::new("A").size(31.0).strong().color(TEXT));
                 });
                 ui.add_space(2.0);
-                ui.label(RichText::new("GAME INDUSTRY").size(12.0).strong().color(TEXT));
-                ui.label(RichText::new("ATLAS  /  NATIVE DESKTOP").size(9.0).strong().color(MUTED));
+                ui.label(
+                    RichText::new("GAME INDUSTRY")
+                        .size(12.0)
+                        .strong()
+                        .color(TEXT),
+                );
+                ui.label(
+                    RichText::new("ATLAS  /  NATIVE DESKTOP")
+                        .size(9.0)
+                        .strong()
+                        .color(MUTED),
+                );
                 ui.add_space(28.0);
                 ui.label(RichText::new("WORKSPACE").size(10.0).strong().color(MUTED));
                 ui.add_space(8.0);
@@ -198,14 +208,23 @@ impl AtlasApp {
                     .color(MUTED),
                 );
                 ui.add_space(8.0);
-                ui.label(RichText::new("NATIVE RUST PROTOTYPE").size(9.0).strong().color(RED));
+                ui.label(
+                    RichText::new("NATIVE RUST PROTOTYPE")
+                        .size(9.0)
+                        .strong()
+                        .color(RED),
+                );
                 ui.label(RichText::new("MIGRATION / PHASE 1").size(9.0).color(MUTED));
             });
     }
 
     fn navigation_button(&mut self, ui: &mut Ui, view: View, number: &str, label: &str) {
         let active = self.active_view == view;
-        let fill = if active { Color32::from_rgb(56, 32, 38) } else { SIDEBAR };
+        let fill = if active {
+            Color32::from_rgb(56, 32, 38)
+        } else {
+            SIDEBAR
+        };
         let text_color = if active { TEXT } else { MUTED };
         let button = egui::Button::new(
             RichText::new(format!("{number}     {label}"))
@@ -214,10 +233,7 @@ impl AtlasApp {
                 .color(text_color),
         )
         .fill(fill)
-        .stroke(Stroke::new(
-            1.0,
-            if active { RED } else { SIDEBAR },
-        ));
+        .stroke(Stroke::new(1.0, if active { RED } else { SIDEBAR }));
 
         if ui.add_sized([208.0, 38.0], button).clicked() {
             self.active_view = view;
@@ -313,10 +329,12 @@ impl AtlasApp {
 
         Self::section_card(ui, "A focused workspace for the games industry", |ui| {
             ui.label(
-                RichText::new("The native Rust client is being built alongside the current desktop release.")
-                    .size(17.0)
-                    .strong()
-                    .color(TEXT),
+                RichText::new(
+                    "The native Rust client is being built alongside the current desktop release.",
+                )
+                .size(17.0)
+                .strong()
+                .color(TEXT),
             );
             ui.add_space(8.0);
             ui.label(
@@ -336,7 +354,11 @@ impl AtlasApp {
 
         ui.add_space(14.0);
         ui.horizontal_wrapped(|ui| {
-            let api_value = if self.health.is_some() { "RESPONDED" } else { "NOT CHECKED" };
+            let api_value = if self.health.is_some() {
+                "RESPONDED"
+            } else {
+                "NOT CHECKED"
+            };
             let database_value = self
                 .health
                 .as_ref()
@@ -373,7 +395,12 @@ impl AtlasApp {
                 ui.label(RichText::new("01").size(13.0).strong().color(RED));
                 ui.label(RichText::new("Native window and Rust UI shell").color(TEXT));
                 ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(RichText::new("IN PROGRESS").size(10.0).strong().color(AMBER));
+                    ui.label(
+                        RichText::new("IN PROGRESS")
+                            .size(10.0)
+                            .strong()
+                            .color(AMBER),
+                    );
                 });
             });
             ui.separator();
@@ -398,7 +425,12 @@ impl AtlasApp {
         );
 
         Self::section_card(ui, "Backend address", |ui| {
-            ui.label(RichText::new("Backend origin").size(12.0).strong().color(TEXT));
+            ui.label(
+                RichText::new("Backend origin")
+                    .size(12.0)
+                    .strong()
+                    .color(TEXT),
+            );
             ui.add_space(6.0);
             ui.add(
                 egui::TextEdit::singleline(&mut self.backend_draft)
@@ -486,15 +518,27 @@ impl AtlasApp {
                         .color(TEXT),
                 );
                 if let Some(version) = health.database.postgres_version.as_deref() {
-                    ui.label(RichText::new(format!("PostgreSQL: {version}")).size(11.0).color(MUTED));
+                    ui.label(
+                        RichText::new(format!("PostgreSQL: {version}"))
+                            .size(11.0)
+                            .color(MUTED),
+                    );
                 }
                 if let Some(version) = health.database.postgis_version.as_deref() {
-                    ui.label(RichText::new(format!("PostGIS: {version}")).size(11.0).color(MUTED));
+                    ui.label(
+                        RichText::new(format!("PostGIS: {version}"))
+                            .size(11.0)
+                            .color(MUTED),
+                    );
                 }
                 ui.label(
                     RichText::new(format!(
                         "GG.deals: {}",
-                        if health.providers.gg_deals.configured { "configured" } else { "not configured" }
+                        if health.providers.gg_deals.configured {
+                            "configured"
+                        } else {
+                            "not configured"
+                        }
                     ))
                     .size(11.0)
                     .color(MUTED),
@@ -502,13 +546,21 @@ impl AtlasApp {
                 ui.label(
                     RichText::new(format!(
                         "SEC EDGAR: {}",
-                        if health.providers.sec_edgar.configured { "configured" } else { "not configured" }
+                        if health.providers.sec_edgar.configured {
+                            "configured"
+                        } else {
+                            "not configured"
+                        }
                     ))
                     .size(11.0)
                     .color(MUTED),
                 );
             } else {
-                ui.label(RichText::new("No health response has been received yet.").size(11.0).color(MUTED));
+                ui.label(
+                    RichText::new("No health response has been received yet.")
+                        .size(11.0)
+                        .color(MUTED),
+                );
             }
         });
 
@@ -530,12 +582,36 @@ impl AtlasApp {
 
     fn render_migration_placeholder(&self, ui: &mut Ui, view: View) {
         let (eyebrow, title, description) = match view {
-            View::Games => ("CATALOGUE", "Games", "Search, pagination, filters and evidence-backed game profiles."),
-            View::Developers => ("ORGANISATIONS", "Developers", "Developer directory and verified studio profiles."),
-            View::Publishers => ("ORGANISATIONS", "Publishers", "Publisher directory and source-backed organisation profiles."),
-            View::Saved => ("PERSONAL WORKSPACE", "Saved records", "A device-local list of bookmarked games and organisations."),
-            View::Prices => ("MARKET INTELLIGENCE", "Price intelligence", "Official-retail price comparisons and historical low data."),
-            View::Financials => ("FINANCIAL RESEARCH", "Financial data", "Annual public-company financial facts with direct source filings."),
+            View::Games => (
+                "CATALOGUE",
+                "Games",
+                "Search, pagination, filters and evidence-backed game profiles.",
+            ),
+            View::Developers => (
+                "ORGANISATIONS",
+                "Developers",
+                "Developer directory and verified studio profiles.",
+            ),
+            View::Publishers => (
+                "ORGANISATIONS",
+                "Publishers",
+                "Publisher directory and source-backed organisation profiles.",
+            ),
+            View::Saved => (
+                "PERSONAL WORKSPACE",
+                "Saved records",
+                "A device-local list of bookmarked games and organisations.",
+            ),
+            View::Prices => (
+                "MARKET INTELLIGENCE",
+                "Price intelligence",
+                "Official-retail price comparisons and historical low data.",
+            ),
+            View::Financials => (
+                "FINANCIAL RESEARCH",
+                "Financial data",
+                "Annual public-company financial facts with direct source filings.",
+            ),
             View::Overview | View::Settings => ("DESKTOP", "Workspace", "Native desktop module."),
         };
 

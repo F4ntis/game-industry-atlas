@@ -24,8 +24,9 @@ impl AppConfig {
     }
 
     pub fn save(&self) -> Result<(), String> {
-        let path = settings_path()
-            .ok_or_else(|| "The operating system did not provide an application config directory.".to_owned())?;
+        let path = settings_path().ok_or_else(|| {
+            "The operating system did not provide an application config directory.".to_owned()
+        })?;
 
         let parent = path
             .parent()
