@@ -3072,11 +3072,10 @@ mod tests {
 
     #[test]
     fn csv_export_quotes_cells_and_neutralizes_formula_prefixes() {
-
-        assert_eq!(csv_cell("Example, Game"), "\\"Example, Game\\"");
-        assert_eq!(csv_cell("  =1+1"), "\\"'  =1+1\\"");
-        assert_eq!(csv_cell("Name \\"Quoted\\""), "\\"Name \\"\\"Quoted\\"\\"\\"");
-        assert_eq!(csv_cell("Line one\\nLine two"), "\\"Line one Line two\\"");
+        assert_eq!(csv_cell("Example, Game"), r#""Example, Game""#);
+        assert_eq!(csv_cell("  =1+1"), r#"'  =1+1""#);
+        assert_eq!(csv_cell("Name \"Quoted\""), r#""Name ""Quoted""""#);
+        assert_eq!(csv_cell("Line one\nLine two"), r#""Line one Line two""#);
     }
 
     #[test]
