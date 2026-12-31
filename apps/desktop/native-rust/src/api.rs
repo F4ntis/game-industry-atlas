@@ -973,6 +973,49 @@ mod tests {
     }
 
     #[test]
+    fn backend_client_does_not_follow_redirects_to_another_origin() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        use std::thread;
+        use std::time::Duration;
+
+        let listener = TcpListener::bind("127.0.0.1:0").expect("local test server should bind");
+        let address = listener.local_addr().expect("local server address");
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("client should connect");
+            stream
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .expect("read timeout should be configured");
+            let mut request = [0_u8; 1024];
+            let _ = stream.read(&mut request);
+
+            let response_body = br#"{"message":"redirect intentionally blocked"}"#;
+            write!(
+                stream,
+                "HTTP/1.1 302 Found\r\nLocation: https://example.org/\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                response_body.len()
+            )
+            .expect("redirect headers should write");
+            stream
+                .write_all(response_body)
+                .expect("redirect body should write");
+        });
+
+        let client = ApiClient::new(&format!("http://{address}"))
+            .expect("localhost backend should be accepted");
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime should build");
+        let error = runtime
+            .block_on(client.check_health())
+            .expect_err("redirect response must not be followed");
+
+        server.join().expect("local test server should finish");
+        assert!(error.contains("redirect intentionally blocked"));
+    }
+
+    #[test]
     fn parses_sec_financial_response_and_preserves_reported_numeric_value() {
         let response: super::SecFinancialEnvelope = serde_json::from_str(
             r#"{
