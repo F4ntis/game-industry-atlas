@@ -1,4 +1,4 @@
-import { buildBackendDiagnostics, buildCatalogueParams, buildCsv, buildPriceLookupParams, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, normalizeSavedRecords, safeExternalUrl, safeGgDealsUrl, toggleSavedRecord } from "./core.js";
+import { buildBackendDiagnostics, buildCatalogueParams, buildCsv, buildPriceLookupParams, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, normalizePagination, normalizeSavedRecords, safeExternalUrl, safeGgDealsUrl, toggleSavedRecord } from "./core.js";
 
 const STORAGE_KEY = "gia.desktop.backendUrl";
 const SAVED_RECORDS_KEY = "gia.desktop.savedRecords.v1";
@@ -268,14 +268,15 @@ async function compareSelectedPrices() {
 }
 
 function renderPager(pagination) {
-  if (!pagination || pagination.totalPages <= 1) return "";
-  const first = pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.pageSize + 1;
-  const last = Math.min(pagination.page * pagination.pageSize, pagination.total);
-  return '<div class="pager"><span>Showing ' + first + '–' + last + ' of ' + pagination.total + '</span>' +
-    '<div class="pager-actions"><button class="button subtle" type="button" data-page="' + (pagination.page - 1) +
-    '"' + (pagination.page <= 1 ? ' disabled' : '') + '>Previous</button><span>Page ' + pagination.page +
-    ' of ' + pagination.totalPages + '</span><button class="button subtle" type="button" data-page="' +
-    (pagination.page + 1) + '"' + (pagination.page >= pagination.totalPages ? ' disabled' : '') +
+  const safe=normalizePagination(pagination);
+  if (!safe || safe.totalPages <= 1) return "";
+  const first = safe.total === 0 ? 0 : (safe.page - 1) * safe.pageSize + 1;
+  const last = Math.min(safe.page * safe.pageSize, safe.total);
+  return '<div class="pager"><span>Showing ' + first + '–' + last + ' of ' + safe.total + '</span>' +
+    '<div class="pager-actions"><button class="button subtle" type="button" data-page="' + (safe.page - 1) +
+    '"' + (safe.page <= 1 ? ' disabled' : '') + '>Previous</button><span>Page ' + safe.page +
+    ' of ' + safe.totalPages + '</span><button class="button subtle" type="button" data-page="' +
+    (safe.page + 1) + '"' + (safe.page >= safe.totalPages ? ' disabled' : '') +
     '>Next</button></div></div>';
 }
 
