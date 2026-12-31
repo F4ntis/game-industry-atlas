@@ -3,6 +3,7 @@
 
   const APP = document.querySelector("#app");
   const DATA_URL = "./data/snapshot.json";
+  const SNAPSHOT_MAX_BYTES = 10 * 1024 * 1024;
   const MAP_STYLE = "https://tiles.openfreemap.org/styles/dark";
   const REPO_URL = "https://github.com/F4ntis/game-industry-atlas";
   const ABOUT_URL = "./about.html";
@@ -770,6 +771,52 @@
     }
   }
 
+  async function readBoundedSnapshotJson(response) {
+    const declaredLength = response.headers.get("content-length");
+    if (
+      declaredLength &&
+      /^\d+$/.test(declaredLength.trim()) &&
+      Number(declaredLength.trim()) > SNAPSHOT_MAX_BYTES
+    ) {
+      throw new Error("The public data snapshot exceeds the 10 MiB safety limit.");
+    }
+
+    if (!response.body?.getReader) {
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength > SNAPSHOT_MAX_BYTES) {
+        throw new Error("The public data snapshot exceeds the 10 MiB safety limit.");
+      }
+      return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    }
+
+    const streamReader = response.body.getReader();
+    const chunks = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await streamReader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > SNAPSHOT_MAX_BYTES) {
+          try { await streamReader.cancel(); } catch {}
+          throw new Error("The public data snapshot exceeds the 10 MiB safety limit.");
+        }
+        chunks.push(value);
+      }
+
+      const bytes = new Uint8Array(totalBytes);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    } catch (error) {
+      try { await streamReader.cancel(); } catch {}
+      throw error;
+    }
+  }
+
   async function loadSnapshot() {
     try {
       const response = await fetch(DATA_URL, {
@@ -777,12 +824,7 @@
         headers: { Accept: "application/json" }
       });
       if (!response.ok) throw new Error(`Snapshot request failed (HTTP ${response.status}).`);
-      const declaredLength = response.headers.get("content-length");
-      if (declaredLength && /^\\d+$/.test(declaredLength.trim()) &&
-          Number(declaredLength.trim()) > 10 * 1024 * 1024) {
-        throw new Error("The public data snapshot exceeds the 10 MiB safety limit.");
-      }
-      const data = await response.json();
+      const data = await readBoundedSnapshotJson(response);
       const requiredArrays = [
         "organizations", "games", "countries", "cities",
         "mapLocations", "sources", "activity"
@@ -795,7 +837,7 @@
         requiredArrays.some((key) => !Array.isArray(data[key])) ||
         (data.mode === "published" &&
           (typeof data.generatedAt !== "string" ||
-            !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(data.generatedAt) ||
+            !(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(data.generatedAt)) ||
             Number.isNaN(Date.parse(data.generatedAt))))
       ) {
         throw new Error("The public data snapshot does not match schema version 1.");

@@ -234,7 +234,7 @@ def main() -> int:
             if data.get("mode") == "published":
                 generated_at = data.get("generatedAt")
                 if not isinstance(generated_at, str) or not re.fullmatch(
-                    r"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z",
+                    r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z",
                     generated_at,
                 ):
                     fail("site/data/snapshot.json: published snapshots require an ISO-8601 UTC generatedAt")

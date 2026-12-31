@@ -309,3 +309,9 @@ test("oversized snapshot Content-Length is rejected before caching", async () =>
   assert.equal(await result.text(), JSON.stringify(validSnapshot));
   assert.equal(worker.calls.cachePut.includes(snapshotUrl), false);
 });
+
+test("the browser snapshot loader uses a streaming byte limit before JSON parsing", () => {
+  assert.match(appSource, /function readBoundedSnapshotJson\\(response\\)/);
+  assert.match(appSource, /totalBytes > SNAPSHOT_MAX_BYTES/);
+  assert.match(appSource, /new TextDecoder\\("utf-8", \\{ fatal: true \\}\\)/);
+});
