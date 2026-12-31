@@ -6,6 +6,10 @@ authors = ["F4ntis"]
 edition = "2024"
 rust-version = "1.95"
 publish = false
+build = "build.rs"
+
+[build-dependencies]
+winres = "0.1.3"
 
 [dependencies]
 directories = "6.0"

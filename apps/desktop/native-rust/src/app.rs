@@ -295,6 +295,7 @@ fn search_repaint_delay(deadline: Option<Instant>, now: Instant) -> Option<Durat
 }
 
 pub struct AtlasApp {
+    brand_texture: egui::TextureHandle,
     config: AppConfig,
     backend_draft: String,
     active_view: View,
@@ -382,6 +383,17 @@ impl AtlasApp {
         visuals.widgets.active.bg_fill = RED;
         creation_context.egui_ctx.set_visuals(visuals);
 
+        let brand_icon_rgba = crate::brand_icon::render_rgba(256);
+        let brand_image = egui::ColorImage::from_rgba_unmultiplied(
+            [256, 256],
+            &brand_icon_rgba,
+        );
+        let brand_texture = creation_context.egui_ctx.load_texture(
+            "gia-native-brand-icon",
+            brand_image,
+            egui::TextureOptions::LINEAR,
+        );
+
         let backend_draft = config.backend_url.clone();
         let saved_backend_url = !config.backend_url.trim().is_empty();
         let runtime = Builder::new_multi_thread()
@@ -403,6 +415,7 @@ impl AtlasApp {
             };
 
         let mut app = Self {
+            brand_texture,
             config,
             backend_draft,
             active_view: View::Overview,
@@ -1216,23 +1229,27 @@ impl AtlasApp {
             .show(ui, |ui| {
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("G").size(31.0).strong().color(TEXT));
-                    ui.label(RichText::new("/").size(31.0).strong().color(RED));
-                    ui.label(RichText::new("A").size(31.0).strong().color(TEXT));
+                    ui.add(
+                        egui::Image::new(&self.brand_texture)
+                            .fit_to_exact_size(egui::vec2(48.0, 48.0)),
+                    );
+                    ui.add_space(4.0);
+                    ui.vertical(|ui| {
+                        ui.add_space(6.0);
+                        ui.label(
+                            RichText::new("GAME INDUSTRY")
+                                .size(12.0)
+                                .strong()
+                                .color(TEXT),
+                        );
+                        ui.label(
+                            RichText::new("ATLAS  /  NATIVE DESKTOP")
+                                .size(9.0)
+                                .strong()
+                                .color(MUTED),
+                        );
+                    });
                 });
-                ui.add_space(2.0);
-                ui.label(
-                    RichText::new("GAME INDUSTRY")
-                        .size(12.0)
-                        .strong()
-                        .color(TEXT),
-                );
-                ui.label(
-                    RichText::new("ATLAS  /  NATIVE DESKTOP")
-                        .size(9.0)
-                        .strong()
-                        .color(MUTED),
-                );
                 ui.add_space(28.0);
                 ui.label(RichText::new("WORKSPACE").size(10.0).strong().color(MUTED));
                 ui.add_space(8.0);
