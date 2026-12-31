@@ -64,9 +64,20 @@ function toIso(value: Date | null): string | null {
   return value instanceof Date && !Number.isNaN(value.getTime()) ? value.toISOString() : null;
 }
 
-function toDateOnly(value: Date | string | null): string | null {
+export function normalizeDateOnly(value: Date | string | null): string | null {
   if (value === null) return null;
-  if (typeof value === "string") return /^\\d{4}-\\d{2}-\\d{2}/.test(value) ? value.slice(0, 10) : null;
+
+  if (typeof value === "string") {
+    const match = /^(\d{4}-\d{2}-\d{2})(?:T.*)?$/.exec(value);
+    if (!match) return null;
+
+    const dateOnly = match[1];
+    const parsed = new Date(`${dateOnly}T00:00:00.000Z`);
+    return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== dateOnly
+      ? null
+      : dateOnly;
+  }
+
   return value instanceof Date && !Number.isNaN(value.getTime())
     ? value.toISOString().slice(0, 10)
     : null;
@@ -812,7 +823,7 @@ export async function listPublishedNews(
     sourceName: row.source_name,
     sourceUrl: safePublicUrl(row.source_url) ?? row.source_url,
     publishedAt: toIso(row.source_published_at),
-    eventDate: toDateOnly(row.event_date),
+    eventDate: normalizeDateOnly(row.event_date),
     detectedAt: row.detected_at.toISOString(),
     relatedGame: row.related_game,
   })), count.rows[0]?.total, pagination.page, pagination.pageSize);
@@ -863,8 +874,8 @@ export async function listPublishedReports(
     id: row.id,
     reportKey: row.report_key,
     title: row.title,
-    periodStart: toDateOnly(row.period_start) ?? "",
-    periodEnd: toDateOnly(row.period_end) ?? "",
+    periodStart: normalizeDateOnly(row.period_start) ?? "",
+    periodEnd: normalizeDateOnly(row.period_end) ?? "",
     dataCutoffAt: row.data_cutoff_at.toISOString(),
     methodologyVersion: row.methodology_version,
     executiveSummary: row.executive_summary,
@@ -931,7 +942,7 @@ export async function listGameReleaseCalendar(
     gameTitle: row.game_title,
     platformName: row.platform_name,
     countryName: row.country_name,
-    releaseDate: toDateOnly(row.release_date),
+    releaseDate: normalizeDateOnly(row.release_date),
     datePrecision: row.date_precision,
     releaseStatus: row.release_status,
     editionName: row.edition_name,
@@ -1016,7 +1027,7 @@ export async function listFranchises(
     franchiseKind: row.franchise_kind,
     gameCount: Number(row.game_count),
     relationKinds: row.relation_kinds ? row.relation_kinds.split(", ") : [],
-    firstReleaseDate: toDateOnly(row.first_release),
-    latestReleaseDate: toDateOnly(row.latest_release),
+    firstReleaseDate: normalizeDateOnly(row.first_release),
+    latestReleaseDate: normalizeDateOnly(row.latest_release),
   })), count.rows[0]?.total, pagination.page, pagination.pageSize);
 }

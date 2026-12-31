@@ -43,6 +43,7 @@ jobs:
           npm run wikidata:test
           npm run official-sites:test
           npm run web:test
+          npm run unit-test --workspace @gia/database
       - name: Lint
         run: npm run lint
       - name: Typecheck web and database workspaces
