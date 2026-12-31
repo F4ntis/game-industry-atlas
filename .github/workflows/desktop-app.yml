@@ -74,6 +74,19 @@ jobs:
         run: cargo test --manifest-path apps/desktop/native-rust/Cargo.toml --locked
       - name: Lint native Rust desktop client
         run: cargo clippy --manifest-path apps/desktop/native-rust/Cargo.toml --all-targets --locked -- -D warnings
+      - name: Capture native Rust Clippy report
+        if: always()
+        run: |
+          cargo clippy --manifest-path apps/desktop/native-rust/Cargo.toml --all-targets --locked -- -D warnings 2>&1 | Tee-Object -FilePath native-rust-clippy.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload native Rust Clippy report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: native-rust-clippy-report
+          path: native-rust-clippy.log
+          if-no-files-found: warn
+          retention-days: 2
       - name: Build native Rust desktop client
         run: cargo build --manifest-path apps/desktop/native-rust/Cargo.toml --release --locked
       - name: Build NSIS installer
