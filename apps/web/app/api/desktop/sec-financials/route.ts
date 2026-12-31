@@ -13,7 +13,9 @@ function respond(request: Request, body: unknown, status = 200, extraHeaders: Re
   return withDesktopCors(request, Response.json(body, {
     status,
     headers: {
-      "Cache-Control": "public, max-age=300, stale-while-revalidate=3600",
+      "Cache-Control": status === 200
+        ? "public, max-age=300, stale-while-revalidate=3600"
+        : "no-store",
       ...extraHeaders,
     },
   }));
