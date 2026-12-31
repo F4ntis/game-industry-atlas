@@ -242,6 +242,40 @@ test("a failed app-shell resource rejects the update and keeps the previous work
   assert.equal(worker.records.has(scopeUrl + "__gia_precache_complete__"), false);
 });
 
+test("a Cache Storage quota failure rejects the new worker before takeover", async () => {
+  const snapshot = {
+    schemaVersion: 1,
+    generatedAt: null,
+    mode: "static-preview",
+    organizations: [],
+    games: [],
+    countries: [],
+    cities: [],
+    mapLocations: [],
+    sources: [],
+    activity: [],
+  };
+  const worker = createWorker({
+    cachePutFails: true,
+    fetchImpl: async (input) => {
+      const url = typeof input === "string" ? input : input.url;
+      return url.endsWith("/data/snapshot.json")
+        ? new Response(JSON.stringify(snapshot), { status: 200 })
+        : new Response("asset", { status: 200 });
+    },
+  });
+  let installPromise;
+  worker.handlers.get("install")({
+    waitUntil(promise) {
+      installPromise = Promise.resolve(promise);
+    },
+  });
+
+  await assert.rejects(installPromise, /app shell could not be cached completely/);
+  assert.equal(worker.records.has(scopeUrl + "__gia_precache_complete__"), false);
+  assert.equal(worker.calls.skipWaiting, 0);
+});
+
 test("activation removes only obsolete GAME INDUSTRY ATLAS caches after a successful precache", async () => {
   const markerUrl = scopeUrl + "__gia_precache_complete__";
   const worker = createWorker({
