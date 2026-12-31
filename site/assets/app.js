@@ -369,10 +369,15 @@
     return [longitude, latitude];
   }
 
+  function hasMapAttribution(location) {
+    if (location?.attributionRequired === false) return true;
+    return typeof location?.sourceAttribution === "string" && location.sourceAttribution.trim().length > 0;
+  }
+
   function publicLocationCount(role = "all") {
     return (snapshot.mapLocations || []).filter((location) => {
       if (role !== "all" && !(Array.isArray(location.roles) && location.roles.includes(role))) return false;
-      return publicCoordinates(location) !== null;
+      return publicCoordinates(location) !== null && hasMapAttribution(location);
     }).length;
   }
 
@@ -688,17 +693,18 @@
           type: "FeatureCollection",
           features: locations.flatMap((location) => {
             const coordinates = publicCoordinates(location);
-            if (!coordinates) return [];
+            if (!coordinates || !hasMapAttribution(location)) return [];
             return [{
               type: "Feature",
               geometry: { type: "Point", coordinates },
               properties: {
                 id: location.id || "",
-                name: location.displayName || "Organization",
-                city: location.cityName || "",
-                country: location.countryName || location.countryCode || "",
+                name: typeof location.displayName === "string" ? location.displayName : "Organization",
+                city: typeof location.cityName === "string" ? location.cityName : "",
+                country: typeof location.countryName === "string" ? location.countryName : (typeof location.countryCode === "string" ? location.countryCode : ""),
                 roles: Array.isArray(location.roles) ? location.roles.filter((item) => typeof item === "string").join(" · ") : "",
-                source: location.sourceName || ""
+                source: typeof location.sourceName === "string" ? location.sourceName : "",
+                sourceAttribution: typeof location.sourceAttribution === "string" ? location.sourceAttribution : ""
               }
             }];
           })
@@ -761,7 +767,14 @@
           title.textContent = properties.name || "Organization";
           const detail = document.createElement("p");
           detail.textContent = [properties.city, properties.country].filter(Boolean).join(", ") || "Location not disclosed";
-          popup.append(title, detail);
+          const source = document.createElement("p");
+          source.textContent = properties.source ? `Source: ${properties.source}` : "Source not disclosed";
+          popup.append(title, detail, source);
+          if (properties.sourceAttribution) {
+            const attribution = document.createElement("small");
+            attribution.textContent = properties.sourceAttribution;
+            popup.append(attribution);
+          }
           new window.maplibregl.Popup({ offset: 13, maxWidth: "260px" }).setLngLat(coords).setDOMContent(popup).addTo(map);
         });
         map.on("mouseenter", "gia-clusters", () => map.getCanvas().style.cursor = "pointer");
