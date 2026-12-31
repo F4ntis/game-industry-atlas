@@ -119,7 +119,10 @@ fn csv_cell(value: &str) -> String {
         })
         .collect::<String>();
     if matches!(
-        normalized.trim_start().chars().next(),
+        normalized
+            .trim_start_matches(|character: char| character.is_whitespace() || character == '\u{feff}')
+            .chars()
+            .next(),
         Some('=' | '+' | '-' | '@')
     ) {
         normalized.insert(0, '\'');
@@ -3291,7 +3294,11 @@ mod tests {
     #[test]
     fn csv_export_quotes_cells_and_neutralizes_formula_prefixes() {
         assert_eq!(csv_cell("Example, Game"), r#""Example, Game""#);
-        assert_eq!(csv_cell("  =1+1"), r#"'  =1+1""#);
+        assert_eq!(csv_cell("  =1+1"), r#""'  =1+1""#);
+        assert_eq!(csv_cell("\u{feff}=1+1"), r#""'\u{feff}=1+1""#);
+        assert_eq!(csv_cell("+SUM(A1:A2)"), r#""'+SUM(A1:A2)""#);
+        assert_eq!(csv_cell("-1+1"), r#""'-1+1""#);
+        assert_eq!(csv_cell("@SUM(A1)"), r#""'@SUM(A1)""#);
         assert_eq!(csv_cell("Name \"Quoted\""), r#""Name ""Quoted""""#);
         assert_eq!(csv_cell("Line one\nLine two"), r#""Line one Line two""#);
     }
