@@ -245,7 +245,7 @@
     { name: "Market data", category: "Listed companies and financial observations", status: "review_required", rights: "Commercial use and redistribution must be confirmed" }
   ];
 
-  let snapshot = { organizations: [], games: [], countries: [], cities: [], mapLocations: [], sources: defaultSources, activity: [] };
+  let snapshot = { schemaVersion: null, mode: "loading", generatedAt: null, organizations: [], games: [], countries: [], cities: [], mapLocations: [], sources: defaultSources, activity: [] };
   let snapshotStatus = "loading";
   let mapInstance = null;
 
@@ -396,9 +396,11 @@
     const games = snapshot.games?.length ?? 0;
     const countries = snapshot.countries?.length ?? 0;
     const sourcesActive = (snapshot.sources || []).filter((source) => source.status === "active").length;
-    const snapshotBadge = snapshotStatus === "available"
-      ? '<span class="chip"><span class="chip-dot"></span> Static snapshot ready</span>'
-      : '<span class="chip warning"><span class="chip-dot"></span> Snapshot unavailable</span>';
+    const snapshotBadge = snapshotStatus === "available" && snapshot.mode === "published" && typeof snapshot.generatedAt === "string"
+      ? `<span class="chip"><span class="chip-dot"></span><time datetime="${escapeHtml(snapshot.generatedAt)}" title="UTC: ${escapeHtml(snapshot.generatedAt)}">Updated ${escapeHtml(new Date(snapshot.generatedAt).toLocaleString())} (local)</time></span>`
+      : snapshotStatus === "available"
+        ? '<span class="chip warning"><span class="chip-dot"></span> Static preview · no published timestamp</span>'
+        : '<span class="chip warning"><span class="chip-dot"></span> Snapshot unavailable</span>';
     return `
       <div class="page-stack">
         ${pageHeader("GLOBAL GAMING INDUSTRY", "Industry overview", "A connected view of the companies, games, markets and people behind the global gaming industry.", snapshotBadge + '<span class="chip warning"><span class="chip-dot"></span> No live API</span>')}
@@ -876,6 +878,7 @@
       snapshot = {
         schemaVersion: data.schemaVersion,
         mode: data.mode,
+        generatedAt: data.mode === "published" ? data.generatedAt : null,
         organizations: data.organizations,
         games: data.games,
         countries: data.countries,
@@ -889,6 +892,7 @@
       snapshot = {
         schemaVersion: null,
         mode: "unavailable",
+        generatedAt: null,
         organizations: [],
         games: [],
         countries: [],
