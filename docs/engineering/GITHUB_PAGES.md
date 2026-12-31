@@ -65,7 +65,7 @@ The contract requires:
 - generatedAt: null or a valid timestamp for static-preview; a UTC ISO-8601 timestamp is mandatory for published;
 - an uncompressed size no larger than 10 MiB.
 
-The overview displays the validated `generatedAt` timestamp in the visitor's local time only for a published snapshot; the original UTC timestamp remains available in the time element's title. A static preview is labelled as unpublished, and a failed snapshot load is labelled unavailable. No static snapshot is described as live.
+The overview displays the validated `generatedAt` timestamp in the visitor's local time only for a published snapshot; the original UTC timestamp remains available in the time element's title. A published snapshot is labelled stale after 90 minutes without a new export. A timestamp more than five minutes in the future is flagged as a clock mismatch, not reported as fresh. The page schedules a single rerender at the next freshness transition while it remains open. A static preview is labelled as unpublished, and a failed snapshot load is labelled unavailable. No static snapshot is described as live.
 
 The browser loader and Service Worker validate the mode, schema and required arrays. The Service Worker streams and validates the snapshot before placing it in Cache Storage; an invalid HTTP 200, unsupported schema, malformed JSON or oversized payload does not replace the last known-good cached copy. The static-site validator enforces the same mode and size contract. The browser also validates coordinates and required source attribution before map rendering and uses text-only DOM popups for source names and attribution. Directory CSV export neutralizes formula-leading cells after optional whitespace/BOM and escapes CSV quotes.
 
