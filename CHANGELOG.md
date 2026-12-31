@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] - 2026-12-30
+## [Unreleased] - 2026-12-31
 
 ### Added
 - Added a dedicated Tauri desktop workspace that connects to the separately hosted GIA API instead of packaging the GitHub Pages snapshot.
@@ -13,7 +13,7 @@
 - Added multi-game official-retail price comparison for up to 10 selected titles in one provider request, retaining selections across catalogue pages.
 - Added a market selector for all supported GG.deals regions, plus a clear-selection action for batch comparisons.
 - Added CSV export for price comparisons with quoted cells and spreadsheet formula-prefix neutralization.
-- Bumped the Windows desktop application metadata and displayed version to 0.3.0 for the expanded desktop feature set.
+- Bumped the Windows desktop application metadata and displayed version to 0.4.0 for backend diagnostics and the expanded desktop workspace.
 - Added guards against stale API responses and retry actions for failed catalogue, profile and price requests.
 - Added a backend diagnostics panel with API latency, last-check timestamp, PostgreSQL/PostGIS status and GG.deals configuration status.
 - Added a device-local Saved records workspace for games, developers and publishers, with profile actions and validated, bounded local storage.
