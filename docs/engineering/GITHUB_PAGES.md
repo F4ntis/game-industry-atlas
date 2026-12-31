@@ -32,6 +32,8 @@ The following features work in the Pages build:
 
 The current snapshot intentionally contains empty organization, game, country, city and map-location arrays. The PostgreSQL database has not yet been populated with reviewed catalogue records. The website displays explicit empty states rather than fabricated records. Search can still find the available modules; record search and CSV export become useful when reviewed records are published into the snapshot.
 
+The planned backend export, module mapping, rights/attribution requirements, versioned schema, last-known-good retention and 30-minute workflow are specified in [Public snapshot export](PUBLIC_SNAPSHOT_EXPORT.md). These are implementation requirements, not a claim that the scheduled exporter is already deployed.
+
 GitHub Pages cannot run the Next.js Node.js server, dynamic API routes, PostgreSQL/PostGIS queries or background workers. Consequently, the Pages build cannot provide live database writes, real-time API results, automated ingestion or the server-backed directory APIs. Those remain in the canonical application and require separate hosting.
 
 The full server-backed application still consists of:
