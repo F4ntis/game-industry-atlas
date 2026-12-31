@@ -319,14 +319,20 @@ function savedView() {
   const rows=state.savedRecords.map(record=>{
     const kindLabel=record.kind==="games"?"GAME":record.kind==="developers"?"DEVELOPER":"PUBLISHER";
     const savedAt=record.savedAt?new Date(record.savedAt).toLocaleDateString("en-GB"):"Date unavailable";
-    return '<article class="saved-record"><div class="saved-record-copy"><span>'+kindLabel+'</span><strong>'+escapeHtml(record.label)+'</strong><small>Saved '+escapeHtml(savedAt)+'</small></div><div class="saved-record-actions"><button class="button subtle" type="button" data-profile-kind="'+escapeHtml(record.kind)+'" data-profile-id="'+escapeHtml(record.identifier)+'">Open profile</button><button class="button subtle" type="button" data-action="remove-saved-record" data-saved-kind="'+escapeHtml(record.kind)+'" data-saved-id="'+escapeHtml(record.identifier)+'">Remove</button></div></article>';
+    const openButton=state.backendUrl
+      ? '<button class="button subtle" type="button" data-profile-kind="'+escapeHtml(record.kind)+'" data-profile-id="'+escapeHtml(record.identifier)+'">Open profile</button>'
+      : '<button class="button subtle" type="button" disabled title="Connect to the backend to open live profiles">Backend required</button>';
+    return '<article class="saved-record"><div class="saved-record-copy"><span>'+kindLabel+'</span><strong>'+escapeHtml(record.label)+'</strong><small>Saved '+escapeHtml(savedAt)+'</small></div><div class="saved-record-actions">'+openButton+'<button class="button subtle" type="button" data-action="remove-saved-record" data-saved-kind="'+escapeHtml(record.kind)+'" data-saved-id="'+escapeHtml(record.identifier)+'">Remove</button></div></article>';
   }).join("");
   const content=rows
     ? '<section class="saved-record-list">'+rows+'</section>'
     : '<section class="panel">'+emptyState("No saved records yet","Save a game, developer or publisher from its profile. Your list stays on this device and is not sent to the backend.")+'</section>';
+  const offlineNote=!state.backendUrl
+    ? '<div class="notice">Saved records are available offline. Connect to the GIA backend in Connection settings to open their live profiles.</div>'
+    : "";
   return heading("PERSONAL WORKSPACE","Saved records","A personal, device-local shortlist of games, developers and publishers")+
     '<div class="saved-record-summary"><strong>'+state.savedRecords.length+' saved '+(state.savedRecords.length===1?"record":"records")+'</strong><span>Stored locally on this device · not synchronized to the backend</span></div>'+
-    content+'<div id="profile-result" aria-live="polite"></div>';
+    offlineNote+content+'<div id="profile-result" aria-live="polite"></div>';
 }
 
 function settingsItem(title,detail) {
@@ -345,10 +351,10 @@ function diagnosticItem(title,status,detail) {
 function settingsView() {
   const diagnostics=buildBackendDiagnostics(state.health);
   const apiStatus=state.healthChecking?"checking":
+    state.connectionError?"unavailable":
     !state.backendUrl?"not_configured":
-    state.health?diagnostics.apiStatus:
-    state.connectionError?"unavailable":"unknown";
-  const apiDetail=(state.backendUrl||"No backend address has been saved.")+
+    state.health?diagnostics.apiStatus:"unknown";
+  const apiDetail=(state.backendUrlDraft||state.backendUrl||"No backend address has been saved.")+
     (state.healthStatusCode?" · HTTP "+state.healthStatusCode:"");
   const databaseDetail=diagnostics.databaseStatus==="connected"
     ? [state.health?.database?.postgresVersion,state.health?.database?.postgisVersion].filter(Boolean).join(" · ")||"PostgreSQL and PostGIS are responding."
