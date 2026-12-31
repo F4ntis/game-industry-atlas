@@ -49,9 +49,11 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     if (error instanceof SecEdgarError) {
-      const headers = error.retryAfterSeconds
-        ? { "Retry-After": String(error.retryAfterSeconds), "Cache-Control": "no-store" }
-        : {};
+      const headers: Record<string, string> = {};
+      if (error.retryAfterSeconds !== null) {
+        headers["Retry-After"] = String(error.retryAfterSeconds);
+        headers["Cache-Control"] = "no-store";
+      }
       return respond(request, { error: error.code, message: error.message }, error.status, headers);
     }
     return respond(request, {
