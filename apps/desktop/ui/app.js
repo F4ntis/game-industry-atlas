@@ -457,6 +457,19 @@ async function checkConnection() {
   }
 }
 
+
+
+function markConnectionInputError(error) {
+  requestGates.connection.invalidate();
+  state.health=null;
+  state.connectionError=error?.message||"Invalid backend address.";
+  state.healthCheckedAt=null;
+  state.healthLatencyMs=null;
+  state.healthStatusCode=null;
+  state.healthChecking=false;
+  setConnectionStatus("offline","Connection failed","Check backend settings");
+}
+
 async function fetchCatalogue(kind,query,page=1,filters=state.filters) {
   const params=buildCatalogueParams(kind,query,page,filters);
   return apiRequest("/api/desktop/catalogue?"+params.toString());
@@ -694,7 +707,8 @@ async function connectFromSettings() {
     if (ok) { await loadOverviewData(); state.view="overview"; render(); }
     else render();
   } catch(error) {
-    state.connectionError=error.message; render();
+    markConnectionInputError(error);
+    render();
   }
 }
 
@@ -774,12 +788,7 @@ document.addEventListener("click",async event=>{
         render();
         await pending;
       } catch(error) {
-        state.health=null;
-        state.connectionError=error.message||"Invalid backend address.";
-        state.healthCheckedAt=null;
-        state.healthLatencyMs=null;
-        state.healthStatusCode=null;
-        setConnectionStatus("offline","Connection failed","Check backend settings");
+        markConnectionInputError(error);
       }
       render();
     }
@@ -795,14 +804,10 @@ document.addEventListener("click",async event=>{
           ? '<div class="notice success">Backend responded successfully. Save the address to keep this connection.</div>'
           : '<div class="notice error">'+escapeHtml(state.connectionError||"Connection failed.")+'</div>';
       } catch(error) {
-        state.connectionError=error.message||"Invalid backend address.";
-        state.health=null;
-        state.healthCheckedAt=null;
-        state.healthLatencyMs=null;
-        state.healthStatusCode=null;
+        markConnectionInputError(error);
         render();
         const target=document.getElementById("settings-message");
-        if (target) target.innerHTML='<div class="notice error">'+escapeHtml(error.message)+'</div>';
+        if (target) target.innerHTML='<div class="notice error">'+escapeHtml(error.message||"Invalid backend address.")+'</div>';
       }
     }
   }
