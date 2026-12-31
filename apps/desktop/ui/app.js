@@ -419,7 +419,7 @@ async function checkConnection() {
   if (!backendUrl) {
     state.health=null;
     state.connectionError="No backend address has been saved.";
-    state.healthCheckedAt=new Date().toISOString();
+    state.healthCheckedAt=null;
     state.healthLatencyMs=null;
     state.healthChecking=false;
     setConnectionStatus("offline","Not connected","Configure API address");
@@ -769,7 +769,7 @@ document.addEventListener("click",async event=>{
       } catch(error) {
         state.health=null;
         state.connectionError=error.message||"Invalid backend address.";
-        state.healthCheckedAt=new Date().toISOString();
+        state.healthCheckedAt=null;
         state.healthLatencyMs=null;
         state.healthStatusCode=null;
         setConnectionStatus("offline","Connection failed","Check backend settings");
@@ -790,7 +790,7 @@ document.addEventListener("click",async event=>{
       } catch(error) {
         state.connectionError=error.message||"Invalid backend address.";
         state.health=null;
-        state.healthCheckedAt=new Date().toISOString();
+        state.healthCheckedAt=null;
         state.healthLatencyMs=null;
         state.healthStatusCode=null;
         render();
