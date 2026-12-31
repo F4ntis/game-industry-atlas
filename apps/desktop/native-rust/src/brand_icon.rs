@@ -344,7 +344,10 @@ mod tests {
         assert_eq!(&rgba[center..center + 4], &[9, 9, 11, 255]);
 
         let (pixels, remainder) = rgba.as_chunks::<4>();
-        assert!(remainder.is_empty(), "RGBA data must contain complete pixels");
+        assert!(
+            remainder.is_empty(),
+            "RGBA data must contain complete pixels"
+        );
         let red_pixels = pixels
             .iter()
             .filter(|pixel| pixel[0] == 239 && pixel[1] == 68 && pixel[2] == 68)
