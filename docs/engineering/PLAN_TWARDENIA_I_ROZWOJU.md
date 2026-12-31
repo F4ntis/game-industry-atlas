@@ -1,9 +1,10 @@
 # GAME INDUSTRY ATLAS — nadrzędny plan techniczny, hardening i wydania
 
-**Wersja dokumentu:** 1.0  
+**Wersja dokumentu:** 1.1  
 **Stan audytu:** 31 grudnia 2026 r.  
 **Zakres:** publiczna strona GitHub Pages/PWA, aplikacja Windows Tauri (obecne wydanie), równoległy klient natywny Rust, Next.js API, PostgreSQL/PostGIS, worker, CI/CD i dokumentacja.  
-**Status:** plan operacyjny i lista kryteriów odbioru; nie jest deklaracją, że wszystkie opisane zabezpieczenia i testy są już wdrożone.
+**Stan repozytorium:** audyt gałęzi feat/desktop-native-rust, PR #19; stan źródła po commicie 994899caf0e5abdaad38a9fd2d86fb0361f98d08.
+**Status:** plan operacyjny i lista kryteriów odbioru; pozycje oznaczone jako planowane lub nieodebrane nie są deklaracją wdrożenia.
 
 ---
 
@@ -421,3 +422,107 @@ Ten dokument jest mapą procesu i kryteriów. Specyfikacja produktu, ADR, dokume
 ### Dodatkowy warunek wdrożeniowy — rate-limit IP
 
 Limit GG.deals nie może ufać nagłówkom IP od dowolnego klienta. Domyślna konfiguracja używa wspólnego globalnego kubełka, gdy nie ma zweryfikowanego IP. Nagłówek `GIA_TRUSTED_CLIENT_IP_HEADER` można ustawić tylko wtedy, gdy reverse proxy nadpisuje wskazany nagłówek i blokuje bezpośredni dostęp do originu. W środowisku wieloinstancyjnym trzeba dodatkowo zweryfikować współdzielony stan rezerwacji i spójność limitu między replikami.
+
+## 17. Wyniki audytu repozytorium — 31 grudnia 2026
+
+Ta sekcja rozdziela trzy stany: **implemented** (kod istnieje), **tested** (konkretny test CI przeszedł dla wskazanego SHA) i **accepted** (funkcja przeszła odbiór produktu lub instalatora na docelowym środowisku). Sam checkbox w checklistach nie oznacza automatycznie stanu accepted.
+
+### Potwierdzone poprawki w PR #19
+
+| Obszar | Znaleziony problem | Wprowadzona poprawka | Dowód / stan |
+| --- | --- | --- | --- |
+| Bounded JSON | Reguła Content-Length używała błędnie escapowanego wzorca cyfr, więc nagłówek mógł nie odrzucać zbyt dużych odpowiedzi | Poprawiony wzorzec, trim nagłówka i test limitu z zerami wiodącymi | Web checks zielone na 92a2091 i późniejszych commitach przed zmianą Pages |
+| SEC tests | Node uruchamiał testy poza Next.js, więc alias @/lib/... nie był rozwiązywany | Import względny do bounded-json.ts | Web checks zielone na 92a2091 |
+| Daty w DB | toDateOnly odrzucało tekstowe daty PostgreSQL przez podwójnie escapowany regex | normalizeDateOnly z kontrolą kalendarza i testami poprawnych/niepoprawnych dat | Web i DB/PostGIS checks zielone na 6597bf4 przed nowszymi zmianami Pages |
+| Konfiguracja Rust | Niepoprawny TOML był cicho zastępowany pustą konfiguracją, a fs::write nadpisywał plik bez bezpiecznej zamiany | Jawny błąd odczytu, limit 16 KiB, zapis tymczasowy + sync_all + atomowe persist, testy zachowania starego pliku | Implemented w 6597bf4; Windows CI dla tego kodu nie został jeszcze potwierdzony |
+| Clippy Rust | Martwe typy/metody oraz nieosiągalny fallback widoku zatrzymywały -D warnings | Usunięto martwy klient finansowy z Rust i nieosiągalny placeholder; backendowy endpoint finansowy pozostał | Kod poprawiony w db7c15a; wymagany nowy Windows Clippy run |
+| Windows CI | Diagnostyczny formatter modyfikował checkout po cargo fmt --check, a Clippy był uruchamiany powtórnie | Usunięto mutujące kroki diagnostyczne; pozostał jeden formatter check i jedno Clippy z -D warnings | Workflow uproszczony w c286649; wymagany nowy Windows run |
+| Pages/PWA | Service Worker zapisywał dowolny HTTP 200 snapshot do cache bez sprawdzenia schematu i rozmiaru | Walidacja JSON, schematu, kompletności tablic, trybu publikacji i limitu 10 MiB przed cache; niepoprawna odpowiedź wraca do last-known-good | Kod w 862e475; pierwszy run ujawnił brak TextDecoder w testowym VM, dodano go w 994899c; nowy Pages run jest bramką akceptacji |
+
+### Stan testów — nie mieszać SHA
+
+- Na wcześniejszym commicie c286649 przeszły: web lint, typecheck, production build, PostgreSQL/PostGIS migrations i dwa smoke testy, walidacja dokumentacji oraz Pages static-site runtime tests.
+- Na commicie 862e475 Pages runtime suite zgłosiła dwa błędy test harnessu, bo VM nie udostępniał TextDecoder; nie był to dowód, że poprawny cache został nadpisany przez aplikację. Dodano TextDecoder do kontekstu testowego w 994899c.
+- Dla 994899c workflow Pages, web, Windows i dokumentacji wymagają ponownego potwierdzenia. Nie oznaczaj Windows Rust fmt/test/Clippy/release build jako zielonych bez runu zakończonego sukcesem na tym SHA lub jego późniejszym potomku.
+- Wcześniejszy Windows run na 45ff94b potwierdził testy Rust, ale Clippy odrzucił martwy kod; nie jest to zielona kompilacja release.
+- Produkcyjny Tauri v0.4.0 pozostaje obecnym wydaniem. PR #19 nie przełącza kanału wydania i nie zmienia main.
+
+### Znane ryzyka, które nadal wymagają pracy
+
+1. **Snapshot publiczny:** brak backendowego eksportera i harmonogramu odświeżania co 30 minut. Obecny snapshot jest pustym static-preview; nie zastępuj go sztucznymi rekordami.
+2. **Windows release:** brak potwierdzonego clean install / upgrade / uninstall, testów HiDPI, podpisywania oraz pomiarów porównawczych Tauri vs Rust.
+3. **UI/E2E:** brakuje pełnych testów przeglądarkowych i automatyzacji interfejsu desktopowego; unit tests nie obejmują nawigacji z klawiatury, czytników ekranu i realnych błędów okien/dialogów.
+4. **Operacje produkcyjne:** repozytorium zawiera migracje i smoke tests, lecz samo nie dowodzi, że środowisko hostingu ma backup, monitoring, restore drill, alerty i przetestowany rollback.
+5. **SEC:** limit żądań w pamięci pojedynczej instancji nie wystarcza do globalnego limitowania w środowisku wieloreplikowym; przed skalowaniem wymagany jest współdzielony limiter lub pojedyncza kontrolowana kolejka egress.
+6. **Otwarte PR-y:** PR #17 (ikony), #18 (SEC) i #19 (migracja Rust) dotykają częściowo tych samych plików. Przed scaleniem należy ustalić kolejność, zintegrować zmiany i ponownie uruchomić cały zestaw CI. Nie scalać na podstawie samego zielonego joba z innego PR.
+
+## 18. Publiczny snapshot Pages — docelowe odświeżanie co 30 minut
+
+**Stan: niezaimplementowane.** Repozytorium ma walidację, artefakt Pages, Service Worker i jawny plik preview, ale pages.yml nie ma schedule/cron i nie ma jeszcze bezpiecznego eksportera zatwierdzonych rekordów. Poniższe kroki są planem, a nie opisem obecnego działania.
+
+### Docelowy kontrakt snapshotu
+
+- schemaVersion: 1 pozostaje wersją kontraktu do czasu celowej, testowanej migracji.
+- mode: static-preview oznacza plik ręczny/preview; generatedAt może być null.
+- mode: published oznacza atomowy eksport z backendu; wymaga poprawnego generatedAt w UTC.
+- Wymagane tablice: organizations, games, countries, cities, mapLocations, sources, activity.
+- Tylko jawnie allowlistowane pola publiczne. Nie eksportuj identyfikatorów kont, e-maili, ról moderatorów, notatek review, wewnętrznych ID operacyjnych, prywatnych URL ani surowego payloadu źródła.
+- Rekord może być eksportowany tylko wtedy, gdy jego pola mają zatwierdzone evidence, rights_status=allowed, źródło zezwala na redystrybucję i spełniono wymagania atrybucji. Dla lokalizacji wymagane są reguły publiczności, dokładności i praw do mapowania.
+- Limit 10 MiB musi obowiązywać na wejściu, w walidatorze, w Service Workerze oraz przed deployem. Dla większych danych należy uzgodnić paginację lub kompresję/zmianę formatu, a nie podnosić limit bez pomiarów.
+
+### Kolejność wdrożenia
+
+1. Dodać read-only endpoint eksportu w Next.js, wykonywany w spójnej transakcji/snapshotcie DB, z ograniczonym timeoutem, maksymalną liczbą rekordów, limitem bajtów, logowaniem request ID i fail-closed rights gate.
+2. Zabezpieczyć eksport dedykowanym sekretem GitHub Actions lub prywatnym job runnerem. Token nie może być NEXT_PUBLIC_*, umieszczony w site/, artefakcie ani logach. Nie używać tokenu administratora moderacji.
+3. Dodać testy kontraktu endpointu: poprawny eksport, brak DB, nieważny sekret, brak rights, brak atrybucji, duży payload, timeout, błąd SQL, niepoprawny rekord.
+4. Dodać walidację snapshotu w Python i browser-side loader oraz testy Service Workera. Snapshot należy pobrać do pliku tymczasowego, zweryfikować schemat/rozmiar/prawa, a dopiero potem atomowo zastąpić plik w artefakcie.
+5. Dopiero po spełnieniu powyższego dodać pages.yml z schedule: cron */30 * * * * (GitHub Actions używa UTC i może opóźniać harmonogram), workflow_dispatch i manualnym podglądem.
+6. Gdy API jest niedostępne, zwraca błędny schema lub prawa nie przechodzą walidacji, job ma przerwać publikację i zachować ostatnią dobrą wersję; nie może publikować pustej tablicy jako świeżych danych.
+7. W UI pokazać ostatnio wygenerowano, wiek snapshotu i status stale/preview. Nie używać słowa live dla statycznego snapshotu.
+8. Odbiór: trzy kolejne udane odświeżenia, test błędu pomiędzy nimi, potwierdzenie, że poprzedni snapshot pozostaje dostępny, oraz ręczna inspekcja publicznego artefaktu pod kątem prywatnych pól i praw do danych.
+
+**Ważne:** harmonogram co 30 minut oznacza próbę regeneracji snapshotu, a nie gwarancję, że każde źródło publikuje nowe dane w takim interwale. Częstotliwość i świeżość danych źródłowych muszą być prezentowane oddzielnie.
+
+## 19. Rozszerzone kryteria odbioru przed wydaniem
+
+### Backend i baza
+- [ ] Sekrety produkcyjne skonfigurowane w hostingu, odseparowane od Pages i desktopa; wykonany test rotacji sekretu.
+- [ ] Backup automatyczny, retencja, zaszyfrowanie i udany restore drill do izolowanej bazy; zmierzone RPO/RTO.
+- [ ] Migracje przetestowane na pustej bazie i kopii danych o realistycznym rozmiarze; rollback/forward-fix opisany.
+- [ ] Testy uprawnień: anonymous, pending, suspended, role allowed, role denied, stale session, cross-origin, missing Origin/Fetch Metadata.
+- [ ] Limity, timeouty, rozmiar body i Retry-After sprawdzone dla każdej integracji; logi nie zawierają sekretów.
+- [ ] Worker: idempotencja, duplicate delivery, retry/backoff, rate-limit, checkpoint resume, dead-letter i zatrzymanie joba.
+- [ ] Monitoring uptime, latency p95, 4xx/5xx, DB pool, job freshness, provider quotas i alarmów.
+
+### GitHub Pages/PWA
+- [ ] snapshot.json przechodzi ten sam kontrakt w Python, JS i Service Workerze.
+- [ ] Zły HTTP 200, 404, 5xx, brak sieci, body >10 MiB, nieprawidłowy UTF-8/JSON, brak pola i nieznany schemaVersion nie zastępują last-known-good.
+- [ ] Cache Storage quota, blokada zapisu, pierwsza instalacja offline i aktualizacja cache są testowane.
+- [ ] API, Auth, POST, cookies i third-party assets pozostają poza cache.
+- [ ] XSS, linki, CSV formula injection, klawiatura, focus, reduced-motion, 320 px/200% zoom mają testy.
+- [ ] Publiczny snapshot został ręcznie sprawdzony pod kątem praw, danych prywatnych, atrybucji oraz dat i freshness.
+
+### Windows desktop
+- [ ] cargo fmt --check, cargo test --locked, cargo clippy --all-targets --locked -- -D warnings, cargo build --release --locked przechodzą na najnowszym SHA Windows.
+- [ ] Tauri installer przechodzi build obok binarki Rust; artefakty mają SHA-256 i wersję.
+- [ ] Clean install, upgrade z Tauri, import zapisów, rollback, uninstall/reinstall są wykonane na czystej VM Windows 10/11 x64.
+- [ ] Testy błędów: DNS, offline, timeout, 401/403/404/409/429/5xx, uszkodzony JSON, zbyt duży body, zmiana backendu podczas requestu, uszkodzony config/store, brak miejsca na dysku.
+- [ ] HiDPI 100/125/150/200%, różne rozdzielczości, klawiatura, czytnik ekranu, focus i zmiana wielkości okna.
+- [ ] Startup, idle memory, CPU, interaction latency, scrolling i installer size zmierzone na tej samej maszynie względem Tauri.
+
+### Dokumentacja i release
+- [ ] README opisuje aktualny produkt, nieplanowane funkcje są oznaczone, a linki do downloadów wskazują aktualny, zaakceptowany release.
+- [ ] CHANGELOG/release notes podają zmianę, migrację danych użytkownika, znane ograniczenia i procedurę rollback.
+- [ ] DATA_LICENSES.md, ASSET_REGISTER.md i THIRD_PARTY_NOTICES.md odpowiadają faktycznym zasobom.
+- [ ] Security/incident contacts i procedura prywatnego zgłoszenia są aktualne.
+- [ ] Brak P0/P1, brak nierozwiązanych konfliktów PR i wszystkie wymagane checki zielone na commitcie, który jest faktycznie scalany.
+
+## 20. Kolejność pracy po audycie
+
+1. **P0 — domknąć bieżące CI:** Pages runtime testy po dodaniu TextDecoder, web/database unit tests, Rust fmt/test/Clippy/build na najnowszym SHA.
+2. **P0 — spiąć dokumentację ze źródłem:** utrzymać jeden master plan, status implementacji i instrukcję Pages; usunąć rozbieżne checkboxy.
+3. **P1 — testy regresji:** API/authz, worker retry/idempotency, desktop UI, XSS/CSV, snapshot schema.
+4. **P1 — publikacja statycznych danych:** dopiero po stworzeniu bezpiecznego endpointu eksportu i skonfigurowaniu produkcyjnego backendu.
+5. **P1 — Windows acceptance:** installer, aktualizacja, rollback, zapis użytkownika, HiDPI, accessibility.
+6. **P2 — performance i obserwowalność:** pomiary, alerty, backup restore, ewentualne optymalizacje oparte na pomiarach.
+7. **Cutover:** oddzielny release tylko po akceptacji i zatwierdzeniu przez maintainerów. Tauri pozostaje rollbackiem.

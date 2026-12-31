@@ -54,12 +54,28 @@ The PWA is not a native Windows `.exe` installer. A signed native package would 
 
 ## Data snapshot contract
 
-`site/data/snapshot.json` is generated content consumed by `site/assets/app.js`. It must have:
-- `schemaVersion: 1`;
-- `mode: "static-preview"` for the manually maintained preview file;
-- array properties for `organizations`, `games`, `countries`, `cities`, `mapLocations`, `sources` and `activity`.
+The static file is site/data/snapshot.json and is consumed by the browser and the Service Worker.
 
-A future publishing pipeline may replace the static-preview value with a generated snapshot mode only after the records have passed source evidence, review and redistribution-rights checks. The browser only renders points already present in the published snapshot.
+The contract requires:
+- schemaVersion: 1;
+- mode: static-preview for the manually maintained preview or mode: published for a backend export;
+- arrays for organizations, games, countries, cities, mapLocations, sources and activity;
+- generatedAt: null or a valid timestamp for static-preview; a UTC ISO-8601 timestamp is mandatory for published;
+- an uncompressed size no larger than 10 MiB.
+
+The browser loader and Service Worker validate the mode, schema and required arrays. The Service Worker streams and validates the snapshot before placing it in Cache Storage; an invalid HTTP 200, unsupported schema, malformed JSON or oversized payload does not replace the last known-good cached copy. The static-site validator enforces the same mode and size contract.
+
+A future exporter may create mode: published only after records pass field-level evidence, source policy, rights-to-redistribution and attribution checks. The browser renders only public fields included in the published snapshot.
+
+## Automatic snapshot refresh — not configured
+
+The current Pages workflow has no schedule/cron trigger and no backend snapshot-export endpoint. The repository therefore does not refresh all static data every 30 minutes yet. It builds and deploys the checked-in static snapshot; the current file is intentionally an empty static-preview.
+
+The target refresh interval is 30 minutes after a backend exporter is available. The exporter must return only allowlisted public fields from approved, rights-cleared records. The GitHub Actions workflow must fetch to a temporary file, validate schema and size, check publication timestamp and attribution, then atomically use the new file in the Pages artifact. If the API is unavailable, the response is malformed, the snapshot is oversized or the rights check fails, the workflow must fail before deployment and retain the last successful Pages release.
+
+Before adding a schedule, configure a dedicated snapshot-export credential in GitHub Actions and a matching read-only backend endpoint. Do not reuse the administrator OAuth token, provider keys or a moderation secret. Add tests for invalid token, revoked rights, missing attribution, timeout, empty result, 5xx, wrong schema, stale timestamp and size overflow. schedule: cron: */30 * * * * is a possible trigger once those prerequisites are implemented; GitHub Actions cron timing is best-effort, not a real-time SLA.
+
+The 30-minute schedule describes how often GIA attempts to rebuild the snapshot, not how often upstream sources publish new facts. The UI must display generatedAt and data freshness and must never label a static snapshot as live.
 
 ## Local preview
 

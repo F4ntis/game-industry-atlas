@@ -5,7 +5,7 @@
 ### Desktop native Rust migration
 
 - [x] Created an independent native Rust application shell using eframe/egui; it does not embed Tauri or a browser WebView.
-- [x] Added per-user backend-origin settings and strict remote HTTPS / localhost HTTP validation.
+- [x] Added per-user backend-origin settings and strict remote HTTPS / localhost HTTP validation. Settings are capped at 16 KiB, malformed files are reported without being silently overwritten, and updates use a synced temporary file with atomic replacement.
 - [x] Added non-blocking backend health diagnostics for database and server-side providers.
 - [x] Added a reusable async Reqwest client, bounded two-worker Tokio runtime, connection pooling and a 2 MiB response-size limit.
 - [x] Ported the first live games catalogue view with typed models, server-side pagination, bounded search, superseded-request cancellation, stale-response rejection and virtualized rows.

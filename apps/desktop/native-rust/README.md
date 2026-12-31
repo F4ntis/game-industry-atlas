@@ -6,7 +6,7 @@ This is the native-Rust desktop migration target. It is developed next to the cu
 
 - Native Windows window rendered by Rust using eframe/egui; no browser WebView is embedded by this prototype.
 - Black, white and red desktop shell with navigation matching the current product modules.
-- Per-user settings file for the backend origin.
+- Per-user settings file for the backend origin, capped at 16 KiB and saved through a synced temporary file with atomic replacement. Missing settings use first-run defaults; malformed/oversized settings are reported and preserved.
 - HTTPS-only remote backend URLs; plain HTTP is restricted to localhost development.
 - A single reusable Reqwest HTTP client with connection pooling and explicit connect / total request timeouts.
 - A two-worker Tokio runtime for HTTP requests; rendering never waits for a network response.

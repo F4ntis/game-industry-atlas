@@ -26,6 +26,7 @@ The toolkit choice is therefore provisional until the catalogue and profile modu
 - Add a standalone Rust executable beside the Tauri client.
 - Create a black/white/red shell with the product's navigation.
 - Store only the backend origin in the current user's application configuration directory.
+- [x] Bound the settings TOML to 16 KiB; report malformed or oversized files without overwriting them, and save through a synced same-directory temporary file with atomic replacement.
 - Validate backend URLs: HTTPS for remote servers and HTTP only for localhost; reject credentials, query strings, fragments and nested paths.
 - Perform API health requests using a reusable asynchronous HTTP client.
 - Deserialize the existing desktop health contract and display database and provider readiness.
@@ -91,4 +92,4 @@ No performance improvement is claimed by this first prototype. Its purpose is to
 
 ## Current limitations
 
-The native migration branch contains live catalogues and filters, debounced search, evidence-backed profiles, device-local saved records, a manual JSON import bridge, official-retail price comparison and SEC EDGAR research. The current Windows CI run remains the acceptance gate for the latest source. Remaining work includes full module parity, automatic/assisted localStorage migration, UI/accessibility coverage, Windows installer acceptance and measured performance comparison; no speed or memory improvement is claimed before those measurements. The Tauri client remains the functional desktop product until the native client has passed the staged migration and acceptance plan.
+The native migration branch contains live catalogues and filters, 350 ms debounced search, evidence-backed profiles, device-local saved records, a manual JSON import bridge, official-retail price comparison and SEC EDGAR research. Local backend settings are size-bounded, malformed-file aware and atomically replaced. The current Windows CI run remains the acceptance gate for the latest source. Remaining work includes full module parity, automatic/assisted localStorage migration, UI/accessibility coverage, Windows installer acceptance and measured performance comparison; no speed or memory improvement is claimed before those measurements. The Tauri client remains the functional desktop product until the native client has passed the staged migration and acceptance plan.
