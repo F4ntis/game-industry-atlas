@@ -144,13 +144,25 @@ test("same-origin scripts and styles use network-first and update their cached c
 
 test("offline snapshot reads fall back to the last known-good cached snapshot", async () => {
   const snapshotUrl = scopeUrl + "data/snapshot.json";
+  const validSnapshot = {
+    schemaVersion: 1,
+    generatedAt: null,
+    mode: "static-preview",
+    organizations: [],
+    games: [],
+    countries: [],
+    cities: [],
+    mapLocations: [],
+    sources: [],
+    activity: [],
+  };
   const worker = createWorker({
-    seed: [[snapshotUrl, new Response('{"schemaVersion":1,"mode":"static-preview"}')]],
+    seed: [[snapshotUrl, new Response(JSON.stringify(validSnapshot))]],
     fetchImpl: async () => { throw new Error("network offline"); },
   });
 
   const result = await dispatchFetch(worker, request(snapshotUrl));
-  assert.equal(await result.text(), '{"schemaVersion":1,"mode":"static-preview"}');
+  assert.deepEqual(await result.json(), validSnapshot);
   assert.equal(worker.calls.fetch.length, 1);
 });
 
@@ -219,4 +231,80 @@ test("activation removes only obsolete GAME INDUSTRY ATLAS caches", async () => 
   await activationPromise;
   assert.deepEqual(worker.calls.cacheDelete, ["gia-pages-old"]);
   assert.equal(worker.calls.claimed, 1);
+});
+
+test("an invalid HTTP 200 snapshot never replaces the last known-good cache entry", async () => {
+  const snapshotUrl = scopeUrl + "data/snapshot.json";
+  const validSnapshot = {
+    schemaVersion: 1,
+    generatedAt: null,
+    mode: "static-preview",
+    organizations: [],
+    games: [],
+    countries: [],
+    cities: [],
+    mapLocations: [],
+    sources: [],
+    activity: [],
+  };
+  const invalidSnapshot = { ...validSnapshot, schemaVersion: 99 };
+  const worker = createWorker({
+    seed: [[snapshotUrl, new Response(JSON.stringify(validSnapshot))]],
+    fetchImpl: async () => new Response(JSON.stringify(invalidSnapshot), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }),
+  });
+
+  const result = await dispatchFetch(worker, request(snapshotUrl));
+  assert.deepEqual(await result.json(), validSnapshot);
+  assert.equal(worker.calls.cachePut.includes(snapshotUrl), false);
+});
+
+test("a malformed first-install snapshot is not added to the offline cache", async () => {
+  const worker = createWorker({
+    fetchImpl: async (input) => {
+      const url = typeof input === "string" ? input : input.url;
+      return url.endsWith("/data/snapshot.json")
+        ? new Response('{"schemaVersion":1,"mode":"static-preview"}', { status: 200 })
+        : new Response("asset", { status: 200 });
+    },
+  });
+  let installPromise;
+  worker.handlers.get("install")({
+    waitUntil(promise) {
+      installPromise = Promise.resolve(promise);
+    },
+  });
+
+  await assert.doesNotReject(installPromise);
+  const snapshotUrl = scopeUrl + "data/snapshot.json";
+  assert.equal(worker.calls.cachePut.includes(snapshotUrl), false);
+  assert.equal(worker.records.has(snapshotUrl), false);
+});
+
+test("oversized snapshot Content-Length is rejected before caching", async () => {
+  const snapshotUrl = scopeUrl + "data/snapshot.json";
+  const validSnapshot = {
+    schemaVersion: 1,
+    generatedAt: null,
+    mode: "static-preview",
+    organizations: [],
+    games: [],
+    countries: [],
+    cities: [],
+    mapLocations: [],
+    sources: [],
+    activity: [],
+  };
+  const worker = createWorker({
+    fetchImpl: async () => new Response(JSON.stringify(validSnapshot), {
+      status: 200,
+      headers: { "content-length": String(10 * 1024 * 1024 + 1) },
+    }),
+  });
+
+  const result = await dispatchFetch(worker, request(snapshotUrl));
+  assert.equal(await result.text(), JSON.stringify(validSnapshot));
+  assert.equal(worker.calls.cachePut.includes(snapshotUrl), false);
 });

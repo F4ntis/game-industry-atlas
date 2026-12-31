@@ -219,14 +219,31 @@ def main() -> int:
 
     if snapshot.exists():
         try:
+            if snapshot.stat().st_size > 10 * 1024 * 1024:
+                fail("site/data/snapshot.json: snapshot exceeds the 10 MiB safety limit")
             data = json.loads(snapshot.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                fail("site/data/snapshot.json: top-level value must be an object")
             if data.get("schemaVersion") != 1:
                 fail("site/data/snapshot.json: unsupported schemaVersion")
             for key in ("organizations", "games", "countries", "cities", "mapLocations", "sources", "activity"):
                 if not isinstance(data.get(key), list):
                     fail(f"site/data/snapshot.json: {key} must be an array")
-            if data.get("mode") != "static-preview":
-                fail("site/data/snapshot.json: expected static-preview mode")
+            if data.get("mode") not in ("static-preview", "published"):
+                fail("site/data/snapshot.json: mode must be static-preview or published")
+            if data.get("mode") == "published":
+                generated_at = data.get("generatedAt")
+                if not isinstance(generated_at, str) or not re.fullmatch(
+                    r"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z",
+                    generated_at,
+                ):
+                    fail("site/data/snapshot.json: published snapshots require an ISO-8601 UTC generatedAt")
+                else:
+                    from datetime import datetime
+                    try:
+                        datetime.fromisoformat(generated_at.replace("Z", "+00:00"))
+                    except ValueError:
+                        fail("site/data/snapshot.json: generatedAt is not a valid date-time")
         except (json.JSONDecodeError, AttributeError) as exc:
             fail(f"site/data/snapshot.json: invalid JSON: {exc}")
 

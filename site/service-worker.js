@@ -3,6 +3,11 @@
 
 const CACHE_PREFIX = "gia-pages-";
 const CACHE_NAME = `${CACHE_PREFIX}__GIA_BUILD_ID__`;
+const MAX_SNAPSHOT_BYTES = 10 * 1024 * 1024;
+const SNAPSHOT_ARRAYS = [
+  "organizations", "games", "countries", "cities",
+  "mapLocations", "sources", "activity"
+];
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -25,8 +30,93 @@ function scopedUrl(path) {
   return new URL(path, self.registration.scope).href;
 }
 
-async function cachePublicResponse(request, response) {
+function isSnapshotRequest(request) {
+  try {
+    const value = typeof request === "string" ? request : request.url;
+    return new URL(value, self.registration.scope).pathname.endsWith("/data/snapshot.json");
+  } catch {
+    return false;
+  }
+}
+
+async function isValidSnapshotResponse(response) {
+  if (!response || !response.ok || response.type === "opaque" || !response.body) return false;
+
+  const declaredLength = response.headers.get("content-length");
+  if (
+    declaredLength &&
+    /^\d+$/.test(declaredLength.trim()) &&
+    Number(declaredLength.trim()) > MAX_SNAPSHOT_BYTES
+  ) {
+    return false;
+  }
+
+  let reader;
+  try {
+    reader = response.clone().body.getReader();
+    const chunks = [];
+    let totalBytes = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_SNAPSHOT_BYTES) {
+        try { await reader.cancel(); } catch {}
+        return false;
+      }
+      chunks.push(value);
+    }
+
+    const bytes = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+
+    const snapshot = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    if (
+      !snapshot ||
+      typeof snapshot !== "object" ||
+      Array.isArray(snapshot) ||
+      snapshot.schemaVersion !== 1 ||
+      !["static-preview", "published"].includes(snapshot.mode) ||
+      SNAPSHOT_ARRAYS.some((key) => !Array.isArray(snapshot[key]))
+    ) {
+      return false;
+    }
+
+    if (snapshot.mode === "published") {
+      if (
+        typeof snapshot.generatedAt !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(snapshot.generatedAt) ||
+        Number.isNaN(Date.parse(snapshot.generatedAt))
+      ) {
+        return false;
+      }
+    } else if (
+      snapshot.generatedAt !== null &&
+      snapshot.generatedAt !== undefined &&
+      (typeof snapshot.generatedAt !== "string" || Number.isNaN(Date.parse(snapshot.generatedAt)))
+    ) {
+      return false;
+    }
+
+    return true;
+  } catch {
+    if (reader) {
+      try { await reader.cancel(); } catch {}
+    }
+    return false;
+  }
+}
+
+async function cachePublicResponse(request, response, snapshotValidated = false) {
   if (!response || !response.ok || response.type === "opaque") return response;
+  if (isSnapshotRequest(request) && !snapshotValidated && !(await isValidSnapshotResponse(response))) {
+    return response;
+  }
   try {
     const cache = await caches.open(CACHE_NAME);
     await cache.put(request, response.clone());
@@ -42,7 +132,11 @@ async function precachePublicShell() {
     await Promise.allSettled(APP_SHELL.map(async (path) => {
       const url = scopedUrl(path);
       const response = await fetch(url, { cache: "reload" });
-      if (response.ok && response.type !== "opaque") {
+      if (
+        response.ok &&
+        response.type !== "opaque" &&
+        (!isSnapshotRequest(url) || await isValidSnapshotResponse(response))
+      ) {
         await cache.put(url, response);
       }
     }));
@@ -53,7 +147,12 @@ async function precachePublicShell() {
 
 async function readCachedResponse(request) {
   try {
-    return await caches.match(request);
+    const response = await caches.match(request);
+    if (!response) return undefined;
+    if (isSnapshotRequest(request) && !(await isValidSnapshotResponse(response))) {
+      return undefined;
+    }
+    return response;
   } catch {
     return undefined;
   }
@@ -64,7 +163,12 @@ async function networkFirst(request, fallbackPath) {
   try {
     networkResponse = await fetch(request);
     if (networkResponse.ok) {
-      return await cachePublicResponse(request, networkResponse);
+      const snapshotRequest = isSnapshotRequest(request);
+      if (snapshotRequest && !(await isValidSnapshotResponse(networkResponse))) {
+        const lastKnownGood = await readCachedResponse(request);
+        return lastKnownGood || networkResponse;
+      }
+      return await cachePublicResponse(request, networkResponse, snapshotRequest);
     }
   } catch {
     // Use the last known-good public response below.

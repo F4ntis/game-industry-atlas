@@ -777,6 +777,11 @@
         headers: { Accept: "application/json" }
       });
       if (!response.ok) throw new Error(`Snapshot request failed (HTTP ${response.status}).`);
+      const declaredLength = response.headers.get("content-length");
+      if (declaredLength && /^\\d+$/.test(declaredLength.trim()) &&
+          Number(declaredLength.trim()) > 10 * 1024 * 1024) {
+        throw new Error("The public data snapshot exceeds the 10 MiB safety limit.");
+      }
       const data = await response.json();
       const requiredArrays = [
         "organizations", "games", "countries", "cities",
@@ -786,7 +791,12 @@
         !data ||
         typeof data !== "object" ||
         data.schemaVersion !== 1 ||
-        requiredArrays.some((key) => !Array.isArray(data[key]))
+        !["static-preview", "published"].includes(data.mode) ||
+        requiredArrays.some((key) => !Array.isArray(data[key])) ||
+        (data.mode === "published" &&
+          (typeof data.generatedAt !== "string" ||
+            !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(data.generatedAt) ||
+            Number.isNaN(Date.parse(data.generatedAt))))
       ) {
         throw new Error("The public data snapshot does not match schema version 1.");
       }
