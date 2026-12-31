@@ -511,6 +511,16 @@ test("an impossible published timestamp cannot replace a cached snapshot", async
   assert.equal(worker.calls.cachePut.includes(snapshotUrl), false);
 });
 
+test("published snapshot freshness is retained and preview mode is labeled separately", () => {
+  assert.ok(appSource.includes('generatedAt: data.mode === "published" ? data.generatedAt : null'));
+  assert.match(appSource, /snapshot\.mode === "published" && typeof snapshot\.generatedAt === "string"/);
+  assert.ok(appSource.includes("snapshot.generatedAt"));
+  assert.ok(appSource.includes("Updated "));
+  assert.ok(appSource.includes("(local)"));
+  assert.ok(appSource.includes("Static preview · no published timestamp"));
+  assert.ok(appSource.includes("Snapshot unavailable"));
+});
+
 test("public map coordinates reject null, empty, missing and out-of-range values", () => {
   assert.equal(publicCoordinates(null), null);
   assert.equal(publicCoordinates({ latitude: 0 }), null);
