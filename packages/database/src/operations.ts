@@ -339,7 +339,7 @@ export type AwardResultItem = {
   nomineeKind: "game" | "organization";
   outcome: string;
   sourceName: string;
-  sourceUrl: string;
+  sourceUrl: string | null;
 };
 
 export async function listAwardResults(
@@ -404,7 +404,7 @@ export async function listAwardResults(
     nomineeKind: row.nominee_kind,
     outcome: row.outcome,
     sourceName: row.source_name,
-    sourceUrl: safePublicUrl(row.source_url) ?? row.source_url,
+    sourceUrl: safePublicUrl(row.source_url),
   })), count.rows[0]?.total, pagination.page, pagination.pageSize);
 }
 
@@ -762,9 +762,9 @@ export type PublishedNewsItem = {
   id: string;
   headline: string;
   summary: string | null;
-  canonicalUrl: string;
+  canonicalUrl: string | null;
   sourceName: string;
-  sourceUrl: string;
+  sourceUrl: string | null;
   publishedAt: string | null;
   eventDate: string | null;
   detectedAt: string;
@@ -819,9 +819,9 @@ export async function listPublishedNews(
     id: row.id,
     headline: row.headline,
     summary: row.summary,
-    canonicalUrl: safePublicUrl(row.canonical_url) ?? row.canonical_url,
+    canonicalUrl: safePublicUrl(row.canonical_url),
     sourceName: row.source_name,
-    sourceUrl: safePublicUrl(row.source_url) ?? row.source_url,
+    sourceUrl: safePublicUrl(row.source_url),
     publishedAt: toIso(row.source_published_at),
     eventDate: normalizeDateOnly(row.event_date),
     detectedAt: row.detected_at.toISOString(),
@@ -893,7 +893,7 @@ export type GameReleaseItem = {
   releaseStatus: string;
   editionName: string | null;
   sourceName: string;
-  sourceUrl: string;
+  sourceUrl: string | null;
 };
 
 export async function listGameReleaseCalendar(
@@ -947,7 +947,7 @@ export async function listGameReleaseCalendar(
     releaseStatus: row.release_status,
     editionName: row.edition_name,
     sourceName: row.source_name,
-    sourceUrl: safePublicUrl(row.source_url) ?? row.source_url,
+    sourceUrl: safePublicUrl(row.source_url),
   })), count.rows[0]?.total, pagination.page, pagination.pageSize);
 }
 
