@@ -17,8 +17,9 @@ const requestGates = {
 };
 const main = document.getElementById("app-main");
 const navButtons = [...document.querySelectorAll("[data-view]")];
+const initialBackendUrl=readStoredUrl();
 const state = {
-  view:"overview", backendUrl:readStoredUrl(), savedRecords:readSavedRecords(), health:null, connectionError:null,
+  view:"overview", backendUrl:initialBackendUrl, backendUrlDraft:initialBackendUrl, savedRecords:readSavedRecords(), health:null, connectionError:null,
   healthCheckedAt:null, healthLatencyMs:null, healthStatusCode:null, healthChecking:false,
   games:{items:[],pagination:null}, developers:{items:[],pagination:null}, publishers:{items:[],pagination:null},
   platforms:[], selectedPriceGames:[], priceComparison:null, priceRegion:"pl", query:"", page:1, filters:{status:"",country:"",platform:""}
@@ -367,7 +368,7 @@ function settingsView() {
   const latency=state.healthLatencyMs===null?"Not measured":state.healthLatencyMs+" ms";
   return heading("SYSTEM","Connection settings","Connect this desktop client to your separately hosted GIA backend. The API address is stored locally on this device.")+
     '<div class="settings-layout"><section class="settings-card"><h2>Backend API</h2><p>Use the HTTPS base URL of the deployed GIA Next.js backend, for example <code>https://api.example.com</code>. For local development, use <code>http://localhost:3000</code>.</p>'+
-    '<form id="settings-form"><label class="input-label" for="backend-url">API base URL</label><input class="input" id="backend-url" name="backendUrl" type="url" autocomplete="url" spellcheck="false" placeholder="https://api.example.com" value="'+escapeHtml(state.backendUrl)+'">'+
+    '<form id="settings-form"><label class="input-label" for="backend-url">API base URL</label><input class="input" id="backend-url" name="backendUrl" type="url" autocomplete="url" spellcheck="false" placeholder="https://api.example.com" value="'+escapeHtml(state.backendUrlDraft)+'">'+
     '<p class="field-help">Do not paste provider API keys, passwords or other secrets here. The GG.deals key belongs only in the backend hosting environment.</p>'+
     '<div class="settings-actions"><button class="button primary" type="submit"'+
       (state.healthChecking?" disabled":"")+'>'+"Save and connect"+'</button><button class="button subtle" type="button" data-action="test-connection"'+
@@ -699,13 +700,20 @@ function setView(view) {
 }
 async function connectFromSettings() {
   try {
-    state.backendUrl=normalizeBackendUrl(document.getElementById("backend-url")?.value);
+    const enteredUrl=document.getElementById("backend-url")?.value??"";
+    state.backendUrlDraft=enteredUrl;
+    state.backendUrl=normalizeBackendUrl(enteredUrl);
+    state.backendUrlDraft=state.backendUrl;
     localStorage.setItem(STORAGE_KEY,state.backendUrl);
+    const requestedUrl=state.backendUrl;
     const pending=checkConnection();
     render();
     const ok=await pending;
-    if (ok) { await loadOverviewData(); state.view="overview"; render(); }
-    else render();
+    if (ok && state.view==="settings" && state.backendUrl===requestedUrl) {
+      await loadOverviewData();
+      if (state.view==="settings" && state.backendUrl===requestedUrl) state.view="overview";
+    }
+    render();
   } catch(error) {
     markConnectionInputError(error);
     render();
@@ -774,7 +782,7 @@ document.addEventListener("click",async event=>{
       render();
     }
     if (action.dataset.action==="disconnect") {
-      state.backendUrl=""; state.health=null; state.connectionError=null;
+      state.backendUrl=""; state.backendUrlDraft=""; state.health=null; state.connectionError=null;
       state.healthCheckedAt=null; state.healthLatencyMs=null; state.healthStatusCode=null; state.healthChecking=false;
       requestGates.connection.invalidate();
       try { localStorage.removeItem(STORAGE_KEY); } catch {}
@@ -783,7 +791,10 @@ document.addEventListener("click",async event=>{
     }
     if (action.dataset.action==="run-diagnostics") {
       try {
-        state.backendUrl=normalizeBackendUrl(document.getElementById("backend-url")?.value);
+        const enteredUrl=document.getElementById("backend-url")?.value??"";
+        state.backendUrlDraft=enteredUrl;
+        state.backendUrl=normalizeBackendUrl(enteredUrl);
+        state.backendUrlDraft=state.backendUrl;
         const pending=checkConnection();
         render();
         await pending;
@@ -794,7 +805,10 @@ document.addEventListener("click",async event=>{
     }
     if (action.dataset.action==="test-connection") {
       try {
-        state.backendUrl=normalizeBackendUrl(document.getElementById("backend-url")?.value);
+        const enteredUrl=document.getElementById("backend-url")?.value??"";
+        state.backendUrlDraft=enteredUrl;
+        state.backendUrl=normalizeBackendUrl(enteredUrl);
+        state.backendUrlDraft=state.backendUrl;
         const pending=checkConnection();
         render();
         const ok=await pending;
@@ -814,6 +828,10 @@ document.addEventListener("click",async event=>{
   if (event.target.closest("#compare-selected-prices")) compareSelectedPrices();
   const priceButton=event.target.closest("[data-price-gameid]");
   if (priceButton && priceButton.tagName!=="INPUT") showPrice(priceButton.dataset.priceGameid,priceButton.dataset.priceTitle,priceButton);
+});
+
+document.addEventListener("input",event=>{
+  if (event.target.id==="backend-url") state.backendUrlDraft=event.target.value;
 });
 
 document.addEventListener("change",event=>{
