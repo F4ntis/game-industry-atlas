@@ -125,7 +125,9 @@ fn csv_cell(value: &str) -> String {
         .collect::<String>();
     if matches!(
         normalized
-            .trim_start_matches(|character: char| character.is_whitespace() || character == '\u{feff}')
+            .trim_start_matches(
+                |character: char| character.is_whitespace() || character == '\u{feff}'
+            )
             .chars()
             .next(),
         Some('=' | '+' | '-' | '@')
@@ -719,8 +721,10 @@ impl AtlasApp {
             return;
         }
         if self.saved_storage_read_only {
-            self.saved_import_error =
-                Some("The existing saved-record store is read-only. The import was not started.".to_owned());
+            self.saved_import_error = Some(
+                "The existing saved-record store is read-only. The import was not started."
+                    .to_owned(),
+            );
             return;
         }
 
@@ -747,10 +751,13 @@ impl AtlasApp {
                 None => Ok(None),
                 Some(file) => {
                     let path = file.path().to_path_buf();
-                    match tokio::task::spawn_blocking(move || read_legacy_export_file(&path)).await {
+                    match tokio::task::spawn_blocking(move || read_legacy_export_file(&path)).await
+                    {
                         Ok(Ok(import)) => Ok(Some(import)),
                         Ok(Err(message)) => Err(message),
-                        Err(_) => Err("The saved-record import worker stopped unexpectedly.".to_owned()),
+                        Err(_) => {
+                            Err("The saved-record import worker stopped unexpectedly.".to_owned())
+                        }
                     }
                 }
             };
@@ -2539,7 +2546,11 @@ impl AtlasApp {
             if self.saved_import_loading {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(RichText::new("Waiting for a saved-record JSON file…").size(11.0).color(MUTED));
+                    ui.label(
+                        RichText::new("Waiting for a saved-record JSON file…")
+                            .size(11.0)
+                            .color(MUTED),
+                    );
                 });
             }
             if let Some(message) = self.saved_import_notice.as_deref() {

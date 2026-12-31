@@ -94,11 +94,16 @@ pub fn parse_legacy_saved_export(contents: &[u8]) -> Result<LegacySavedImport, S
         return Err("The selected saved-record export is empty.".to_owned());
     }
     if contents.len() as u64 > MAX_STORAGE_BYTES {
-        return Err("The selected saved-record export exceeds the 512 KiB safety limit.".to_owned());
+        return Err(
+            "The selected saved-record export exceeds the 512 KiB safety limit.".to_owned(),
+        );
     }
 
-    let legacy_records: Vec<LegacySavedRecord> = serde_json::from_slice(contents)
-        .map_err(|_| "The selected file is not a valid GAME INDUSTRY ATLAS saved-record JSON export.".to_owned())?;
+    let legacy_records: Vec<LegacySavedRecord> =
+        serde_json::from_slice(contents).map_err(|_| {
+            "The selected file is not a valid GAME INDUSTRY ATLAS saved-record JSON export."
+                .to_owned()
+        })?;
 
     if legacy_records.len() > MAX_SAVED_RECORDS {
         return Err(format!(
@@ -244,7 +249,9 @@ fn parse_legacy_utc_timestamp(value: &str) -> Option<u64> {
 
     let timezone_offset = match bytes.get(cursor) {
         Some(b'Z') if cursor + 1 == bytes.len() => 0_i64,
-        Some(sign @ (b'+' | b'-')) if cursor + 6 == bytes.len() && bytes.get(cursor + 3) == Some(&b':') => {
+        Some(sign @ (b'+' | b'-'))
+            if cursor + 6 == bytes.len() && bytes.get(cursor + 3) == Some(&b':') =>
+        {
             let offset_hours = parse_ascii_digits(&bytes[cursor + 1..cursor + 3])?;
             let offset_minutes = parse_ascii_digits(&bytes[cursor + 4..cursor + 6])?;
             if offset_hours > 23 || offset_minutes > 59 {
@@ -285,12 +292,15 @@ fn days_from_civil(year: u32, month: u32, day: u32) -> i64 {
     let month = i64::from(month);
     let day = i64::from(day);
     let adjusted_year = year - if month <= 2 { 1 } else { 0 };
-    let era = (if adjusted_year >= 0 { adjusted_year } else { adjusted_year - 399 }) / 400;
+    let era = (if adjusted_year >= 0 {
+        adjusted_year
+    } else {
+        adjusted_year - 399
+    }) / 400;
     let year_of_era = adjusted_year - era * 400;
     let adjusted_month = month + if month > 2 { -3 } else { 9 };
     let day_of_year = (153 * adjusted_month + 2) / 5 + day - 1;
-    let day_of_era =
-        year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
     era * 146_097 + day_of_era - 719_468
 }
 
@@ -542,14 +552,17 @@ mod tests {
         assert_eq!(imported.records.len(), 2);
         assert_eq!(imported.skipped_duplicates, 1);
         assert_eq!(imported.skipped_invalid, 2);
-        assert!(imported.records.iter().all(|record| record.saved_at_unix_seconds > 0));
+        assert!(
+            imported
+                .records
+                .iter()
+                .all(|record| record.saved_at_unix_seconds > 0)
+        );
     }
 
     #[test]
     fn merges_legacy_records_without_overwriting_existing_entries() {
-        use super::{
-            LegacySavedImport, merge_legacy_saved_records,
-        };
+        use super::{LegacySavedImport, merge_legacy_saved_records};
 
         let existing = vec![sample(SavedRecordKind::Game, "game-001", "Original title")];
         let import = LegacySavedImport {
