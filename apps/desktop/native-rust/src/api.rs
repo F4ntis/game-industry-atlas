@@ -414,17 +414,21 @@ pub struct OrganizationCredit {
     pub name: String,
 }
 
+fn backend_http_client_builder() -> reqwest::ClientBuilder {
+    Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .timeout(REQUEST_TIMEOUT)
+        .pool_idle_timeout(Duration::from_secs(90))
+        .pool_max_idle_per_host(4)
+        .tcp_keepalive(Some(Duration::from_secs(30)))
+        .redirect(reqwest::redirect::Policy::none())
+        .user_agent("GAME-INDUSTRY-ATLAS-Desktop/0.1.0")
+}
+
 impl ApiClient {
     pub fn new(raw_backend_url: &str) -> Result<Self, String> {
         let backend_url = normalize_backend_url(raw_backend_url)?;
-        let http = Client::builder()
-            .connect_timeout(CONNECT_TIMEOUT)
-            .timeout(REQUEST_TIMEOUT)
-            .pool_idle_timeout(Duration::from_secs(90))
-            .pool_max_idle_per_host(4)
-            .tcp_keepalive(Some(Duration::from_secs(30)))
-            .redirect(reqwest::redirect::Policy::none())
-            .user_agent("GAME-INDUSTRY-ATLAS-Desktop/0.1.0")
+        let http = backend_http_client_builder()
             .build()
             .map_err(|error| format!("Could not initialize the HTTPS client: {error}"))?;
 
@@ -1009,10 +1013,16 @@ mod tests {
             )
             .expect("redirect headers should write");
             stream.write_all(body).expect("redirect body should write");
+            stream.flush().expect("redirect response should flush");
         });
 
-        let client = ApiClient::new(&format!("http://{address}"))
+        let backend_url = normalize_backend_url(&format!("http://{address}"))
             .expect("localhost backend should be accepted");
+        let http = backend_http_client_builder()
+            .no_proxy()
+            .build()
+            .expect("the direct test HTTP client should build");
+        let client = ApiClient { backend_url, http };
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
