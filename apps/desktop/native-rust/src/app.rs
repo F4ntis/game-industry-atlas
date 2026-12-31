@@ -25,7 +25,7 @@ enum UiMessage {
     },
     Profile {
         request_id: u64,
-        result: Result<ProfileContent, String>,
+        result: Result<Box<ProfileContent>, String>,
     },
 }
 
@@ -307,7 +307,7 @@ impl AtlasApp {
                     self.profile_loading = false;
                     match result {
                         Ok(profile) => {
-                            self.profile_content = Some(profile);
+                            self.profile_content = Some(*profile);
                             self.profile_error = None;
                         }
                         Err(message) => {
@@ -475,13 +475,13 @@ impl AtlasApp {
                 ProfileTarget::Game { identifier, .. } => api_client
                     .fetch_game_profile(&identifier)
                     .await
-                    .map(ProfileContent::Game),
+                    .map(|profile| Box::new(ProfileContent::Game(profile))),
                 ProfileTarget::Organization {
                     identifier, kind, ..
                 } => api_client
                     .fetch_organization_profile(&identifier, kind)
                     .await
-                    .map(ProfileContent::Organization),
+                    .map(|profile| Box::new(ProfileContent::Organization(profile))),
             };
             let _ = sender.send(UiMessage::Profile { request_id, result });
         });
@@ -1791,10 +1791,10 @@ impl AtlasApp {
             Self::section_card(ui, "Profile request failed", |ui| {
                 ui.label(RichText::new(message.as_str()).size(12.0).color(RED));
                 ui.add_space(8.0);
-                if ui.button("Retry profile request").clicked() {
-                    if let Some(target) = self.active_profile_target.clone() {
-                        self.start_profile_load(target);
-                    }
+                if ui.button("Retry profile request").clicked()
+                    && let Some(target) = self.active_profile_target.clone()
+                {
+                    self.start_profile_load(target);
                 }
             });
             return;
