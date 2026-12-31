@@ -18,6 +18,20 @@ const enhancerSource = await readFile(
 
 const scopeUrl = "https://f4ntis.github.io/game-industry-atlas/";
 
+const boundedReaderStart = appSource.indexOf("  async function readBoundedSnapshotJson(response) {");
+const boundedReaderEnd = appSource.indexOf("  async function loadSnapshot()", boundedReaderStart);
+assert.ok(boundedReaderStart >= 0 && boundedReaderEnd > boundedReaderStart);
+const boundedReaderSource = appSource.slice(boundedReaderStart, boundedReaderEnd);
+const readBoundedSnapshotJson = await vm.runInNewContext(
+  `(async () => {
+    const SNAPSHOT_MAX_BYTES = 10 * 1024 * 1024;
+    ${boundedReaderSource}
+    return readBoundedSnapshotJson;
+  })()`,
+  { TextDecoder, Uint8Array, JSON },
+);
+
+
 function request(url, options = {}) {
   return {
     url,
@@ -348,4 +362,67 @@ test("the browser snapshot loader uses a streaming byte limit before JSON parsin
   assert.ok(appSource.includes('new TextDecoder("utf-8", { fatal: true })'));
   assert.ok(appSource.includes('!["static-preview", "published"].includes(data.mode)'));
   assert.ok(appSource.includes('timestamp.toISOString().slice(0, 19) !== data.generatedAt.slice(0, 19)'));
+});
+
+test("browser snapshot reader parses a valid bounded response", async () => {
+  const expected = { schemaVersion: 1, mode: "static-preview" };
+  const response = new Response(JSON.stringify(expected), {
+    headers: { "content-type": "application/json" },
+  });
+  const result = await readBoundedSnapshotJson(response);
+  assert.equal(JSON.stringify(result), JSON.stringify(expected));
+});
+
+test("browser snapshot reader rejects a declared body larger than 10 MiB", async () => {
+  const response = new Response("{}", {
+    headers: { "content-length": String(10 * 1024 * 1024 + 1) },
+  });
+  await assert.rejects(
+    () => readBoundedSnapshotJson(response),
+    /10 MiB safety limit/,
+  );
+});
+
+test("browser snapshot reader cancels a streamed body as soon as it exceeds 10 MiB", async () => {
+  const chunk = new Uint8Array(5 * 1024 * 1024);
+  let cancelled = false;
+  const response = new Response(new ReadableStream({
+    pull(controller) {
+      controller.enqueue(chunk);
+      if (chunk.byteLength && !cancelled) {
+        controller.enqueue(new Uint8Array(1));
+      }
+    },
+    cancel() {
+      cancelled = true;
+    },
+  }));
+
+  await assert.rejects(
+    () => readBoundedSnapshotJson(response),
+    /10 MiB safety limit/,
+  );
+  assert.equal(cancelled, true);
+});
+
+test("browser snapshot reader rejects malformed UTF-8 rather than replacing bytes", async () => {
+  const response = new Response(new Uint8Array([0xc3, 0x28]));
+  await assert.rejects(
+    () => readBoundedSnapshotJson(response),
+    /encoded data|encoding|UTF-8/i,
+  );
+});
+
+test("browser snapshot reader also caps array-buffer fallback responses", async () => {
+  const response = {
+    headers: new Headers(),
+    body: null,
+    async arrayBuffer() {
+      return new Uint8Array(10 * 1024 * 1024 + 1).buffer;
+    },
+  };
+  await assert.rejects(
+    () => readBoundedSnapshotJson(response),
+    /10 MiB safety limit/,
+  );
 });
