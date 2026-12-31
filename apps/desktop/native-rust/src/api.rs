@@ -115,10 +115,6 @@ impl ApiClient {
         Ok(Self { backend_url, http })
     }
 
-    pub fn backend_url(&self) -> &str {
-        &self.backend_url
-    }
-
     fn endpoint(&self, path: &str) -> Result<Url, String> {
         let base = Url::parse(&self.backend_url)
             .map_err(|_| "The saved backend address is invalid.".to_owned())?;
@@ -361,7 +357,7 @@ mod tests {
     #[test]
     fn creates_a_reusable_http_client_for_the_validated_origin() {
         let client = ApiClient::new("https://api.example.org/").expect("valid API client");
-        assert_eq!(client.backend_url(), "https://api.example.org");
+        assert_eq!(client.backend_url, "https://api.example.org");
     }
 
     #[test]
