@@ -282,7 +282,9 @@ def main() -> int:
             "snapshot.json", "GIA_PUBLIC_SNAPSHOT_READY", "data.schemaVersion !== 1",
             "publicCoordinates", "hasMapAttribution", "sourceAttribution",
             "Array.isArray(location.roles)", ".setDOMContent(popup)",
-            "title.textContent = properties.name", "attribution.textContent = properties.sourceAttribution"
+            "title.textContent = properties.name", "attribution.textContent = properties.sourceAttribution",
+            'generatedAt: data.mode === "published" ? data.generatedAt : null',
+            "snapshot.generatedAt", "Static preview · no published timestamp"
         ):
             if token not in js_text:
                 fail(f"site/assets/app.js: expected workspace behaviour is missing: {token}")
