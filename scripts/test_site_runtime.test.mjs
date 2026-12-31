@@ -39,16 +39,16 @@ const coordinatesEnd = appSource.indexOf("\n  function publicLocationCount", coo
 assert.ok(coordinatesStart >= 0 && coordinatesEnd > coordinatesStart);
 const coordinatesSource = appSource.slice(coordinatesStart, coordinatesEnd);
 const publicCoordinates = vm.runInNewContext(
-  `() => { ${coordinatesSource}; return publicCoordinates; }`() ,
-)();
+  `(() => { ${coordinatesSource}; return publicCoordinates; })()`,
+);
 
 const csvHelperStart = enhancerSource.indexOf("  function neutralizeCsvFormula(value) {");
 const csvHelperEnd = enhancerSource.indexOf("\n  function exportTable", csvHelperStart);
 assert.ok(csvHelperStart >= 0 && csvHelperEnd > csvHelperStart);
 const csvHelperSource = enhancerSource.slice(csvHelperStart, csvHelperEnd);
 const neutralizeCsvFormula = vm.runInNewContext(
-  `() => { ${csvHelperSource}; return neutralizeCsvFormula; }`() ,
-)();
+  `(() => { ${csvHelperSource}; return neutralizeCsvFormula; })()`,
+);
 
 function request(url, options = {}) {
   return {
