@@ -153,6 +153,9 @@ if (fs.existsSync(operationsSourcePath)) {
       errors.push("Missing required industry query service: " + exportName);
     }
   }
+  if (/safePublicUrl\\([^)]*\\)\\s*\\?\\?\\s*row\\./.test(operationsSource)) {
+    errors.push("Public read-model URLs must never fall back to an unsanitized database value");
+  }
 }
 
 const lineageSourcePath = path.join(database, "src/game-lineage.ts");
