@@ -284,7 +284,11 @@ def main() -> int:
             "Array.isArray(location.roles)", ".setDOMContent(popup)",
             "title.textContent = properties.name", "attribution.textContent = properties.sourceAttribution",
             'generatedAt: data.mode === "published" ? data.generatedAt : null',
-            "snapshot.generatedAt", "Static preview · no published timestamp"
+            "snapshot.generatedAt", "snapshotFreshnessStatus(snapshot, snapshotStatus)",
+            "SNAPSHOT_STALE_AFTER_MS", "SNAPSHOT_CLOCK_SKEW_TOLERANCE_MS",
+            "scheduleSnapshotFreshnessUpdate", "Stale · last update ",
+            "Clock mismatch · published time is in the future",
+            "Static preview · no published timestamp"
         ):
             if token not in js_text:
                 fail(f"site/assets/app.js: expected workspace behaviour is missing: {token}")
