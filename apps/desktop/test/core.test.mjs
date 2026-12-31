@@ -180,3 +180,12 @@ test("toggleSavedRecord rejects unsupported record kinds without mutating state"
   assert.equal(result.changed,false);
   assert.deepEqual(result.records,normalizeSavedRecords(existing));
 });
+
+
+test("saved record storage is bounded to 500 records",()=>{
+  const records=Array.from({length:500},(_,index)=>({kind:"games",identifier:"game-"+index,label:"Game "+index}));
+  assert.equal(normalizeSavedRecords(records).length,500);
+  const result=toggleSavedRecord(records,{kind:"publishers",identifier:"new-publisher",label:"New Publisher"});
+  assert.equal(result.changed,false);
+  assert.equal(result.records.length,500);
+});
