@@ -512,9 +512,9 @@ test("public map coordinates reject null, empty, missing and out-of-range values
   assert.equal(publicCoordinates({ longitude: "   ", latitude: "10" }), null);
   assert.equal(publicCoordinates({ longitude: 181, latitude: 0 }), null);
   assert.equal(publicCoordinates({ longitude: 0, latitude: -91 }), null);
-  assert.deepEqual(publicCoordinates({ longitude: 0, latitude: 0 }), [0, 0]);
-  assert.deepEqual(publicCoordinates({ longitude: -180, latitude: 90 }), [-180, 90]);
-  assert.deepEqual(publicCoordinates({ longitude: "12.5", latitude: "-33.25" }), [12.5, -33.25]);
+  assert.deepEqual(Array.from(publicCoordinates({ longitude: 0, latitude: 0 })), [0, 0]);
+  assert.deepEqual(Array.from(publicCoordinates({ longitude: -180, latitude: 90 })), [-180, 90]);
+  assert.deepEqual(Array.from(publicCoordinates({ longitude: "12.5", latitude: "-33.25" })), [12.5, -33.25]);
 });
 
 test("map role and popup fields tolerate malformed snapshot role values", () => {
