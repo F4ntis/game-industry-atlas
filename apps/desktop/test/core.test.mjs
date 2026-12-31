@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildBackendDiagnostics,buildCatalogueParams,buildCsv,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,normalizeSavedRecords,safeExternalUrl,safeGgDealsUrl,toggleSavedRecord} from "../ui/core.js";
+import {buildBackendDiagnostics,buildCatalogueParams,buildCsv,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,normalizePagination,normalizeSavedRecords,safeExternalUrl,safeGgDealsUrl,toggleSavedRecord} from "../ui/core.js";
 
 test("normalizes secure backend URLs and removes trailing slashes",()=>{
   assert.equal(normalizeBackendUrl(" https://api.example.com/ "),"https://api.example.com");
@@ -211,4 +211,34 @@ test("can remove a saved record when the local list is at its maximum size",()=>
   assert.equal(result.saved,false);
   assert.equal(result.records.length,499);
   assert.equal(result.records.some(item=>item.identifier==="game-250"),false);
+});
+
+
+test("normalizes pagination using bounded integer values",()=>{
+  assert.deepEqual(normalizePagination({page:2,pageSize:25,total:51}),{
+    page:2,pageSize:25,total:51,totalPages:3
+  });
+  assert.deepEqual(normalizePagination({page:20,pageSize:25,total:51}),{
+    page:3,pageSize:25,total:51,totalPages:3
+  });
+});
+
+test("rejects malformed pagination values instead of reflecting them into HTML",()=>{
+  assert.deepEqual(normalizePagination({
+    page:'1" onclick="alert(1)',
+    pageSize:"<script>",
+    total:"<img src=x>",
+    totalPages:"999999999999999999999999"
+  }),{
+    page:1,pageSize:25,total:0,totalPages:0
+  });
+  assert.equal(normalizePagination(null),null);
+  assert.equal(normalizePagination([]),null);
+});
+
+test("pagination bounds reject negative and excessive counts",()=>{
+  assert.deepEqual(normalizePagination({page:-4,pageSize:50000,total:-10}),{
+    page:1,pageSize:1000,total:0,totalPages:0
+  });
+  assert.equal(normalizePagination({page:1,pageSize:25,total:9_000_000_000}).total,1_000_000_000);
 });
