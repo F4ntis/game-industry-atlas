@@ -9,6 +9,7 @@ on:
       - "docs/product/assets/game-industry-atlas-logo.webp"
       - ".github/workflows/pages.yml"
       - "scripts/validate_site.py"
+      - "scripts/test_site_runtime.test.mjs"
       - "README.md"
       - "docs/engineering/GITHUB_PAGES.md"
   pull_request:
@@ -19,6 +20,7 @@ on:
       - "docs/product/assets/game-industry-atlas-logo.webp"
       - ".github/workflows/pages.yml"
       - "scripts/validate_site.py"
+      - "scripts/test_site_runtime.test.mjs"
       - "README.md"
       - "docs/engineering/GITHUB_PAGES.md"
   workflow_dispatch:
@@ -45,6 +47,22 @@ jobs:
           mkdir -p site/assets
           cp docs/product/assets/game-industry-atlas-logo.webp site/assets/logo.webp
           touch site/.nojekyll
+      - name: Stamp service-worker cache for this Pages build
+        env:
+          GIA_BUILD_ID: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path("site/service-worker.js")
+          source = path.read_text(encoding="utf-8")
+          token = "__GIA_BUILD_ID__"
+          build_id = os.environ["GIA_BUILD_ID"]
+          if source.count(token) != 1 or len(build_id) != 40:
+              raise SystemExit("Service-worker cache version could not be stamped safely.")
+          path.write_text(source.replace(token, build_id, 1), encoding="utf-8")
+          PY
       - name: Validate static site
         run: python3 scripts/validate_site.py
       - name: Check dashboard JavaScript syntax
@@ -52,6 +70,9 @@ jobs:
           node --check site/assets/app.js
           node --check site/assets/workspace-enhancements.js
           node --check site/assets/pwa.js
+          node --check site/service-worker.js
+      - name: Test PWA caching and offline failure paths
+        run: node --test scripts/test_site_runtime.test.mjs
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:

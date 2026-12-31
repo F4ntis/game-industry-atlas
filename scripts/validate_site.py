@@ -177,9 +177,34 @@ def main() -> int:
 
     if service_worker.exists():
         worker_text = service_worker.read_text(encoding="utf-8")
-        for token in ('request.method !== "GET"', 'url.pathname.includes("/api/")', 'request.credentials === "include"', 'data/snapshot.json', 'assets/workspace-refinement.css', 'assets/workspace-enhancements.js'):
+        for token in (
+            'request.method !== "GET"',
+            'url.pathname.includes("/api/")',
+            'request.credentials === "include"',
+            'data/snapshot.json',
+            'assets/workspace-refinement.css',
+            'assets/workspace-enhancements.js',
+            'request.destination === "script"',
+            'request.destination === "style"',
+            'Promise.allSettled(APP_SHELL.map',
+            '__GIA_BUILD_ID__',
+        ):
             if token not in worker_text:
                 fail(f"site/service-worker.js: safe offline caching rule is missing: {token}")
+        shell_match = re.search(r"const APP_SHELL = \\[(.*?)\\];", worker_text, re.S)
+        if not shell_match:
+            fail("site/service-worker.js: public app-shell allowlist is missing")
+        else:
+            for target in re.findall(r'"([^"]+)"', shell_match.group(1)):
+                resolved = (SITE / target).resolve()
+                try:
+                    resolved.relative_to(SITE.resolve())
+                except ValueError:
+                    fail(f"site/service-worker.js: app-shell asset escapes site scope: {target}")
+                    continue
+                candidate = resolved / "index.html" if resolved.is_dir() else resolved
+                if not candidate.is_file():
+                    fail(f"site/service-worker.js: app-shell asset is missing: {target}")
         if "https://tiles.openfreemap.org" in worker_text or "maplibre" in worker_text.lower():
             fail("site/service-worker.js: third-party map assets must not be cached")
 
@@ -229,9 +254,18 @@ def main() -> int:
 
     if app_js.exists():
         js_text = app_js.read_text(encoding="utf-8")
-        for token in ("aria-expanded", "Escape", "ctrlKey", "hashchange", "maplibregl", "snapshot.json"):
+        for token in (
+            "aria-expanded", "Escape", "ctrlKey", "hashchange", "maplibregl",
+            "snapshot.json", "GIA_PUBLIC_SNAPSHOT_READY", "schemaVersion === 1"
+        ):
             if token not in js_text:
                 fail(f"site/assets/app.js: expected workspace behaviour is missing: {token}")
+    if workspace_js.exists():
+        enhancement_text = workspace_js.read_text(encoding="utf-8")
+        if "window.GIA_PUBLIC_SNAPSHOT_READY" not in enhancement_text:
+            fail("site/assets/workspace-enhancements.js: shared validated snapshot promise is missing")
+        if "fetch(" in enhancement_text:
+            fail("site/assets/workspace-enhancements.js: must not fetch a duplicate public snapshot")
     if workspace_js.exists():
         enhancement_text = workspace_js.read_text(encoding="utf-8")
         for token in ("searchSets", "data-gia-sort", "data-gia-export", "createObjectURL", "URLSearchParams"):

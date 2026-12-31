@@ -13,5 +13,5 @@ GitHub Pages does not run the canonical Next.js API, PostgreSQL/PostGIS database
 
 The Pages workspace is installable as a browser-managed PWA after the Pages deployment is available. The manifest and service worker use paths relative to this project site, so the app stays scoped to `/game-industry-atlas/`.
 
-The service worker caches the public application shell and last valid static snapshot only. It never caches authenticated requests or API mutations. Live data, sign-in and third-party map tiles require a network connection. See the [product and delivery plan](../docs/product/GITHUB_PAGES_PRODUCT_PLAN.md) and [PWA deployment notes](../docs/engineering/GITHUB_PAGES.md).
+The Pages build stamps the service-worker cache with its commit SHA, so each deployment invalidates stale shell assets. Shell pre-caching is best-effort: a missing file, offline first install or storage quota error does not prevent the worker from installing. HTML, scripts, styles and the JSON snapshot use network-first caching with the last known-good public response as the offline fallback; other same-origin public assets use cache-first. Authenticated requests, API routes, non-GET requests and third-party map tiles are never cached. See the [product and delivery plan](../docs/product/GITHUB_PAGES_PRODUCT_PLAN.md) and [PWA deployment notes](../docs/engineering/GITHUB_PAGES.md).
 

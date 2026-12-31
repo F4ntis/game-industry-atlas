@@ -2,8 +2,7 @@
 (() => {
   "use strict";
 
-  const SNAPSHOT_URL = "./data/snapshot.json";
-  const MODULES = [
+remove duplicate snapshot url  const MODULES = [
     { slug: "", label: "Overview", group: "Discover" },
     { slug: "explore", label: "Explore map", group: "Discover" },
     { slug: "developers", label: "Developers", group: "Discover" },
@@ -254,11 +253,14 @@
   async function initialise() {
     observeWorkspace();
     try {
-      const response = await fetch(SNAPSHOT_URL, { cache: "no-cache", headers: { Accept: "application/json" } });
-      if (!response.ok) throw new Error("Data snapshot unavailable");
-      const data = await response.json();
-      if (!data || data.schemaVersion !== 1) throw new Error("Unsupported data snapshot");
-      snapshot = data;
+      const ready = window.GIA_PUBLIC_SNAPSHOT_READY;
+      if (!ready || typeof ready.then !== "function") {
+        throw new Error("The primary workspace did not expose its validated snapshot.");
+      }
+      snapshot = await ready;
+      if (!snapshot || snapshot.schemaVersion !== 1) {
+        throw new Error("The shared public snapshot is unavailable or unsupported.");
+      }
       bindGlobalSearch(snapshot);
     } catch (error) {
       const input = document.querySelector("#global-search");
@@ -266,7 +268,13 @@
       if (input && results) {
         input.addEventListener("input", () => {
           if (!input.value.trim()) return;
-          results.innerHTML = '<div class="search-results-label">DATA STATUS</div><div class="search-result">Public records are unavailable. Module navigation is still available.</div>';
+          const label = document.createElement("div");
+          label.className = "search-results-label";
+          label.textContent = "DATA STATUS";
+          const message = document.createElement("div");
+          message.className = "search-result";
+          message.textContent = "Public records are unavailable. Module navigation is still available.";
+          results.replaceChildren(label, message);
           results.classList.add("is-open");
           input.setAttribute("aria-expanded", "true");
         });

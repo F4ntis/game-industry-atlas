@@ -245,6 +245,7 @@
   ];
 
   let snapshot = { organizations: [], games: [], countries: [], cities: [], mapLocations: [], sources: defaultSources, activity: [] };
+  let snapshotStatus = "loading";
   let mapInstance = null;
 
   function parseRoute() {
@@ -380,9 +381,12 @@
     const games = snapshot.games?.length ?? 0;
     const countries = snapshot.countries?.length ?? 0;
     const sourcesActive = (snapshot.sources || []).filter((source) => source.status === "active").length;
+    const snapshotBadge = snapshotStatus === "available"
+      ? '<span class="chip"><span class="chip-dot"></span> Static snapshot ready</span>'
+      : '<span class="chip warning"><span class="chip-dot"></span> Snapshot unavailable</span>';
     return `
       <div class="page-stack">
-        ${pageHeader("GLOBAL GAMING INDUSTRY", "Industry overview", "A connected view of the companies, games, markets and people behind the global gaming industry.", '<span class="chip"><span class="chip-dot"></span> Static data snapshot</span><span class="chip warning"><span class="chip-dot"></span> No live API</span>')}
+        ${pageHeader("GLOBAL GAMING INDUSTRY", "Industry overview", "A connected view of the companies, games, markets and people behind the global gaming industry.", snapshotBadge + '<span class="chip warning"><span class="chip-dot"></span> No live API</span>')}
         <section class="metrics-grid">
           ${metric("COMPANIES INDEXED", organizations ? organizations.toLocaleString("en-US") : "—", organizations ? "Records in static snapshot" : "Awaiting verified records", "building")}
           ${metric("GAMES IN LIBRARY", games ? games.toLocaleString("en-US") : "—", games ? "Records in static snapshot" : "Catalogue import not active", "games")}
@@ -768,22 +772,45 @@
 
   async function loadSnapshot() {
     try {
-      const response = await fetch(DATA_URL, { cache: "no-cache", headers: { Accept: "application/json" } });
-      if (!response.ok) throw new Error("snapshot unavailable");
+      const response = await fetch(DATA_URL, {
+        cache: "no-cache",
+        headers: { Accept: "application/json" }
+      });
+      if (!response.ok) throw new Error(`Snapshot request failed (HTTP ${response.status}).`);
       const data = await response.json();
-      if (data && data.schemaVersion === 1) {
-        snapshot = {
-          organizations: Array.isArray(data.organizations) ? data.organizations : [],
-          games: Array.isArray(data.games) ? data.games : [],
-          countries: Array.isArray(data.countries) ? data.countries : [],
-          cities: Array.isArray(data.cities) ? data.cities : [],
-          mapLocations: Array.isArray(data.mapLocations) ? data.mapLocations : [],
-          sources: Array.isArray(data.sources) ? data.sources : defaultSources,
-          activity: Array.isArray(data.activity) ? data.activity : []
-        };
+      const requiredArrays = [
+        "organizations", "games", "countries", "cities",
+        "mapLocations", "sources", "activity"
+      ];
+      if (
+        !data ||
+        typeof data !== "object" ||
+        data.schemaVersion !== 1 ||
+        requiredArrays.some((key) => !Array.isArray(data[key]))
+      ) {
+        throw new Error("The public data snapshot does not match schema version 1.");
       }
+      snapshot = {
+        organizations: data.organizations,
+        games: data.games,
+        countries: data.countries,
+        cities: data.cities,
+        mapLocations: data.mapLocations,
+        sources: data.sources,
+        activity: data.activity
+      };
+      snapshotStatus = "available";
     } catch {
-      snapshot = { organizations: [], games: [], countries: [], cities: [], mapLocations: [], sources: defaultSources, activity: [] };
+      snapshot = {
+        organizations: [],
+        games: [],
+        countries: [],
+        cities: [],
+        mapLocations: [],
+        sources: defaultSources,
+        activity: []
+      };
+      snapshotStatus = "unavailable";
     }
   }
 
@@ -807,5 +834,9 @@
   });
 
   window.addEventListener("hashchange", renderPage);
-  loadSnapshot().finally(renderPage);
+  window.GIA_PUBLIC_SNAPSHOT_READY = loadSnapshot().then(() => {
+    window.GIA_PUBLIC_SNAPSHOT = snapshot;
+    return snapshot;
+  });
+  window.GIA_PUBLIC_SNAPSHOT_READY.then(renderPage).catch(renderPage);
 })();

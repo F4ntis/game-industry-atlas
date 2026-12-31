@@ -2,14 +2,18 @@
 "use strict";
 
 const CACHE_PREFIX = "gia-pages-";
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}__GIA_BUILD_ID__`;
 const APP_SHELL = [
   "./",
   "./index.html",
+  "./about.html",
+  "./404.html",
   "./manifest.webmanifest",
   "./assets/app.css",
   "./assets/workspace-refinement.css",
+  "./assets/site.css",
   "./assets/app.js",
+  "./assets/site.js",
   "./assets/workspace-enhancements.js",
   "./assets/pwa.js",
   "./assets/app-icon.svg",
@@ -23,28 +27,78 @@ function scopedUrl(path) {
 
 async function cachePublicResponse(request, response) {
   if (!response || !response.ok || response.type === "opaque") return response;
-  const cache = await caches.open(CACHE_NAME);
-  await cache.put(request, response.clone());
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(request, response.clone());
+  } catch {
+    // Cache quota and storage failures must never discard a successful network response.
+  }
   return response;
+}
+
+async function precachePublicShell() {
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    await Promise.allSettled(APP_SHELL.map(async (path) => {
+      const url = scopedUrl(path);
+      const response = await fetch(url, { cache: "reload" });
+      if (response.ok && response.type !== "opaque") {
+        await cache.put(url, response);
+      }
+    }));
+  } catch {
+    // Offline first install or unavailable Cache Storage must not prevent the worker from installing.
+  }
+}
+
+async function readCachedResponse(request) {
+  try {
+    return await caches.match(request);
+  } catch {
+    return undefined;
+  }
+}
+
+async function networkFirst(request, fallbackPath) {
+  let networkResponse;
+  try {
+    networkResponse = await fetch(request);
+    if (networkResponse.ok) {
+      return await cachePublicResponse(request, networkResponse);
+    }
+  } catch {
+    // Use the last known-good public response below.
+  }
+
+  const cached = await readCachedResponse(request);
+  if (cached) return cached;
+  if (fallbackPath) {
+    const fallback = await readCachedResponse(scopedUrl(fallbackPath));
+    if (fallback) return fallback;
+  }
+  return networkResponse || Response.error();
 }
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL.map(scopedUrl)))
-      .then(() => self.skipWaiting())
+    precachePublicShell().finally(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(
-        keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+  event.waitUntil((async () => {
+    try {
+      const keys = await caches.keys();
+      await Promise.allSettled(
+        keys
+          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
           .map((key) => caches.delete(key))
-      ))
-      .then(() => self.clients.claim())
-  );
+      );
+    } catch {
+      // Keep the new worker active even when old-cache cleanup is blocked.
+    }
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener("fetch", (event) => {
@@ -55,31 +109,30 @@ self.addEventListener("fetch", (event) => {
   const scope = new URL(self.registration.scope);
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
 
-  // API/auth responses are always network-only and are never placed in Cache Storage.
+  // API/auth responses are network-only. Never cache credentialed or cross-origin content.
   if (url.pathname.includes("/api/") || request.credentials === "include") return;
 
-  if (url.pathname.endsWith("/data/snapshot.json")) {
-    event.respondWith(
-      fetch(request)
-        .then((response) => cachePublicResponse(request, response))
-        .catch(async () => (await caches.match(request)) || Response.error())
-    );
+  if (
+    url.pathname.endsWith("/data/snapshot.json") ||
+    request.mode === "navigate" ||
+    request.destination === "script" ||
+    request.destination === "style"
+  ) {
+    event.respondWith(networkFirst(
+      request,
+      request.mode === "navigate" ? "./index.html" : null
+    ));
     return;
   }
 
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => response)
-        .catch(async () => (await caches.match(scopedUrl("./index.html"))) || Response.error())
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => cachePublicResponse(request, response));
-    })
-  );
+  event.respondWith((async () => {
+    const cached = await readCachedResponse(request);
+    if (cached) return cached;
+    try {
+      const response = await fetch(request);
+      return await cachePublicResponse(request, response);
+    } catch {
+      return Response.error();
+    }
+  })());
 });
