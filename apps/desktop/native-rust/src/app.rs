@@ -3691,59 +3691,6 @@ impl AtlasApp {
         });
     }
 
-    fn render_migration_placeholder(&self, ui: &mut Ui, view: View) {
-        let (eyebrow, title, description) = match view {
-            View::Games => (
-                "CATALOGUE",
-                "Games",
-                "Search, pagination, filters and evidence-backed game profiles.",
-            ),
-            View::Developers => (
-                "ORGANISATIONS",
-                "Developers",
-                "Developer directory and verified studio profiles.",
-            ),
-            View::Publishers => (
-                "ORGANISATIONS",
-                "Publishers",
-                "Publisher directory and source-backed organisation profiles.",
-            ),
-            View::Saved => (
-                "PERSONAL WORKSPACE",
-                "Saved records",
-                "A device-local list of bookmarked games and organisations.",
-            ),
-            View::Prices => (
-                "MARKET INTELLIGENCE",
-                "Price intelligence",
-                "Official-retail price comparisons and historical low data.",
-            ),
-            View::Financials => (
-                "FINANCIAL RESEARCH",
-                "Financial data",
-                "Annual public-company financial facts with direct source filings.",
-            ),
-            View::Overview | View::Settings | View::Profile => {
-                ("DESKTOP", "Workspace", "Native desktop module.")
-            }
-        };
-
-        Self::page_heading(ui, eyebrow, title, description);
-        Self::section_card(ui, "Scheduled migration stage", |ui| {
-            ui.label(
-                RichText::new("This module has not been moved into the native client yet.")
-                    .size(15.0)
-                    .strong()
-                    .color(TEXT),
-            );
-            ui.add_space(7.0);
-            ui.label(
-                RichText::new("It will be migrated after the Rust shell, configuration storage and asynchronous API boundary have passed the Windows CI checks. The current Tauri application remains available during this transition.")
-                    .size(12.0)
-                    .color(MUTED),
-            );
-        });
-    }
 }
 
 impl eframe::App for AtlasApp {
@@ -3771,7 +3718,6 @@ impl eframe::App for AtlasApp {
                         View::Financials => self.render_financials(ui),
                         View::Profile => self.render_profile(ui),
                         View::Settings => self.render_settings(ui),
-                        other => self.render_migration_placeholder(ui, other),
                     });
             });
 
