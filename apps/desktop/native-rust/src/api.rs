@@ -975,8 +975,8 @@ mod tests {
         use std::thread;
         use std::time::Duration;
 
-        let destination = TcpListener::bind("127.0.0.1:0")
-            .expect("redirect destination should bind");
+        let destination =
+            TcpListener::bind("127.0.0.1:0").expect("redirect destination should bind");
         destination
             .set_nonblocking(true)
             .expect("redirect destination should be non-blocking");

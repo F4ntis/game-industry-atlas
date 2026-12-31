@@ -34,12 +34,7 @@ fn inside_round_rect(x: f32, y: f32, rect: RoundedRect) -> bool {
     dx * dx + dy * dy <= rect.radius * rect.radius
 }
 
-fn fill_round_rect(
-    pixels: &mut [u8],
-    size: u32,
-    rect: RoundedRect,
-    color: [u8; 4],
-) {
+fn fill_round_rect(pixels: &mut [u8], size: u32, rect: RoundedRect, color: [u8; 4]) {
     for y in max(0, rect.top.floor() as i32)..min(size as i32, rect.bottom.ceil() as i32) {
         for x in max(0, rect.left.floor() as i32)..min(size as i32, rect.right.ceil() as i32) {
             if inside_round_rect(x as f32 + 0.5, y as f32 + 0.5, rect) {
@@ -73,8 +68,7 @@ fn draw_line(
             let projection = if length_squared <= f32::EPSILON {
                 0.0
             } else {
-                (((px - from.0) * dx + (py - from.1) * dy) / length_squared)
-                    .clamp(0.0, 1.0)
+                (((px - from.0) * dx + (py - from.1) * dy) / length_squared).clamp(0.0, 1.0)
             };
             let closest_x = from.0 + projection * dx;
             let closest_y = from.1 + projection * dy;
@@ -349,7 +343,10 @@ mod tests {
             .chunks_exact(4)
             .filter(|pixel| pixel[0] == 239 && pixel[1] == 68 && pixel[2] == 68)
             .count();
-        assert!(red_pixels > 300, "the map pin must be visible at native size");
+        assert!(
+            red_pixels > 300,
+            "the map pin must be visible at native size"
+        );
     }
 
     #[test]
@@ -362,14 +359,26 @@ mod tests {
         let mut sizes = Vec::new();
         for index in 0..7 {
             let offset = 6 + index * 16;
-            let width = if ico[offset] == 0 { 256 } else { ico[offset] as u32 };
-            let height = if ico[offset + 1] == 0 { 256 } else { ico[offset + 1] as u32 };
+            let width = if ico[offset] == 0 {
+                256
+            } else {
+                ico[offset] as u32
+            };
+            let height = if ico[offset + 1] == 0 {
+                256
+            } else {
+                ico[offset + 1] as u32
+            };
             assert_eq!(width, height);
             let image_size = u32::from_le_bytes(
-                ico[offset + 8..offset + 12].try_into().expect("ICO size field"),
+                ico[offset + 8..offset + 12]
+                    .try_into()
+                    .expect("ICO size field"),
             ) as usize;
             let image_offset = u32::from_le_bytes(
-                ico[offset + 12..offset + 16].try_into().expect("ICO offset field"),
+                ico[offset + 12..offset + 16]
+                    .try_into()
+                    .expect("ICO offset field"),
             ) as usize;
             assert!(image_size > 40);
             assert!(image_offset >= 6 + 7 * 16);

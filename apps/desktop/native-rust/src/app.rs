@@ -384,10 +384,7 @@ impl AtlasApp {
         creation_context.egui_ctx.set_visuals(visuals);
 
         let brand_icon_rgba = crate::brand_icon::render_rgba(256);
-        let brand_image = egui::ColorImage::from_rgba_unmultiplied(
-            [256, 256],
-            &brand_icon_rgba,
-        );
+        let brand_image = egui::ColorImage::from_rgba_unmultiplied([256, 256], &brand_icon_rgba);
         let brand_texture = creation_context.egui_ctx.load_texture(
             "gia-native-brand-icon",
             brand_image,
