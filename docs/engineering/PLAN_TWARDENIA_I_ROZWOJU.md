@@ -460,7 +460,7 @@ Ta sekcja rozdziela trzy stany: **implemented** (kod istnieje), **tested** (konk
 
 | Obszar | Problem | Poprawka | Status |
 | --- | --- | --- | --- |
-| Mapa / współrzędne | Number(null) i Number("") zwracają zero, co mogło pokazać rekord bez współrzędnych w punkcie (0, 0) i zawyżyć licznik lokalizacji | Wspólny walidator wymaga obecności obu wartości, odrzuca puste pola, sprawdza skończoność i zakres długości/szerokości geograficznej; bezpiecznie obsługuje role w formacie innym niż tablica | Implemented; testy regresyjne dodane, aktualny Pages CI oczekuje na potwierdzenie |
+| Mapa / współrzędne i atrybucja | Number(null) i Number("") zwracają zero, a frontend nie egzekwował sourceAttribution mimo że kontrakt backendu zwraca sourceName, sourceAttribution i attributionRequired | Wspólny walidator wymaga obecności współrzędnych, odrzuca puste pola i zakresy poza WGS84; punkt jest pomijany, jeżeli wymagana atrybucja jest pusta; popup wyświetla nazwę i tekst atrybucji przez textContent | Implemented; testy granicznych współrzędnych, wymogu atrybucji i bezpiecznego DOM dodane; aktualny Pages CI oczekuje na potwierdzenie |
 | Eksport CSV | Komórki były cytowane, ale nie neutralizowano prefiksów, które arkusz może interpretować jako formułę | Dodano neutralizację dla =, +, -, @ także po białych znakach i BOM, przed escapowaniem cudzysłowów | Implemented; testy helpera dodane, aktualny Pages CI oczekuje na potwierdzenie |
 | Renderowanie map popup | Nazwy i lokalizacja pochodzą ze snapshotu i nie powinny trafiać jako HTML | Popup budowany przez DOM i textContent, zamiast wstrzykiwania HTML; tabela używa escapeHtml | Confirmed in code and statically enforced; potrzebny real-browser E2E z payloadem XSS |
 
