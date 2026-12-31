@@ -1,7 +1,8 @@
 use crate::api::{
     ApiClient, CataloguePage, GameDirectoryItem, GameProfile, HealthResponse,
     OrganizationDirectoryItem, OrganizationKind, OrganizationProfile, Pagination,
-    PlatformDirectoryItem, PriceComparisonResponse, ProfileSource, normalize_backend_url,
+    PlatformDirectoryItem, PriceComparisonResponse, ProfileSource, SecFinancialEnvelope,
+    normalize_backend_url, normalize_sec_ticker,
 };
 use crate::config::AppConfig;
 use crate::saved::{
@@ -39,6 +40,10 @@ enum UiMessage {
     Prices {
         request_id: u64,
         result: Result<PriceComparisonResponse, String>,
+    },
+    SecFinancials {
+        request_id: u64,
+        result: Result<SecFinancialEnvelope, String>,
     },
     SavedImport {
         request_id: u64,
@@ -135,6 +140,39 @@ fn csv_cell(value: &str) -> String {
         normalized.insert(0, '\'');
     }
     format!("\"{}\"", normalized.replace('"', "\"\""))
+}
+
+
+fn safe_sec_url(raw: &str) -> Option<Url> {
+    let url = safe_external_url(raw)?;
+    if url.scheme() != "https"
+        || !matches!(url.host_str(), Some("sec.gov" | "www.sec.gov"))
+    {
+        return None;
+    }
+    Some(url)
+}
+
+fn format_sec_number(value: &serde_json::Number) -> String {
+    let raw = value.to_string();
+    if raw.contains('.') || raw.contains('e') || raw.contains('E') {
+        return raw;
+    }
+    let digits = raw.strip_prefix('-').unwrap_or(&raw);
+    if digits.is_empty() || !digits.chars().all(|character| character.is_ascii_digit()) {
+        return raw;
+    }
+    let mut grouped = String::with_capacity(raw.len() + raw.len() / 3);
+    if raw.starts_with('-') {
+        grouped.push('-');
+    }
+    for (index, character) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index) % 3 == 0 {
+            grouped.push(',');
+        }
+        grouped.push(character);
+    }
+    grouped
 }
 
 fn profile_target_for_saved(record: &SavedRecord) -> ProfileTarget {
@@ -309,6 +347,12 @@ pub struct AtlasApp {
     price_loading: bool,
     price_error: Option<String>,
     price_notice: Option<String>,
+    sec_ticker: String,
+    sec_result: Option<SecFinancialEnvelope>,
+    sec_request_id: u64,
+    sec_abort: Option<tokio::task::AbortHandle>,
+    sec_loading: bool,
+    sec_error: Option<String>,
     error: Option<String>,
     notice: Option<String>,
 }
@@ -405,6 +449,12 @@ impl AtlasApp {
             price_loading: false,
             price_error: None,
             price_notice: None,
+            sec_ticker: String::new(),
+            sec_result: None,
+            sec_request_id: 0,
+            sec_abort: None,
+            sec_loading: false,
+            sec_error: None,
             error: None,
             notice: None,
         };
@@ -523,6 +573,22 @@ impl AtlasApp {
                         }
                     }
                 }
+                UiMessage::SecFinancials { request_id, result }
+                    if request_id == self.sec_request_id =>
+                {
+                    self.sec_abort = None;
+                    self.sec_loading = false;
+                    match result {
+                        Ok(response) => {
+                            self.sec_result = Some(response);
+                            self.sec_error = None;
+                        }
+                        Err(message) => {
+                            self.sec_result = None;
+                            self.sec_error = Some(message);
+                        }
+                    }
+                }
                 UiMessage::SavedImport { request_id, result }
                     if request_id == self.saved_import_request_id =>
                 {
@@ -568,6 +634,7 @@ impl AtlasApp {
                 | UiMessage::Organizations { .. }
                 | UiMessage::Profile { .. }
                 | UiMessage::Prices { .. }
+                | UiMessage::SecFinancials { .. }
                 | UiMessage::SavedImport { .. } => {}
             }
         }
@@ -824,6 +891,49 @@ impl AtlasApp {
         self.price_response = None;
         self.price_error = None;
         self.price_notice = None;
+    }
+
+    fn invalidate_sec_lookup(&mut self) {
+        if let Some(task) = self.sec_abort.take() {
+            task.abort();
+        }
+        self.sec_request_id = self.sec_request_id.wrapping_add(1);
+        self.sec_loading = false;
+        self.sec_result = None;
+        self.sec_error = None;
+    }
+
+    fn start_sec_lookup(&mut self) {
+        self.invalidate_sec_lookup();
+        let ticker = match normalize_sec_ticker(&self.sec_ticker) {
+            Ok(ticker) => ticker,
+            Err(message) => {
+                self.sec_error = Some(message);
+                return;
+            }
+        };
+        self.sec_ticker = ticker.clone();
+
+        let Some(api_client) = self.api_client.clone() else {
+            self.sec_error =
+                Some("Configure the GIA backend before requesting SEC EDGAR data.".to_owned());
+            return;
+        };
+        let Some(runtime) = self.runtime.as_ref() else {
+            self.sec_error = Some("The background network runtime is unavailable.".to_owned());
+            return;
+        };
+
+        let request_id = self.sec_request_id;
+        let sender = self.ui_sender.clone();
+        let task = runtime.spawn(async move {
+            let result = api_client.fetch_sec_financials(&ticker).await;
+            let _ = sender.send(UiMessage::SecFinancials { request_id, result });
+        });
+
+        self.sec_abort = Some(task.abort_handle());
+        self.sec_loading = true;
+        self.sec_error = None;
     }
 
     fn set_price_game_selected(&mut self, game: &GameDirectoryItem, selected: bool) {
@@ -3109,6 +3219,215 @@ impl AtlasApp {
         }
     }
 
+    fn render_financials(&mut self, ui: &mut Ui) {
+        Self::page_heading(
+            ui,
+            "SEC EDGAR / ANNUAL FILINGS",
+            "Financial data",
+            "Read selected annual US-GAAP facts reported by SEC-listed companies.",
+        );
+
+        Self::section_card(ui, "Research scope and data source", |ui| {
+            ui.label(
+                RichText::new("This is an on-demand, read-only research view. It does not publish facts to the GIA database or GitHub Pages snapshot. Annual facts may use different accounting concepts or fiscal periods; open the original filing before comparing issuers.")
+                    .size(12.0)
+                    .color(MUTED),
+            );
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new("The backend resolves exact tickers and contacts SEC EDGAR. Its SEC_EDGAR_USER_AGENT and contact email remain server-side; the native client never calls SEC directly and requires no SEC API key.")
+                    .size(11.0)
+                    .color(MUTED),
+            );
+        });
+
+        if self.health.as_ref().is_some_and(|health| !health.providers.sec_edgar.configured) {
+            Self::section_card(ui, "Backend configuration", |ui| {
+                ui.label(
+                    RichText::new("SEC EDGAR is not configured on the backend. Set SEC_EDGAR_USER_AGENT to a descriptive application name with a monitored contact email, then check the connection again.")
+                        .size(12.0)
+                        .color(AMBER),
+                );
+            });
+        }
+
+        let mut should_lookup = false;
+        ui.add_space(12.0);
+        ui.horizontal_wrapped(|ui| {
+            let input = ui.add_sized(
+                [260.0, 36.0],
+                egui::TextEdit::singleline(&mut self.sec_ticker)
+                    .hint_text("Company ticker, e.g. EA, MSFT, TTWO")
+                    .char_limit(10),
+            );
+            let enter_pressed = input.lost_focus()
+                && ui.input(|input| input.key_pressed(egui::Key::Enter));
+            if ui
+                .add_enabled(
+                    !self.sec_loading,
+                    egui::Button::new(RichText::new("Load SEC facts").strong().color(TEXT))
+                        .fill(RED)
+                        .stroke(Stroke::new(1.0, RED)),
+                )
+                .clicked()
+                || (!self.sec_loading && enter_pressed)
+            {
+                should_lookup = true;
+            }
+        });
+        if should_lookup {
+            self.start_sec_lookup();
+        }
+
+        if self.sec_loading {
+            ui.add_space(12.0);
+            Self::section_card(ui, "Retrieving SEC filing facts", |ui| {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(
+                        RichText::new("Resolving the issuer and retrieving annual Company Facts through the GIA backend…")
+                            .size(12.0)
+                            .color(MUTED),
+                    );
+                });
+            });
+        }
+
+        let mut retry_lookup = false;
+        if let Some(message) = self.sec_error.as_deref() {
+            ui.add_space(12.0);
+            Self::section_card(ui, "SEC lookup unavailable", |ui| {
+                ui.label(RichText::new(message).size(12.0).color(RED));
+                if ui.button("Retry lookup").clicked() {
+                    retry_lookup = true;
+                }
+            });
+        }
+        if retry_lookup {
+            self.start_sec_lookup();
+        }
+
+        if let Some(response) = self.sec_result.clone() {
+            ui.add_space(12.0);
+            Self::section_card(ui, "SEC issuer", |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(
+                        RichText::new(response.data.company.name.as_str())
+                            .size(17.0)
+                            .strong()
+                            .color(TEXT),
+                    );
+                    ui.label(
+                        RichText::new(format!(
+                            "{} · CIK {}",
+                            response.data.company.ticker, response.data.company.cik
+                        ))
+                        .size(11.0)
+                        .color(MUTED),
+                    );
+                    if let Some(url) = safe_sec_url(&response.data.company.url) {
+                        ui.hyperlink_to("SEC issuer page", url.as_str());
+                    }
+                });
+                ui.label(
+                    RichText::new(format!(
+                        "Taxonomy: {} · Retrieved: {}",
+                        response.data.taxonomy, response.data.observed_at
+                    ))
+                    .size(10.0)
+                    .color(MUTED),
+                );
+            });
+
+            let observation_count = response
+                .data
+                .metrics
+                .iter()
+                .map(|metric| metric.observations.len())
+                .sum::<usize>();
+            Self::section_card(ui, "Annual reported facts", |ui| {
+                if observation_count == 0 {
+                    ui.label(
+                        RichText::new("No supported annual US-GAAP facts were returned for this issuer. This does not mean the company reported zero values.")
+                            .size(12.0)
+                            .color(MUTED),
+                    );
+                } else {
+                    egui::Grid::new("gia_sec_annual_facts")
+                        .striped(true)
+                        .num_columns(7)
+                        .show(ui, |ui| {
+                            for heading in [
+                                "METRIC",
+                                "FISCAL PERIOD",
+                                "REPORTED VALUE",
+                                "UNIT",
+                                "FORM",
+                                "FILED",
+                                "SOURCE",
+                            ] {
+                                ui.label(RichText::new(heading).size(9.0).strong().color(MUTED));
+                            }
+                            ui.end_row();
+
+                            for metric in &response.data.metrics {
+                                if metric.observations.is_empty() {
+                                    ui.label(RichText::new(metric.label.as_str()).size(11.0).color(TEXT));
+                                    ui.label(RichText::new("Not reported").size(10.0).color(MUTED));
+                                    ui.label("—");
+                                    ui.label("—");
+                                    ui.label("—");
+                                    ui.label("—");
+                                    ui.label("—");
+                                    ui.end_row();
+                                    continue;
+                                }
+                                for observation in &metric.observations {
+                                    ui.label(
+                                        RichText::new(metric.label.as_str())
+                                            .size(11.0)
+                                            .strong()
+                                            .color(TEXT),
+                                    );
+                                    let period = observation.period_start.as_deref()
+                                        .map(|start| format!("{start} — {}", observation.period_end))
+                                        .unwrap_or_else(|| format!("As of {}", observation.period_end));
+                                    ui.label(RichText::new(period).size(10.0).color(MUTED));
+                                    ui.label(
+                                        RichText::new(format_sec_number(&observation.value))
+                                            .size(11.0)
+                                            .strong()
+                                            .color(TEXT),
+                                    );
+                                    ui.label(RichText::new(observation.unit.as_str()).size(10.0).color(MUTED));
+                                    ui.label(RichText::new(observation.form.as_str()).size(10.0).color(MUTED));
+                                    ui.label(RichText::new(observation.filed_at.as_str()).size(10.0).color(MUTED));
+                                    if let Some(url) = safe_sec_url(&observation.filing_url) {
+                                        ui.hyperlink_to("Open filing", url.as_str());
+                                    } else {
+                                        ui.label(RichText::new("Unavailable").size(10.0).color(MUTED));
+                                    }
+                                    ui.end_row();
+                                }
+                            }
+                        });
+                }
+                ui.add_space(8.0);
+                ui.label(
+                    RichText::new("Values retain the issuer's reported unit and period. The view covers selected annual 10-K, 20-F and 40-F facts only; missing concepts remain unavailable.")
+                        .size(10.0)
+                        .color(MUTED),
+                );
+                if let Some(url) = safe_sec_url(&response.attribution.url) {
+                    ui.hyperlink_to(
+                        format!("Data attribution: {}", response.attribution.provider),
+                        url.as_str(),
+                    );
+                }
+            });
+        }
+    }
+
     fn render_settings(&mut self, ui: &mut Ui) {
         Self::page_heading(
             ui,
@@ -3192,6 +3511,7 @@ impl AtlasApp {
                                     self.platforms_request_id.wrapping_add(1);
                                 self.profile_request_id = self.profile_request_id.wrapping_add(1);
                                 self.price_request_id = self.price_request_id.wrapping_add(1);
+                                self.invalidate_sec_lookup();
                                 self.games_request_id = self.games_request_id.wrapping_add(1);
                                 self.organizations_request_id =
                                     self.organizations_request_id.wrapping_add(1);
@@ -3425,6 +3745,7 @@ impl eframe::App for AtlasApp {
                         }
                         View::Saved => self.render_saved(ui),
                         View::Prices => self.render_prices(ui),
+                        View::Financials => self.render_financials(ui),
                         View::Profile => self.render_profile(ui),
                         View::Settings => self.render_settings(ui),
                         other => self.render_migration_placeholder(ui, other),
@@ -3436,6 +3757,7 @@ impl eframe::App for AtlasApp {
             || self.organizations_loading
             || self.profile_loading
             || self.price_loading
+            || self.sec_loading
         {
             ui.ctx().request_repaint_after(Duration::from_millis(100));
         }
@@ -3444,7 +3766,18 @@ impl eframe::App for AtlasApp {
 
 #[cfg(test)]
 mod tests {
-    use super::{csv_cell, safe_external_url, safe_gg_deals_url};
+    use super::{csv_cell, safe_external_url, safe_gg_deals_url, safe_sec_url};
+
+
+    #[test]
+    fn sec_filing_links_are_restricted_to_https_sec_hosts() {
+        assert!(safe_sec_url("https://www.sec.gov/Archives/edgar/data/1/filing.htm").is_some());
+        assert!(safe_sec_url("https://sec.gov/edgar/browse/").is_some());
+        assert!(safe_sec_url("http://www.sec.gov/filing").is_none());
+        assert!(safe_sec_url("https://sec.gov.evil.example/filing").is_none());
+        assert!(safe_sec_url("https://user:pass@www.sec.gov/filing").is_none());
+        assert!(safe_sec_url("https://example.org/filing").is_none());
+    }
 
     #[test]
     fn csv_export_quotes_cells_and_neutralizes_formula_prefixes() {
