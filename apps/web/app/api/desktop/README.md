@@ -13,3 +13,4 @@ The GG.deals key is read from `GG_DEALS_API_KEY` on the server. The desktop app 
 - `GET /api/desktop/profile?kind=games|developers|publishers&id=<slug-or-uuid>` — evidence-filtered game and organisation profiles, including public credits, releases, locations and relationships.
 
 - `GET /api/desktop/platforms` — active platform reference records used by the desktop catalogue filters.
+- `GET /api/desktop/financials?dataset=observations|securities` — paginated, source-backed financial observations or listed securities; only records whose evidence and source permit redistribution are returned.

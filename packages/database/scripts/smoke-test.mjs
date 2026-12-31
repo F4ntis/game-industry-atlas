@@ -2033,11 +2033,13 @@ try {
   assert.equal(financials.items[0]?.entityName, "Synthetic Test Legal Entity Ltd");
   assert.equal(financials.items[0]?.valueNumeric, "100000.000000");
   assert.equal(financials.items[0]?.currencyCode, "USD");
+  assert.equal(financials.items[0]?.sourceUrl, "https://example.invalid/synthetic-source");
 
   const marketSecurities = await listMarketSecurities({ query: "GIA" }, client);
   assert.equal(marketSecurities.total, 1, "Market securities should be source-backed and rights-cleared");
   assert.equal(marketSecurities.items[0]?.observedValue, "42.50000000");
   assert.equal(marketSecurities.items[0]?.feedTiming, "historical");
+  assert.equal(marketSecurities.items[0]?.sourceUrl, "https://example.invalid/synthetic-source");
 
   const franchises = await listFranchises({ query: "Synthetic CI Franchise" }, client);
   assert.equal(franchises.total, 1, "Franchise directory should require source-backed franchise and relation evidence");

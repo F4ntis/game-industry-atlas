@@ -573,7 +573,7 @@ export type FinancialObservationItem = {
   reportedAt: string | null;
   methodologyNote: string | null;
   sourceName: string;
-  sourceUrl: string;
+  sourceUrl: string | null;
 };
 
 export async function listFinancialObservations(
@@ -644,7 +644,7 @@ export async function listFinancialObservations(
     reportedAt: toIso(row.reported_at),
     methodologyNote: row.methodology_note,
     sourceName: row.source_name,
-    sourceUrl: safePublicUrl(row.source_url) ?? row.source_url,
+    sourceUrl: safePublicUrl(row.source_url),
   })), count.rows[0]?.total, pagination.page, pagination.pageSize);
 }
 
@@ -662,6 +662,7 @@ export type MarketSecurityItem = {
   feedTiming: string | null;
   observedAt: string | null;
   sourceName: string | null;
+  sourceUrl: string | null;
 };
 
 export async function listMarketSecurities(
@@ -705,16 +706,18 @@ export async function listMarketSecurities(
     feed_timing: string | null;
     observed_at: Date | null;
     source_name: string | null;
+    source_url: string | null;
   }>(
     "SELECT security.id, COALESCE(legal.trading_name, legal.legal_name) AS legal_name, " +
     "security.ticker, exchange.display_name AS exchange_name, exchange.mic_code, " +
     "security.currency_code, security.listing_status, latest.numeric_value::text AS observed_value, " +
     "latest.observation_kind, latest.currency_code AS observation_currency, latest.feed_timing, " +
-    "latest.observed_at, latest.source_name" +
+    "latest.observed_at, latest.source_name, latest.source_url" +
     fromSql +
     "LEFT JOIN LATERAL (" +
     "   SELECT observation.numeric_value, observation.observation_kind, observation.currency_code, " +
-    "     observation.feed_timing, observation.observed_at, source.display_name AS source_name " +
+    "     observation.feed_timing, observation.observed_at, source.display_name AS source_name, " +
+    "     evidence.evidence_url AS source_url " +
     "   FROM gia.market_observations observation " +
     "   JOIN gia.evidence_records evidence ON evidence.id = observation.source_evidence_id " +
     "   JOIN gia.data_sources source ON source.id = evidence.source_id " +
@@ -740,6 +743,7 @@ export async function listMarketSecurities(
     feedTiming: row.feed_timing,
     observedAt: toIso(row.observed_at),
     sourceName: row.source_name,
+    sourceUrl: safePublicUrl(row.source_url),
   })), count.rows[0]?.total, pagination.page, pagination.pageSize);
 }
 
