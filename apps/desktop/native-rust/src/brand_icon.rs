@@ -247,6 +247,8 @@ pub fn render_rgba(size: u32) -> Vec<u8> {
     pixels
 }
 
+// Used by build.rs to embed the Windows PE icon; the app binary only needs render_rgba.
+#[allow(dead_code)]
 pub fn encode_ico() -> Vec<u8> {
     const SIZES: [u32; 7] = [16, 24, 32, 48, 64, 128, 256];
     let images = SIZES
@@ -280,6 +282,8 @@ pub fn encode_ico() -> Vec<u8> {
     ico
 }
 
+// Part of the build-script ICO encoder, not called by the running app.
+#[allow(dead_code)]
 fn encode_dib(size: u32, rgba: &[u8]) -> Vec<u8> {
     let row_bytes = size as usize * 4;
     let mask_row_bytes = size.div_ceil(32) as usize * 4;
@@ -339,8 +343,10 @@ mod tests {
         let center = ((128 * 256 + 128) * 4) as usize;
         assert_eq!(&rgba[center..center + 4], &[9, 9, 11, 255]);
 
-        let red_pixels = rgba
-            .chunks_exact(4)
+        let (pixels, remainder) = rgba.as_chunks::<4>();
+        assert!(remainder.is_empty(), "RGBA data must contain complete pixels");
+        let red_pixels = pixels
+            .iter()
             .filter(|pixel| pixel[0] == 239 && pixel[1] == 68 && pixel[2] == 68)
             .count();
         assert!(
