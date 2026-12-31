@@ -17,6 +17,9 @@ const enhancerSource = await readFile(
 );
 
 const scopeUrl = "https://f4ntis.github.io/game-industry-atlas/";
+const cacheNameMatch = workerSource.match(/const CACHE_NAME = `\\$\\{CACHE_PREFIX\\}([^\\x60]+)\\x60;/);
+assert.ok(cacheNameMatch, "the service worker must declare its build-scoped cache name");
+const activeCacheName = `gia-pages-${cacheNameMatch[1]}`;
 
 const boundedReaderStart = appSource.indexOf("  async function readBoundedSnapshotJson(response) {");
 const boundedReaderEnd = appSource.indexOf("  async function loadSnapshot()", boundedReaderStart);
@@ -74,7 +77,7 @@ function createWorker(options = {}) {
       return response ? response.clone() : undefined;
     },
     async keys() {
-      return ["gia-pages-old", "unrelated-cache", ...(records.size ? ["gia-pages-test"] : [])];
+      return ["gia-pages-old", "unrelated-cache", ...(records.size ? [activeCacheName] : [])];
     },
     async delete(key) {
       calls.cacheDelete.push(key);
