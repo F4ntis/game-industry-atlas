@@ -5,6 +5,7 @@
 ### Added
 - Hardened GitHub Pages map coordinates so missing/null/blank values cannot be coerced to the false location (0, 0), and malformed role fields cannot break the map.
 - Enforced required map-source attribution from the public snapshot and displayed source name/attribution using text-only DOM nodes.
+- Preserved and displayed the validated publication timestamp for published static snapshots, while labelling preview and unavailable states distinctly.
 - Kept map popups text-only and directory table values HTML-escaped to avoid interpreting public snapshot fields as markup.
 - Neutralized spreadsheet formula prefixes in public directory CSV exports, including after whitespace and BOM characters.
 - Hardened GitHub Pages PWA installation and updates: an incomplete app-shell/snapshot precache rejects the new Service Worker before takeover; the previous active worker/cache remain in use on updates.
