@@ -4,6 +4,7 @@
 
 ### Added
 - Hardened GitHub Pages map coordinates so missing/null/blank values cannot be coerced to the false location (0, 0), and malformed role fields cannot break the map.
+- Kept map popups text-only and directory table values HTML-escaped to avoid interpreting public snapshot fields as markup.
 - Neutralized spreadsheet formula prefixes in public directory CSV exports, including after whitespace and BOM characters.
 - Hardened GitHub Pages PWA installation and updates: an incomplete app-shell/snapshot precache rejects the new Service Worker before takeover; the previous active worker/cache remain in use on updates.
 - Added runtime regression coverage for PWA cache failures, validated snapshots, map coordinates and CSV formula handling.
