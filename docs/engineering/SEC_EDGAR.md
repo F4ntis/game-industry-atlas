@@ -308,7 +308,7 @@ cargo clippy --manifest-path apps/desktop/native-rust/Cargo.toml --all-targets -
 cargo build --manifest-path apps/desktop/native-rust/Cargo.toml --release --locked
 ```
 
-The SEC adapter tests cover User-Agent validation, ticker normalization, annual/quarterly filtering, duration validation, exact ticker resolution, fixed upstream destinations, response-size enforcement, redirect blocking, issuer CIK consistency and annual amendments. Native Rust tests cover ticker validation, typed response parsing, numeric-value preservation, response-size bounds, backend error handling and official SEC link restrictions.
+The SEC adapter tests cover descriptive User-Agent/contact validation, ticker normalization and ambiguous/not-found resolution, annual/quarterly filtering, duration validation, exact issuer CIK consistency, fixed upstream destinations, redirect blocking, HTTP 403 rejection, transient 503 retry success, bounded 429 and 5xx retries, safe error-body handling, invalid JSON/UTF-8, declared and streamed response-size limits, and annual amendments. Native Rust tests cover ticker validation, typed response parsing, numeric-value preservation, response-size bounds, backend error handling, all 3xx redirect statuses and official SEC link restrictions.
 
 The CI workflow also builds the existing Tauri installer. A successful native compile is not, by itself, proof that the prototype is ready to replace the Tauri release.
 
