@@ -132,21 +132,38 @@ async function cachePublicResponse(request, response, snapshotValidated = false)
 }
 
 async function precachePublicShell() {
+  let cache;
   try {
-    const cache = await caches.open(CACHE_NAME);
-    await Promise.allSettled(APP_SHELL.map(async (path) => {
-      const url = scopedUrl(path);
-      const response = await fetch(url, { cache: "reload" });
-      if (
-        response.ok &&
-        response.type !== "opaque" &&
-        (!isSnapshotRequest(url) || await isValidSnapshotResponse(response))
-      ) {
-        await cache.put(url, response);
-      }
-    }));
+    cache = await caches.open(CACHE_NAME);
   } catch {
     // Offline first install or unavailable Cache Storage must not prevent the worker from installing.
+    return;
+  }
+
+  const results = await Promise.allSettled(APP_SHELL.map(async (path) => {
+    const url = scopedUrl(path);
+    const response = await fetch(url, { cache: "reload" });
+    if (
+      !response.ok ||
+      response.type === "opaque" ||
+      (isSnapshotRequest(url) && !(await isValidSnapshotResponse(response)))
+    ) {
+      return false;
+    }
+
+    await cache.put(url, response);
+    return true;
+  }));
+
+  const complete = results.every((result) =>
+    result.status === "fulfilled" && result.value === true
+  );
+  if (!complete) return;
+
+  try {
+    await cache.put(scopedUrl(PRECACHE_COMPLETE_PATH), new Response(CACHE_NAME));
+  } catch {
+    // Without the marker, activation preserves the previous working cache.
   }
 }
 
@@ -196,16 +213,29 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
+    let precacheComplete = false;
     try {
-      const keys = await caches.keys();
-      await Promise.allSettled(
-        keys
-          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
+      const currentCache = await caches.open(CACHE_NAME);
+      precacheComplete = Boolean(
+        await currentCache.match(scopedUrl(PRECACHE_COMPLETE_PATH))
       );
     } catch {
-      // Keep the new worker active even when old-cache cleanup is blocked.
+      // A partial or inaccessible new cache must not invalidate the previous version.
     }
+
+    if (precacheComplete) {
+      try {
+        const keys = await caches.keys();
+        await Promise.allSettled(
+          keys
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        );
+      } catch {
+        // Keep obsolete caches until a later activation can clean them safely.
+      }
+    }
+
     await self.clients.claim();
   })());
 });
