@@ -207,6 +207,12 @@
     if (indicator) indicator.textContent = direction === "ascending" ? "↑" : "↓";
   }
 
+  function neutralizeCsvFormula(value) {
+    const text = String(value ?? "");
+    const firstMeaningfulCharacter = text.replace(/^[\s\uFEFF]*/, "");
+    return /^[=+\-@]/.test(firstMeaningfulCharacter) ? "'" + text : text;
+  }
+
   function exportTable(button) {
     const table = button.closest(".directory-panel")?.querySelector(".data-table");
     if (!table || !table.tBodies[0] || !table.tBodies[0].rows.length) return;
@@ -214,7 +220,7 @@
     const rows = Array.from(table.tBodies[0].rows).map((row) =>
       Array.from(row.cells).map((cell) => cell.textContent.trim())
     );
-    const quote = (value) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+    const quote = (value) => '"' + neutralizeCsvFormula(value).replace(/"/g, '""') + '"';
     const csv = [headers, ...rows].map((row) => row.map(quote).join(",")).join("\r\n");
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
