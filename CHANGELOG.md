@@ -10,7 +10,7 @@
 - Preserved and displayed the validated publication timestamp for published static snapshots, marked snapshots stale after 90 minutes, flagged future timestamps beyond five minutes as clock mismatch, and updated status while the page remains open.
 - Kept map popups text-only and directory table values HTML-escaped to avoid interpreting public snapshot fields as markup.
 - Neutralized spreadsheet formula prefixes in public directory CSV exports, including after whitespace and BOM characters.
-- Hardened GitHub Pages PWA installation and updates: an incomplete app-shell/snapshot precache rejects the new Service Worker before takeover; the previous active worker/cache remain in use on updates.
+- Hardened GitHub Pages PWA installation and updates: an incomplete app-shell/snapshot precache rejects the new Service Worker before takeover, removes only the incomplete cache from the failed build, and retains the previous active worker/cache on updates.
 - Added runtime regression coverage for PWA cache failures, validated snapshots, map coordinates and CSV formula handling.
 - Expanded SEC EDGAR regression tests for ambiguous tickers, forbidden upstream statuses, malformed JSON/UTF-8, transient 503 recovery and bounded 429/5xx retries with sanitized errors.
 - Added the backend-only SEC EDGAR ticker lookup and annual US-GAAP facts research route, with paced/cached requests, filing attribution and automated tests.
