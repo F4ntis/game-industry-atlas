@@ -1035,10 +1035,10 @@ mod tests {
                     Err(error) => panic!("accepting the initial request failed: {error}"),
                 }
             };
-            let body = br#"{\"message\":\"redirect intentionally blocked\"}"#;
+            let body = br#"{"message":"redirect intentionally blocked"}"#;
             write!(
                 stream,
-                "HTTP/1.1 302 Found\\r\\nLocation: http://{destination_address}/redirected\\r\\nContent-Type: application/json\\r\\nContent-Length: {}\\r\\nConnection: close\\r\\n\\r\\n",
+                "HTTP/1.1 302 Found\r\nLocation: http://{destination_address}/redirected\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                 body.len()
             )
             .expect("redirect headers should write");
