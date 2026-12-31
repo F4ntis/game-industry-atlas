@@ -2,6 +2,22 @@
 
 ## Current milestone: source-backed industry intelligence dashboard
 
+### Desktop native Rust migration
+
+- [x] Created an independent native Rust application shell using eframe/egui; it does not embed Tauri or a browser WebView.
+- [x] Added per-user backend-origin settings and strict remote HTTPS / localhost HTTP validation.
+- [x] Added non-blocking backend health diagnostics for database and server-side providers.
+- [x] Added Windows CI formatting, test, lint and release-build checks for the native prototype.
+- [ ] Port live games, developers and publishers catalogues with paginated, virtualized lists.
+- [ ] Port evidence-backed game and organisation profiles.
+- [ ] Port device-local saved records, official-retail pricing and SEC EDGAR financial research.
+- [ ] Complete keyboard/accessibility, high-DPI, installer, upgrade and uninstall acceptance tests.
+- [ ] Measure startup, idle memory, CPU, interaction latency and installer size against the current Tauri build.
+- [ ] Cut over the production release only after feature parity and successful Windows acceptance.
+
+The Tauri client remains the current functional desktop release. The native prototype is developed alongside it. The GitHub Pages website remains static and separate; neither desktop target bundles the backend or database.
+
+
 ### Completed
 - [x] Public repository, audited product specification and architecture decisions.
 - [x] User-supplied logo, responsive dashboard shell and module navigation.

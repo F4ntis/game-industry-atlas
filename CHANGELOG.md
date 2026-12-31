@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Added a standalone native Rust desktop prototype using eframe/egui, with an independent shell, per-user backend settings, validated API origins, background health checks and provider/database diagnostics.
+- Added a staged migration plan that keeps the current Tauri client available until native feature parity and Windows acceptance checks are complete.
+
+
 ## [0.4.0] - 2026-12-31
 
 ### Added

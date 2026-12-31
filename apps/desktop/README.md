@@ -1,6 +1,6 @@
 # GAME INDUSTRY ATLAS Desktop
 
-A dedicated Tauri desktop client. Its frontend lives in `ui/` and calls the separate GIA backend at the HTTPS URL configured by the user.
+The currently distributed Windows desktop client is the Tauri application. Its frontend lives in `ui/` and calls the separate GIA backend at the HTTPS URL configured by the user. A native Rust replacement is being developed in parallel under `native-rust/`; it is a migration prototype, not yet a feature-complete replacement.
 
 - Run locally: `npm run desktop:dev`
 - Test frontend helpers: `npm run desktop:test`
@@ -11,3 +11,26 @@ The desktop client includes live games, developer and publisher directories with
 
 The client never embeds the GG.deals API key. Live price requests go through the server-side `/api/desktop/prices` route and show official retail prices only. In the Price intelligence view, select up to 10 games across catalogue pages and compare their current and historical retail lows in a single API request, with a selectable GG.deals market; results can be exported to a spreadsheet-safe CSV, and individual lookups remain available.
 
+
+
+## Native Rust migration prototype
+
+The Rust client is developed in parallel so the current desktop release remains usable during migration. It has a Rust-rendered window, local backend settings and non-blocking API health diagnostics. Other modules are still placeholders.
+
+See [the native Rust migration plan](../../docs/engineering/NATIVE_RUST_DESKTOP_MIGRATION.md) and [the prototype README](native-rust/README.md).
+
+Run the prototype from the repository root:
+
+~~~powershell
+cargo run --manifest-path apps/desktop/native-rust/Cargo.toml
+~~~
+
+Validate it with:
+
+~~~powershell
+cargo fmt --manifest-path apps/desktop/native-rust/Cargo.toml -- --check
+cargo test --manifest-path apps/desktop/native-rust/Cargo.toml
+cargo clippy --manifest-path apps/desktop/native-rust/Cargo.toml --all-targets -- -D warnings
+~~~
+
+Do not remove the Tauri app or installer workflow until native feature parity and Windows acceptance checks pass.

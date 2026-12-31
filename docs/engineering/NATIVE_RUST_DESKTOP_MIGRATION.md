@@ -1,0 +1,85 @@
+# Native Rust desktop migration
+
+## Decision and boundary
+
+The current shipping desktop client uses Tauri 2. Its process shell is Rust, but its interface in apps/desktop/ui is HTML, CSS and JavaScript rendered by the operating system WebView. Replacing only the Tauri launcher would therefore not make the product a native Rust application.
+
+The migration target is a Rust-rendered desktop executable with no embedded browser runtime. The application remains a remote client: it calls the separately deployed GIA HTTP API. It must not embed PostgreSQL, the ingestion worker, private provider credentials or a copy of the GitHub Pages website.
+
+The public GitHub Pages website remains a separate, fully static product.
+
+## UI toolkit evaluation
+
+The first implementation spike uses eframe/egui:
+
+- eframe officially supports native Windows, macOS and Linux builds, as well as WebAssembly builds.
+- Its native backend uses egui-winit and a GPU renderer. This prototype selects the Glow renderer and disables unrelated default features to keep the dependency set smaller.
+- egui is an immediate-mode Rust GUI toolkit. It is productive for data-heavy dashboards and custom tables, but it does not aim to reproduce the exact look of native operating-system controls and its API evolves frequently.
+- This is a technical spike, not an irreversible commitment. If product testing shows that accessibility, native controls, complex data tables or long-term UI stability are inadequate, evaluate Iced or Slint before migrating all modules.
+
+The toolkit choice is therefore provisional until the catalogue and profile modules have been ported and reviewed on Windows.
+
+## Migration stages
+
+### Stage 1 — native foundation (started)
+
+- Add a standalone Rust executable beside the Tauri client.
+- Create a black/white/red shell with the product's navigation.
+- Store only the backend origin in the current user's application configuration directory.
+- Validate backend URLs: HTTPS for remote servers and HTTP only for localhost; reject credentials, query strings, fragments and nested paths.
+- Perform API health requests off the UI thread, with a connection timeout and a total timeout.
+- Deserialize the existing desktop health contract and display database and provider readiness.
+- Compile, test, format-check and lint the new target on the Windows CI runner.
+
+### Stage 2 — shared Rust client and catalogue
+
+- Add a reusable API client with one long-lived HTTP connection pool and a bounded background task runtime.
+- Migrate games, developers and publishers with validated query parameters, bounded pagination and request cancellation.
+- Debounce text search and discard stale responses.
+- Add typed API models and explicit error states; never block the UI during HTTP, JSON or file operations.
+- Add virtualized lists/tables for large record sets rather than rendering all entries in one frame.
+
+### Stage 3 — records and research tools
+
+- Port evidence-backed game and organisation profiles.
+- Port device-local saved records with versioned, bounded storage and migration tests.
+- Port official-retail price lookup and comparison, preserving provider attribution and server-side secret handling.
+- Port SEC EDGAR annual financial research and official filing links.
+- Keep provider APIs and database access on the backend. The desktop client receives only the public, bounded API responses.
+
+### Stage 4 — production hardening and performance
+
+- Add UI tests for navigation, search, pagination, error/retry states and settings.
+- Measure cold startup, idle memory, steady-state CPU, table scrolling, request latency and installer size on the same Windows machine as the Tauri baseline.
+- Profile before optimizing; prioritize allocations, large table rendering, image decoding, network duplication and unnecessary repainting.
+- Add caching only where freshness and source rules permit it. Use bounded caches and explicit invalidation.
+- Verify keyboard navigation, screen-reader semantics, scaling, high-DPI displays and reduced-motion behavior.
+- Package and inspect a signed or clearly identified unsigned Windows installer, including clean install, upgrade and uninstall tests.
+
+### Stage 5 — cutover
+
+- Switch the release pipeline to the native Rust target only after feature parity and acceptance checks pass.
+- Keep the previous installer available as a rollback release.
+- Remove Tauri, its Node CLI dependency, WebView-specific configuration and obsolete UI assets only after the native release is verified.
+- Keep the website build and deployment completely independent.
+
+## Optimization principles
+
+The goal is not merely to translate JavaScript into Rust. The native application should:
+
+1. Keep all network and disk work outside the render/update loop.
+2. Reuse a single configured HTTP client instead of creating one for every API request.
+3. Bound concurrent requests and response sizes.
+4. Debounce interactive search and cancel or ignore stale requests.
+5. Virtualize long catalogues and avoid cloning large record collections.
+6. Cache reference catalogues and permitted responses with explicit TTLs.
+7. Decode and resize artwork away from the UI thread, with bounded image caches.
+8. Avoid continuous repainting while the application is idle.
+9. Keep logs free of credentials, private records and full request URLs containing sensitive query values.
+10. Measure release builds before claiming a performance improvement.
+
+No performance improvement is claimed by this first prototype. Its purpose is to validate the native rendering and API boundary before porting the larger feature set.
+
+## Current limitations
+
+Stage 1 proves only the application shell, settings persistence, URL validation and backend health diagnostics. The other navigation items are explicit placeholders. The Tauri client remains the functional desktop product until the native client has passed the staged migration and acceptance plan.

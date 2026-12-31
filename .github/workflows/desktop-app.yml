@@ -18,6 +18,7 @@ on:
       - "README.md"
       - "CHANGELOG.md"
       - "docs/engineering/WINDOWS_DESKTOP_APP.md"
+      - "docs/engineering/NATIVE_RUST_DESKTOP_MIGRATION.md"
       - "docs/product/GITHUB_PAGES_PRODUCT_PLAN.md"
   push:
     branches:
@@ -38,7 +39,7 @@ jobs:
     name: Build Windows installer
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
@@ -52,25 +53,38 @@ jobs:
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: stable
+          components: rustfmt, clippy
       - name: Synchronize npm workspace lockfile
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install Node dependencies
         run: npm ci --no-audit --no-fund
-      - name: Generate the desktop Cargo lockfile
+      - name: Generate the Tauri Cargo lockfile
         run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Generate the native Rust Cargo lockfile
+        run: cargo generate-lockfile --manifest-path apps/desktop/native-rust/Cargo.toml
       - name: Validate repository and desktop configuration
         run: |
           npm run validate:app
           npm run validate:docs
       - name: Test desktop client security and formatting helpers
         run: npm run desktop:test
+      - name: Check native Rust formatting
+        run: cargo fmt --manifest-path apps/desktop/native-rust/Cargo.toml -- --check
+      - name: Test native Rust desktop client
+        run: cargo test --manifest-path apps/desktop/native-rust/Cargo.toml --locked
+      - name: Lint native Rust desktop client
+        run: cargo clippy --manifest-path apps/desktop/native-rust/Cargo.toml --all-targets --locked -- -D warnings
+      - name: Build native Rust desktop client
+        run: cargo build --manifest-path apps/desktop/native-rust/Cargo.toml --release --locked
       - name: Build NSIS installer
         run: npm run desktop:build
-      - name: Upload Windows installer
+      - name: Upload Windows desktop build artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: GAME-INDUSTRY-ATLAS-Windows-Setup
-          path: apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          name: GAME-INDUSTRY-ATLAS-Windows-Desktop-Builds
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+            apps/desktop/native-rust/target/release/game-industry-atlas-native.exe
           if-no-files-found: error
           retention-days: 14
 
@@ -93,13 +107,16 @@ jobs:
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: stable
-      - name: Generate the desktop Cargo lockfile
+          components: rustfmt, clippy
+      - name: Generate the Tauri Cargo lockfile
         run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Generate the native Rust Cargo lockfile
+        run: cargo generate-lockfile --manifest-path apps/desktop/native-rust/Cargo.toml
       - name: Commit lockfile only when it changed
         run: |
-          git add apps/desktop/src-tauri/Cargo.lock
-          if git diff --cached --quiet -- apps/desktop/src-tauri/Cargo.lock; then
-            echo "Cargo.lock is already synchronized."
+          git add apps/desktop/src-tauri/Cargo.lock apps/desktop/native-rust/Cargo.lock
+          if git diff --cached --quiet -- apps/desktop/src-tauri/Cargo.lock apps/desktop/native-rust/Cargo.lock; then
+            echo "Both desktop Cargo lockfiles are already synchronized."
             exit 0
           fi
           git config user.name "github-actions[bot]"
@@ -124,12 +141,15 @@ jobs:
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: stable
+          components: rustfmt, clippy
       - name: Synchronize npm workspace lockfile
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install Node dependencies
         run: npm ci --no-audit --no-fund
-      - name: Generate the desktop Cargo lockfile
+      - name: Generate the Tauri Cargo lockfile
         run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Generate the native Rust Cargo lockfile
+        run: cargo generate-lockfile --manifest-path apps/desktop/native-rust/Cargo.toml
       - name: Validate desktop release metadata
         run: npm run validate:app
       - name: Test desktop client
