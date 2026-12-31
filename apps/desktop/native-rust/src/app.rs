@@ -1639,7 +1639,12 @@ impl AtlasApp {
 
         if is_search_debounce_ready(self.games_search_due, Instant::now()) {
             self.games_search_due = None;
-            let draft = self.games_query_draft.trim().chars().take(100).collect::<String>();
+            let draft = self
+                .games_query_draft
+                .trim()
+                .chars()
+                .take(100)
+                .collect::<String>();
             if draft != self.games_query {
                 should_search = true;
             }
@@ -2903,7 +2908,12 @@ impl AtlasApp {
 
         if is_search_debounce_ready(self.games_search_due, Instant::now()) {
             self.games_search_due = None;
-            let draft = self.games_query_draft.trim().chars().take(100).collect::<String>();
+            let draft = self
+                .games_query_draft
+                .trim()
+                .chars()
+                .take(100)
+                .collect::<String>();
             if draft != self.games_query {
                 should_search = true;
             }
@@ -3813,7 +3823,10 @@ mod tests {
             due - Duration::from_nanos(1)
         ));
         assert!(is_search_debounce_ready(Some(due), due));
-        assert!(is_search_debounce_ready(Some(due), due + Duration::from_secs(1)));
+        assert!(is_search_debounce_ready(
+            Some(due),
+            due + Duration::from_secs(1)
+        ));
     }
 
     #[test]

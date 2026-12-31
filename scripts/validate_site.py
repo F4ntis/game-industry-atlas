@@ -187,11 +187,15 @@ def main() -> int:
             'request.destination === "script"',
             'request.destination === "style"',
             'Promise.allSettled(APP_SHELL.map',
-            '__GIA_BUILD_ID__',
+            'const CACHE_PREFIX = "gia-pages-"',
         ):
             if token not in worker_text:
                 fail(f"site/service-worker.js: safe offline caching rule is missing: {token}")
-        shell_match = re.search(r"const APP_SHELL = \\[(.*?)\\];", worker_text, re.S)
+        if "__GIA_BUILD_ID__" not in worker_text and not re.search(
+            r'const CACHE_NAME = `gia-pages-[0-9a-f]{40}`;', worker_text
+        ):
+            fail("site/service-worker.js: cache name must use a source placeholder or a stamped 40-character commit SHA")
+        shell_match = re.search(r"const APP_SHELL = \[(.*?)\];", worker_text, re.S)
         if not shell_match:
             fail("site/service-worker.js: public app-shell allowlist is missing")
         else:
@@ -256,7 +260,7 @@ def main() -> int:
         js_text = app_js.read_text(encoding="utf-8")
         for token in (
             "aria-expanded", "Escape", "ctrlKey", "hashchange", "maplibregl",
-            "snapshot.json", "GIA_PUBLIC_SNAPSHOT_READY", "schemaVersion === 1"
+            "snapshot.json", "GIA_PUBLIC_SNAPSHOT_READY", "data.schemaVersion !== 1"
         ):
             if token not in js_text:
                 fail(f"site/assets/app.js: expected workspace behaviour is missing: {token}")
