@@ -308,6 +308,7 @@ Health endpoint nie jest zamiennikiem monitoringu: odpowiada na ograniczone pyta
 | Browser snapshot reader | Nagłówek Content-Length, streaming cap 10 MiB, fatal UTF-8, arrayBuffer fallback | Testy wykonawcze helpera loadera dodane; pozostają testy na rzeczywistej przeglądarce |
 | Public map coordinates | Odrzucanie null/undefined/pustych i poza zakresem współrzędnych; role muszą mieć typ tablicy | Testy VM sprawdzają puste pola, granice ±180/±90, (0,0) i zapis liczbowy jako string; Pages CI aktualnego SHA do potwierdzenia |
 | Static CSV export | Neutralizacja prefiksów formuł po whitespace/BOM przed cudzysłowieniem CSV | Testy helpera obejmują =, +, -, @, tab, BOM i zwykły tekst; Pages CI aktualnego SHA do potwierdzenia |
+| Public source URLs | Część read-modeli używała `safePublicUrl(url) ?? rawUrl`, więc invalid scheme mogła wrócić do publicznego API po nieudanej walidacji | Usunięto fallback do surowego URL; nieprawidłowe schematy zwracają null, valid HTTP(S) traci credentials/query/fragment; typy odzwierciedlają nullable URL | Implemented; testy mock read-modeli dla award/news/release oraz credentials/query stripping dodane; CI aktualnego SHA do potwierdzenia |
 | Snapshot freshness | Kontrakt przechowywał generatedAt, ale stan strony go odrzucał i użytkownik nie widział wieku snapshotu | Loader zachowuje generatedAt tylko w trybie published; overview pokazuje lokalny czas z oryginalnym UTC w title oraz osobne etykiety preview/unavailable | Implemented; test runtime i walidator strony dodane; CI aktualnego SHA do potwierdzenia |
 | Install acceptance | Clean install, upgrade, downgrade policy, uninstall, retained user data | Brak testów Windows VM |
 | Load/performance | API throughput, DB pool, memory, CPU, first render, startup | Brak wartości bazowych i pomiarów porównawczych |
@@ -456,6 +457,10 @@ Ta sekcja rozdziela trzy stany: **implemented** (kod istnieje), **tested** (konk
 - Windows acceptance obejmuje oddzielnie cargo fmt --check, cargo test --locked, cargo clippy --all-targets --locked -- -D warnings, release build oraz build NSIS. Samo przejście testów jednostkowych nie oznacza poprawnego instalatora ani zasobu PE.
 - Generator ikony native Rust oraz wpis PE są implemented; wymagane pozostaje potwierdzenie na Windows runnerze i inspekcja ikony w gotowym EXE.
 - Produkcyjny Tauri v0.4.0 pozostaje obecnym wydaniem. PR #19 nie przełącza kanału wydania i nie zmienia main.
+
+### Publiczny snapshot i harmonogram
+
+Szczegółowy kontrakt 18 modułów, mapowanie do read-modeli, bramki rights/attribution, dedykowany endpoint, limity, LKG i workflow 30-minutowy opisuje [PUBLIC_SNAPSHOT_EXPORT.md](PUBLIC_SNAPSHOT_EXPORT.md). Eksporter oraz cron pozostają niewdrożone; nie uruchamiać ich przed zamknięciem braków atrybucji i semantyki sekcji.
 
 ### Dodatkowe ustalenia audytu strony — statyczny workspace
 
