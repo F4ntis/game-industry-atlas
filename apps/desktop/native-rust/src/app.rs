@@ -500,9 +500,7 @@ impl AtlasApp {
     }
 
     fn current_profile_saved_record(&self) -> Option<(SavedRecordKind, String, String)> {
-        if self.profile_content.is_none() {
-            return None;
-        }
+        self.profile_content.as_ref()?;
 
         match self.active_profile_target.as_ref()? {
             ProfileTarget::Game {
