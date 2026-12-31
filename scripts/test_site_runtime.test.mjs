@@ -213,7 +213,7 @@ test("cache quota failure never breaks a successful network response", async () 
   assert.equal(worker.calls.fetch.length, 1);
 });
 
-test("a failed Cache Storage open does not prevent the service worker from installing", async () => {
+test("a failed Cache Storage open rejects installation without taking over the active worker", async () => {
   const worker = createWorker({ cacheOpenFails: true });
   let installPromise;
   worker.handlers.get("install")({
@@ -222,13 +222,13 @@ test("a failed Cache Storage open does not prevent the service worker from insta
     },
   });
 
-  await assert.doesNotReject(installPromise);
-  assert.equal(worker.calls.skipWaiting, 1);
+  await assert.rejects(installPromise, /app shell could not be cached completely/);
+  assert.equal(worker.calls.skipWaiting, 0);
 });
 
-test("individual precache failures are isolated and do not prevent worker activation", async () => {
+test("a failed app-shell resource rejects the update and keeps the previous worker active", async () => {
   const worker = createWorker({
-    fetchImpl: async () => { throw new Error("offline during first install"); },
+    fetchImpl: async () => { throw new Error("temporary asset outage"); },
   });
   let installPromise;
   worker.handlers.get("install")({
@@ -237,8 +237,9 @@ test("individual precache failures are isolated and do not prevent worker activa
     },
   });
 
-  await assert.doesNotReject(installPromise);
-  assert.equal(worker.calls.skipWaiting, 1);
+  await assert.rejects(installPromise, /app shell could not be cached completely/);
+  assert.equal(worker.calls.skipWaiting, 0);
+  assert.equal(worker.records.has(scopeUrl + "__gia_precache_complete__"), false);
 });
 
 test("activation removes only obsolete GAME INDUSTRY ATLAS caches after a successful precache", async () => {
@@ -290,9 +291,10 @@ test("a complete app-shell precache writes a completion marker", async () => {
   await assert.doesNotReject(installPromise);
   assert.equal(worker.records.has(markerUrl), true);
   assert.equal(worker.calls.cachePut.at(-1), markerUrl);
+  assert.equal(worker.calls.skipWaiting, 1);
 });
 
-test("a partial app-shell update preserves the previous cache during activation", async () => {
+test("a partial app-shell update is rejected before activation and preserves the previous cache", async () => {
   const snapshot = {
     schemaVersion: 1,
     generatedAt: null,
@@ -324,11 +326,14 @@ test("a partial app-shell update preserves the previous cache during activation"
       installPromise = Promise.resolve(promise);
     },
   });
-  await assert.doesNotReject(installPromise);
+  await assert.rejects(installPromise, /app shell could not be cached completely/);
 
   assert.equal(worker.records.has(markerUrl), false);
   assert.ok(worker.records.size > 0, "the failed update should have cached other available assets");
+  assert.equal(worker.calls.skipWaiting, 0);
+  assert.deepEqual(worker.calls.cacheDelete, []);
 
+  // Defensive check: even an unexpected activate event must not delete the previous cache.
   let activationPromise;
   worker.handlers.get("activate")({
     waitUntil(promise) {
