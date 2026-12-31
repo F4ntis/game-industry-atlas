@@ -1068,7 +1068,7 @@ mod tests {
             .endpoint(HEALTH_PATH)
             .expect("health endpoint should be valid");
         let response = runtime
-            .block_on(client.http.get(endpoint).send())
+            .block_on(async { client.http.get(endpoint).send().await })
             .unwrap_or_else(|error| {
                 panic!("the client failed before receiving the redirect response: {error:?}")
             });
