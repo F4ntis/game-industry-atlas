@@ -279,16 +279,22 @@ def main() -> int:
         js_text = app_js.read_text(encoding="utf-8")
         for token in (
             "aria-expanded", "Escape", "ctrlKey", "hashchange", "maplibregl",
-            "snapshot.json", "GIA_PUBLIC_SNAPSHOT_READY", "data.schemaVersion !== 1"
+            "snapshot.json", "GIA_PUBLIC_SNAPSHOT_READY", "data.schemaVersion !== 1",
+            "publicCoordinates", "Array.isArray(location.roles)", ".setDOMContent(popup)",
+            "title.textContent = properties.name"
         ):
             if token not in js_text:
                 fail(f"site/assets/app.js: expected workspace behaviour is missing: {token}")
+        if ".setHTML(" in js_text:
+            fail("site/assets/app.js: map popups must use DOM textContent, not HTML injection")
     if workspace_js.exists():
         enhancement_text = workspace_js.read_text(encoding="utf-8")
         if "window.GIA_PUBLIC_SNAPSHOT_READY" not in enhancement_text:
             fail("site/assets/workspace-enhancements.js: shared validated snapshot promise is missing")
         if "fetch(" in enhancement_text:
             fail("site/assets/workspace-enhancements.js: must not fetch a duplicate public snapshot")
+        if "neutralizeCsvFormula(value)" not in enhancement_text or "neutralizeCsvFormula(value).replace" not in enhancement_text:
+            fail("site/assets/workspace-enhancements.js: CSV export must neutralize spreadsheet formulas")
     if workspace_js.exists():
         enhancement_text = workspace_js.read_text(encoding="utf-8")
         for token in ("searchSets", "data-gia-sort", "data-gia-export", "createObjectURL", "URLSearchParams"):
