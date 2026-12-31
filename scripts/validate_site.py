@@ -280,7 +280,7 @@ def main() -> int:
         for token in (
             "aria-expanded", "Escape", "ctrlKey", "hashchange", "maplibregl",
             "snapshot.json", "GIA_PUBLIC_SNAPSHOT_READY", "data.schemaVersion !== 1",
-            "publicCoordinates", "hasMapAttribution", "sourceAttribution",
+            "publicCoordinates", "supportedCoordinate", "hasMapAttribution", "sourceAttribution",
             "Array.isArray(location.roles)", ".setDOMContent(popup)",
             "title.textContent = properties.name", "attribution.textContent = properties.sourceAttribution",
             'generatedAt: data.mode === "published" ? data.generatedAt : null',
