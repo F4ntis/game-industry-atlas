@@ -47,7 +47,7 @@ test("requires a declared SEC user agent with a contact email", () => {
 test("normalizes ticker input and rejects unsafe values", () => {
   assert.equal(normalizeSecTicker(" msft "), "MSFT");
   assert.throws(() => normalizeSecTicker("MSFT/../../"), /Ticker must contain/);
-  assert.throws(() => normalizeSecTicker(""), /valid SEC-listed company ticker/);
+  assert.throws(() => normalizeSecTicker(""), /Ticker must contain/);
 });
 
 test("keeps annual reported facts and ignores quarterly values", () => {
