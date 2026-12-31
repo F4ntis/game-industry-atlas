@@ -357,13 +357,22 @@
     return `<article class="metric-card"><div class="metric-head"><span>${escapeHtml(label)}</span><span class="metric-icon">${icon(iconName)}</span></div><div class="metric-value">${escapeHtml(value)}</div><div class="metric-detail">${escapeHtml(detail)}</div></article>`;
   }
 
+  function publicCoordinates(location) {
+    if (!location || location.longitude === null || location.longitude === undefined
+      || location.latitude === null || location.latitude === undefined
+      || (typeof location.longitude === "string" && !location.longitude.trim())
+      || (typeof location.latitude === "string" && !location.latitude.trim())) return null;
+    const longitude = Number(location.longitude);
+    const latitude = Number(location.latitude);
+    if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180
+      || !Number.isFinite(latitude) || latitude < -90 || latitude > 90) return null;
+    return [longitude, latitude];
+  }
+
   function publicLocationCount(role = "all") {
     return (snapshot.mapLocations || []).filter((location) => {
-      if (role !== "all" && !(location.roles || []).includes(role)) return false;
-      const longitude = Number(location.longitude);
-      const latitude = Number(location.latitude);
-      return Number.isFinite(longitude) && longitude >= -180 && longitude <= 180
-        && Number.isFinite(latitude) && latitude >= -90 && latitude <= 90;
+      if (role !== "all" && !(Array.isArray(location.roles) && location.roles.includes(role))) return false;
+      return publicCoordinates(location) !== null;
     }).length;
   }
 
@@ -677,10 +686,12 @@
         const locations = (snapshot.mapLocations || []).filter((location) => role === "all" || (location.roles || []).includes(role));
         const geojson = {
           type: "FeatureCollection",
-          features: locations.filter((location) => Number.isFinite(Number(location.longitude)) && Number.isFinite(Number(location.latitude)) && Number(location.longitude) >= -180 && Number(location.longitude) <= 180 && Number(location.latitude) >= -90 && Number(location.latitude) <= 90)
-            .map((location) => ({
+          features: locations.flatMap((location) => {
+            const coordinates = publicCoordinates(location);
+            if (!coordinates) return [];
+            return [{
               type: "Feature",
-              geometry: { type: "Point", coordinates: [Number(location.longitude), Number(location.latitude)] },
+              geometry: { type: "Point", coordinates },
               properties: {
                 id: location.id || "",
                 name: location.displayName || "Organization",
@@ -689,7 +700,8 @@
                 roles: (location.roles || []).join(" · "),
                 source: location.sourceName || ""
               }
-            }))
+            }];
+          })
         };
 
         map.addSource("gia-public-locations", {
