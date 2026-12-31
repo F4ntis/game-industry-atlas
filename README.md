@@ -48,7 +48,7 @@ The public workspace provides the navigation and interactive interface for these
 
 ## How the platform works
 
-GIA keeps three separate products and layers. GitHub Pages is a static public website with its own published snapshot. The Windows desktop application is a dedicated Tauri client with a separate interface that requests current published data from the hosted GIA API. The server runtime owns authentication, database operations, provider credentials and controlled publication.
+GIA keeps three separate products and layers. GitHub Pages is a static public website with its own published snapshot. The currently published Windows v0.4.0 application is a dedicated Tauri client; a separate eframe/egui native Rust client is being migrated alongside it. Both desktop targets use the hosted GIA API rather than the Pages snapshot. The server runtime owns authentication, database operations, provider credentials and controlled publication.
 
 <p align="center">
   <img src="docs/product/assets/gia-platform-architecture.svg" alt="GAME INDUSTRY ATLAS platform architecture: public web and Windows clients, server runtime, source connectors and the public snapshot boundary" width="100%">
@@ -118,7 +118,7 @@ The public GitHub Pages website and Windows desktop application are separate pro
 | Layer | Technologies |
 | --- | --- |
 | Public workspace | HTML, CSS, JavaScript, MapLibre GL JS |
-| Desktop distribution | Tauri 2, Rust, Windows WebView2, NSIS |
+| Desktop distribution | Current release: Tauri 2, Rust, Windows WebView2, NSIS; migration target: native Rust with eframe/egui |
 | Server application | Next.js, TypeScript, Auth.js |
 | Database | PostgreSQL 18, PostGIS 3.7 |
 | Discovery and ingestion | Node.js worker, IGDB and Wikidata connector foundations |
@@ -193,7 +193,7 @@ npm run build
 apps/
   web/                    Next.js application and server-side API
   worker/                 Discovery and ingestion worker
-  desktop/                Dedicated Tauri Windows desktop client and UI
+  desktop/                Tauri Windows client and parallel native Rust migration target
 packages/
   database/               PostgreSQL/PostGIS schema, migrations and queries
 site/                     Separate static public website and GitHub Pages workspace
