@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Added a dedicated desktop SEC EDGAR financial research view using the public company ticker index and XBRL Company Facts endpoints (no API key).
+- Added backend-only SEC User-Agent configuration, paced requests, cached lookups, annual US-GAAP normalization and direct SEC filing links; values remain read-only research data and are not auto-published into GIA.
+
 ## [0.4.0] - 2026-12-31
 
 ### Added
