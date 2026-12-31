@@ -374,7 +374,7 @@ test("an invalid HTTP 200 snapshot never replaces the last known-good cache entr
   assert.equal(worker.calls.cachePut.includes(snapshotUrl), false);
 });
 
-test("a malformed first-install snapshot is not added to the offline cache", async () => {
+test("a malformed first-install snapshot rejects the worker without blocking the online website", async () => {
   const worker = createWorker({
     fetchImpl: async (input) => {
       const url = typeof input === "string" ? input : input.url;
@@ -390,10 +390,11 @@ test("a malformed first-install snapshot is not added to the offline cache", asy
     },
   });
 
-  await assert.doesNotReject(installPromise);
+  await assert.rejects(installPromise, /app shell could not be cached completely/);
   const snapshotUrl = scopeUrl + "data/snapshot.json";
   assert.equal(worker.calls.cachePut.includes(snapshotUrl), false);
   assert.equal(worker.records.has(snapshotUrl), false);
+  assert.equal(worker.calls.skipWaiting, 0);
 });
 
 test("oversized snapshot Content-Length is rejected before caching", async () => {
