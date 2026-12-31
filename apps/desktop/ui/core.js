@@ -164,8 +164,8 @@ export function normalizePagination(value) {
     return Number.isSafeInteger(number)?number:fallback;
   };
   const total=Math.max(0,Math.min(1_000_000_000,toSafeInteger(value.total,0)));
-  const pageSize=Math.max(1,Math.min(1000,toSafeInteger(value.pageSize,25)));
-  const totalPages=Math.ceil(total/pageSize);
+  const pageSize=Math.max(1,Math.min(50,toSafeInteger(value.pageSize,25)));
+  const totalPages=Math.min(10_000,Math.ceil(total/pageSize));
   const requestedPage=toSafeInteger(value.page,1);
   const page=Math.max(1,Math.min(requestedPage,Math.max(1,totalPages)));
   return {page,pageSize,total,totalPages};
