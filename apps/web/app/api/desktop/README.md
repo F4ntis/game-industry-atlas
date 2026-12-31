@@ -8,7 +8,7 @@ Read-only endpoints for the independent desktop clients (current Tauri release a
 
 The routes expose no moderation or publication mutations. Tauri origins are allowlisted by the shared desktop CORS helper. Add extra origins through `DESKTOP_ALLOWED_ORIGINS` only when required.
 
-The GG.deals key is read from `GG_DEALS_API_KEY` on the server. The desktop app does not receive it. Price lookup requires an approved, currently valid field-evidence record for `external_identifiers.steam.app`, backed by evidence and a source with redistribution permission. The API returns only `currentRetail` and `historicalRetail`; keyshop fields are never forwarded.
+The GG.deals key is read from `GG_DEALS_API_KEY` on the server. The desktop app does not receive it. Upstream JSON is streamed with a 1 MiB maximum body size. Rate-limit identity defaults to a shared global bucket; configure `GIA_TRUSTED_CLIENT_IP_HEADER` only behind an edge proxy that overwrites that header and prevents direct origin access. Price lookup requires an approved, currently valid field-evidence record for `external_identifiers.steam.app`, backed by evidence and a source with redistribution permission. The API returns only `currentRetail` and `historicalRetail`; keyshop fields are never forwarded.
 
 - `GET /api/desktop/profile?kind=games|developers|publishers&id=<slug-or-uuid>` — evidence-filtered game and organisation profiles, including public credits, releases, locations and relationships.
 

@@ -416,3 +416,8 @@ Każda funkcja dodana do produktu powinna aktualizować:
 - changelog i release notes dla zmian użytkownika.
 
 Ten dokument jest mapą procesu i kryteriów. Specyfikacja produktu, ADR, dokumenty poszczególnych integracji oraz testy pozostają szczegółowymi źródłami prawdy dla własnych obszarów.
+
+
+### Dodatkowy warunek wdrożeniowy — rate-limit IP
+
+Limit GG.deals nie może ufać nagłówkom IP od dowolnego klienta. Domyślna konfiguracja używa wspólnego globalnego kubełka, gdy nie ma zweryfikowanego IP. Nagłówek `GIA_TRUSTED_CLIENT_IP_HEADER` można ustawić tylko wtedy, gdy reverse proxy nadpisuje wskazany nagłówek i blokuje bezpośredni dostęp do originu. W środowisku wieloinstancyjnym trzeba dodatkowo zweryfikować współdzielony stan rezerwacji i spójność limitu między replikami.

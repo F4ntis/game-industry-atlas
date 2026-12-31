@@ -58,3 +58,8 @@ GitHub Pages remains a static website. It does not receive or call the GG.deals 
 
 - [GG.deals Prices API documentation](https://gg.deals/api/prices/)
 - [GG.deals API overview and terms](https://gg.deals/api/)
+
+
+## Request safety and proxy configuration
+
+GG.deals responses are read through a streaming JSON parser with a 1 MiB maximum body size. The price endpoint does not blindly trust client-provided forwarding headers. Rate-limit identity uses a shared fallback bucket unless `GIA_TRUSTED_CLIENT_IP_HEADER` is set to `cf-connecting-ip` or `x-real-ip`. Only configure it when the application origin is inaccessible directly and the trusted reverse proxy overwrites the selected header. Never use `x-forwarded-for` from arbitrary internet clients as an identity source.
