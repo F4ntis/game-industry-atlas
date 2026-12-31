@@ -973,21 +973,34 @@ mod tests {
         use std::io::Write;
         use std::net::TcpListener;
         use std::thread;
+        use std::time::Duration;
 
         let listener = TcpListener::bind("127.0.0.1:0").expect("local test server should bind");
         let address = listener.local_addr().expect("local server address");
         let server = thread::spawn(move || {
-            let (mut stream, _) = listener.accept().expect("client should connect");
-            let response_body = br#"{"message":"redirect intentionally blocked"}"#;
+            listener
+                .set_nonblocking(true)
+                .expect("test server should be non-blocking");
+
+            let (mut stream, _) = listener
+                .accept()
+                .expect("the client should make exactly one request");
+            let body = br#"{"message":"redirect intentionally blocked"}"#;
             write!(
                 stream,
-                "HTTP/1.1 302 Found\r\nLocation: https://example.org/\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                response_body.len()
+                "HTTP/1.1 302 Found\\r\\nLocation: https://example.org/\\r\\nContent-Type: application/json\\r\\nContent-Length: {}\\r\\nConnection: close\\r\\n\\r\\n",
+                body.len()
             )
             .expect("redirect headers should write");
-            stream
-                .write_all(response_body)
-                .expect("redirect body should write");
+            stream.write_all(body).expect("redirect body should write");
+            drop(stream);
+
+            thread::sleep(Duration::from_millis(150));
+            match listener.accept() {
+                Ok(_) => true,
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => false,
+                Err(error) => panic!("checking for an unexpected redirect request failed: {error}"),
+            }
         });
 
         let client = ApiClient::new(&format!("http://{address}"))
@@ -1000,10 +1013,16 @@ mod tests {
             .block_on(client.check_health())
             .expect_err("redirect response must not be followed");
 
-        server.join().expect("local test server should finish");
-        assert!(error.contains("redirect intentionally blocked"));
+        let followed_redirect = server.join().expect("local test server should finish");
+        assert!(
+            error.contains("HTTP 302"),
+            "unexpected redirect response: {error}"
+        );
+        assert!(
+            !followed_redirect,
+            "the client must not connect to the redirect destination"
+        );
     }
-
     #[test]
     fn parses_sec_financial_response_and_preserves_reported_numeric_value() {
         let response: super::SecFinancialEnvelope = serde_json::from_str(
