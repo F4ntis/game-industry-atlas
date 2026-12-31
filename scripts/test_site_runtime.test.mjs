@@ -59,6 +59,10 @@ function createWorker(options = {}) {
       if (options.cachePutFails) throw new Error("QuotaExceededError");
       records.set(cacheKey(key), response.clone());
     },
+    async match(key) {
+      const response = records.get(cacheKey(key));
+      return response ? response.clone() : undefined;
+    },
   };
   const cachesApi = {
     async open() {
@@ -234,8 +238,11 @@ test("individual precache failures are isolated and do not prevent worker activa
   assert.equal(worker.calls.skipWaiting, 1);
 });
 
-test("activation removes only obsolete GAME INDUSTRY ATLAS caches", async () => {
-  const worker = createWorker();
+test("activation removes only obsolete GAME INDUSTRY ATLAS caches after a successful precache", async () => {
+  const markerUrl = scopeUrl + "__gia_precache_complete__";
+  const worker = createWorker({
+    seed: [[markerUrl, new Response("complete")]],
+  });
   let activationPromise;
   worker.handlers.get("activate")({
     waitUntil(promise) {
@@ -245,6 +252,89 @@ test("activation removes only obsolete GAME INDUSTRY ATLAS caches", async () => 
 
   await activationPromise;
   assert.deepEqual(worker.calls.cacheDelete, ["gia-pages-old"]);
+  assert.equal(worker.calls.claimed, 1);
+});
+
+test("a complete app-shell precache writes a completion marker", async () => {
+  const snapshot = {
+    schemaVersion: 1,
+    generatedAt: null,
+    mode: "static-preview",
+    organizations: [],
+    games: [],
+    countries: [],
+    cities: [],
+    mapLocations: [],
+    sources: [],
+    activity: [],
+  };
+  const markerUrl = scopeUrl + "__gia_precache_complete__";
+  const worker = createWorker({
+    fetchImpl: async (input) => {
+      const url = typeof input === "string" ? input : input.url;
+      return url.endsWith("/data/snapshot.json")
+        ? new Response(JSON.stringify(snapshot), { status: 200 })
+        : new Response("asset", { status: 200 });
+    },
+  });
+  let installPromise;
+  worker.handlers.get("install")({
+    waitUntil(promise) {
+      installPromise = Promise.resolve(promise);
+    },
+  });
+
+  await assert.doesNotReject(installPromise);
+  assert.equal(worker.records.has(markerUrl), true);
+  assert.equal(worker.calls.cachePut.at(-1), markerUrl);
+});
+
+test("a partial app-shell update preserves the previous cache during activation", async () => {
+  const snapshot = {
+    schemaVersion: 1,
+    generatedAt: null,
+    mode: "static-preview",
+    organizations: [],
+    games: [],
+    countries: [],
+    cities: [],
+    mapLocations: [],
+    sources: [],
+    activity: [],
+  };
+  const markerUrl = scopeUrl + "__gia_precache_complete__";
+  const worker = createWorker({
+    fetchImpl: async (input) => {
+      const url = typeof input === "string" ? input : input.url;
+      if (url.endsWith("/assets/app.js")) {
+        throw new Error("transient asset fetch failure");
+      }
+      return url.endsWith("/data/snapshot.json")
+        ? new Response(JSON.stringify(snapshot), { status: 200 })
+        : new Response("asset", { status: 200 });
+    },
+  });
+
+  let installPromise;
+  worker.handlers.get("install")({
+    waitUntil(promise) {
+      installPromise = Promise.resolve(promise);
+    },
+  });
+  await assert.doesNotReject(installPromise);
+
+  assert.equal(worker.records.has(markerUrl), false);
+  assert.ok(worker.records.size > 0, "the failed update should have cached other available assets");
+
+  let activationPromise;
+  worker.handlers.get("activate")({
+    waitUntil(promise) {
+      activationPromise = Promise.resolve(promise);
+    },
+  });
+  await activationPromise;
+
+  assert.deepEqual(worker.calls.cacheDelete, []);
   assert.equal(worker.calls.claimed, 1);
 });
 
