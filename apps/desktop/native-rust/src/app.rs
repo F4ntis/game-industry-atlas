@@ -1,8 +1,7 @@
 use crate::api::{
     ApiClient, CataloguePage, GameDirectoryItem, GameProfile, HealthResponse,
     OrganizationDirectoryItem, OrganizationKind, OrganizationProfile, Pagination,
-    PlatformDirectoryItem,
-    PriceComparisonResponse, ProfileSource, normalize_backend_url,
+    PlatformDirectoryItem, PriceComparisonResponse, ProfileSource, normalize_backend_url,
 };
 use crate::config::AppConfig;
 use crate::saved::{
@@ -1321,11 +1320,7 @@ impl AtlasApp {
             egui::ComboBox::from_id_salt("gia_game_platform_filter")
                 .selected_text(platform_label)
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(
-                        &mut selected_platform,
-                        String::new(),
-                        "All platforms",
-                    );
+                    ui.selectable_value(&mut selected_platform, String::new(), "All platforms");
                     for platform in &platform_options {
                         ui.selectable_value(
                             &mut selected_platform,
@@ -1339,7 +1334,11 @@ impl AtlasApp {
         if self.platforms_loading {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(RichText::new("Loading platform directory…").size(10.0).color(MUTED));
+                ui.label(
+                    RichText::new("Loading platform directory…")
+                        .size(10.0)
+                        .color(MUTED),
+                );
             });
         }
         if let Some(message) = self.platforms_error.clone() {

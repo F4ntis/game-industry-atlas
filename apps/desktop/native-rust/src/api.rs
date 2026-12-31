@@ -563,8 +563,7 @@ impl ApiClient {
         if !(1..=10_000).contains(&page) || !(1..=50).contains(&page_size) {
             return Err("The requested catalogue page is outside the supported range.".to_owned());
         }
-        let (normalized_status, normalized_platform) =
-            normalize_game_filters(status, platform)?;
+        let (normalized_status, normalized_platform) = normalize_game_filters(status, platform)?;
 
         let mut endpoint = self.endpoint(CATALOGUE_PATH)?;
         {
