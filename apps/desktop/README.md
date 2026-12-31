@@ -15,7 +15,7 @@ The client never embeds the GG.deals API key. Live price requests go through the
 
 ## Native Rust migration prototype
 
-The Rust client is developed in parallel so the current desktop release remains usable during migration. It has a Rust-rendered window, local backend settings and non-blocking API health diagnostics. Other modules are still placeholders.
+The Rust client is developed in parallel so the current desktop release remains usable during migration. It has a Rust-rendered window, per-user backend settings, an asynchronous pooled HTTP client, non-blocking backend health diagnostics and the first live Games catalogue with search, pagination and virtualized rows. Developer/publisher directories, profiles, saved records, prices and financial research are not yet ported.
 
 See [the native Rust migration plan](../../docs/engineering/NATIVE_RUST_DESKTOP_MIGRATION.md) and [the prototype README](native-rust/README.md).
 

@@ -1,11 +1,22 @@
-use reqwest::blocking::Client;
+use futures_util::StreamExt;
+use reqwest::{Client, StatusCode};
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
 use std::time::Duration;
 use url::Url;
 
 const HEALTH_PATH: &str = "/api/desktop/health";
+const CATALOGUE_PATH: &str = "/api/desktop/catalogue";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(12);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
+
+#[derive(Clone)]
+pub struct ApiClient {
+    backend_url: String,
+    http: Client,
+}
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -44,6 +55,177 @@ pub struct ProviderStatus {
     pub configured: bool,
 }
 
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CataloguePage<T> {
+    #[serde(default)]
+    pub data: Vec<T>,
+    #[serde(default)]
+    pub pagination: Pagination,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Pagination {
+    pub page: u32,
+    pub page_size: u32,
+    pub total: u64,
+    pub total_pages: u32,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GameDirectoryItem {
+    pub id: String,
+    pub title: String,
+    pub slug: Option<String>,
+    pub game_type: String,
+    pub development_status: String,
+    pub first_announced_on: Option<String>,
+    #[serde(default)]
+    pub developers: Vec<OrganizationCredit>,
+    #[serde(default)]
+    pub publishers: Vec<OrganizationCredit>,
+    #[serde(default)]
+    pub platforms: Vec<String>,
+    pub first_release_date: Option<String>,
+    pub next_release_date: Option<String>,
+    pub last_verified_at: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+pub struct OrganizationCredit {
+    pub id: String,
+    pub name: String,
+}
+
+impl ApiClient {
+    pub fn new(raw_backend_url: &str) -> Result<Self, String> {
+        let backend_url = normalize_backend_url(raw_backend_url)?;
+        let http = Client::builder()
+            .connect_timeout(CONNECT_TIMEOUT)
+            .timeout(REQUEST_TIMEOUT)
+            .pool_idle_timeout(Duration::from_secs(90))
+            .pool_max_idle_per_host(4)
+            .tcp_keepalive(Some(Duration::from_secs(30)))
+            .user_agent("GAME-INDUSTRY-ATLAS-Desktop/0.1.0")
+            .build()
+            .map_err(|error| format!("Could not initialize the HTTPS client: {error}"))?;
+
+        Ok(Self { backend_url, http })
+    }
+
+    pub fn backend_url(&self) -> &str {
+        &self.backend_url
+    }
+
+    fn endpoint(&self, path: &str) -> Result<Url, String> {
+        let base = Url::parse(&self.backend_url)
+            .map_err(|_| "The saved backend address is invalid.".to_owned())?;
+
+        base.join(path)
+            .map_err(|_| "Could not construct the backend API endpoint.".to_owned())
+    }
+
+    async fn get_json<T: DeserializeOwned>(
+        &self,
+        endpoint: Url,
+        allow_degraded: bool,
+    ) -> Result<T, String> {
+        let response = self
+            .http
+            .get(endpoint)
+            .header(reqwest::header::ACCEPT, "application/json")
+            .send()
+            .await
+            .map_err(|error| {
+                if error.is_timeout() {
+                    "The backend did not respond within 12 seconds.".to_owned()
+                } else {
+                    "Could not reach the backend. Check its address, TLS certificate and availability."
+                        .to_owned()
+                }
+            })?;
+
+        let status = response.status();
+        if response
+            .content_length()
+            .is_some_and(|length| length > MAX_RESPONSE_BYTES as u64)
+        {
+            return Err("The backend response exceeded the 2 MB safety limit.".to_owned());
+        }
+
+        let mut body = Vec::with_capacity(
+            response
+                .content_length()
+                .unwrap_or(0)
+                .min(MAX_RESPONSE_BYTES as u64) as usize,
+        );
+        let mut stream = response.bytes_stream();
+
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.map_err(|_| "The backend response was interrupted.".to_owned())?;
+            if body.len().saturating_add(chunk.len()) > MAX_RESPONSE_BYTES {
+                return Err("The backend response exceeded the 2 MB safety limit.".to_owned());
+            }
+            body.extend_from_slice(&chunk);
+        }
+
+        let degraded_health_response =
+            allow_degraded && status == StatusCode::SERVICE_UNAVAILABLE;
+
+        if !status.is_success() && !degraded_health_response {
+            return Err(api_error_message(status, &body));
+        }
+
+        serde_json::from_slice(&body)
+            .map_err(|_| "The backend returned an invalid JSON response.".to_owned())
+    }
+
+    pub async fn check_health(&self) -> Result<HealthResponse, String> {
+        let endpoint = self.endpoint(HEALTH_PATH)?;
+        self.get_json(endpoint, true).await
+    }
+
+    pub async fn fetch_games(
+        &self,
+        query: &str,
+        page: u32,
+        page_size: u32,
+    ) -> Result<CataloguePage<GameDirectoryItem>, String> {
+        if !(1..=10_000).contains(&page) || !(1..=50).contains(&page_size) {
+            return Err("The requested catalogue page is outside the supported range.".to_owned());
+        }
+
+        let mut endpoint = self.endpoint(CATALOGUE_PATH)?;
+        {
+            let mut query_pairs = endpoint.query_pairs_mut();
+            query_pairs
+                .append_pair("kind", "games")
+                .append_pair("page", &page.to_string())
+                .append_pair("pageSize", &page_size.to_string());
+
+            let normalized_query = query.trim();
+            if !normalized_query.is_empty() {
+                query_pairs.append_pair("q", &normalized_query.chars().take(100).collect::<String>());
+            }
+        }
+
+        self.get_json(endpoint, false).await
+    }
+}
+
+fn api_error_message(status: StatusCode, body: &[u8]) -> String {
+    let payload = serde_json::from_slice::<Value>(body).ok();
+    payload
+        .as_ref()
+        .and_then(|value| value.get("message").or_else(|| value.get("error")))
+        .and_then(Value::as_str)
+        .filter(|message| !message.trim().is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("The backend returned HTTP {}.", status.as_u16()))
+}
+
 pub fn normalize_backend_url(raw: &str) -> Result<String, String> {
     let candidate = raw.trim();
     if candidate.is_empty() {
@@ -74,7 +256,12 @@ pub fn normalize_backend_url(raw: &str) -> Result<String, String> {
         .ok_or_else(|| "The backend address must contain a hostname.".to_owned())?
         .to_ascii_lowercase();
 
-    if parsed.scheme() == "http" && !matches!(host.as_str(), "localhost" | "127.0.0.1" | "::1") {
+    let is_loopback = matches!(
+        host.as_str(),
+        "localhost" | "127.0.0.1" | "::1" | "[::1]"
+    );
+
+    if parsed.scheme() == "http" && !is_loopback {
         return Err(
             "Use HTTPS for remote backends. HTTP is allowed only for localhost.".to_owned(),
         );
@@ -84,58 +271,9 @@ pub fn normalize_backend_url(raw: &str) -> Result<String, String> {
     Ok(parsed.as_str().trim_end_matches('/').to_owned())
 }
 
-pub fn health_endpoint(raw_backend_url: &str) -> Result<Url, String> {
-    let normalized = normalize_backend_url(raw_backend_url)?;
-    let base =
-        Url::parse(&normalized).map_err(|_| "The saved backend address is invalid.".to_owned())?;
-
-    base.join(HEALTH_PATH)
-        .map_err(|_| "Could not construct the backend health endpoint.".to_owned())
-}
-
-pub fn check_health(raw_backend_url: &str) -> Result<HealthResponse, String> {
-    let endpoint = health_endpoint(raw_backend_url)?;
-    let client = Client::builder()
-        .connect_timeout(CONNECT_TIMEOUT)
-        .timeout(REQUEST_TIMEOUT)
-        .user_agent("GAME-INDUSTRY-ATLAS-Desktop/0.1.0")
-        .build()
-        .map_err(|error| format!("Could not initialize the HTTPS client: {error}"))?;
-
-    let response = client
-        .get(endpoint)
-        .header(reqwest::header::ACCEPT, "application/json")
-        .send()
-        .map_err(|error| {
-            if error.is_timeout() {
-                "The backend did not respond within 12 seconds.".to_owned()
-            } else {
-                "Could not reach the backend. Check its address, TLS certificate and availability."
-                    .to_owned()
-            }
-        })?;
-
-    let status_code = response.status();
-    let payload = response
-        .json::<HealthResponse>()
-        .map_err(|_| "The backend returned an invalid health response.".to_owned())?;
-
-    let expected_degraded_response =
-        status_code.as_u16() == 503 && payload.status.eq_ignore_ascii_case("degraded");
-
-    if !status_code.is_success() && !expected_degraded_response {
-        return Err(format!(
-            "The backend returned HTTP {}.",
-            status_code.as_u16()
-        ));
-    }
-
-    Ok(payload)
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{HealthResponse, health_endpoint, normalize_backend_url};
+    use super::{ApiClient, CataloguePage, GameDirectoryItem, HealthResponse, normalize_backend_url};
 
     #[test]
     fn normalizes_a_remote_https_origin() {
@@ -154,6 +292,10 @@ mod tests {
         assert_eq!(
             normalize_backend_url("http://127.0.0.1:3000").expect("loopback URL"),
             "http://127.0.0.1:3000"
+        );
+        assert_eq!(
+            normalize_backend_url("http://[::1]:3000").expect("IPv6 loopback URL"),
+            "http://[::1]:3000"
         );
     }
 
@@ -176,13 +318,9 @@ mod tests {
     }
 
     #[test]
-    fn builds_a_fixed_health_endpoint() {
-        let endpoint =
-            health_endpoint("https://api.example.org/").expect("health endpoint should be valid");
-        assert_eq!(
-            endpoint.as_str(),
-            "https://api.example.org/api/desktop/health"
-        );
+    fn creates_a_reusable_http_client_for_the_validated_origin() {
+        let client = ApiClient::new("https://api.example.org/").expect("valid API client");
+        assert_eq!(client.backend_url(), "https://api.example.org");
     }
 
     #[test]
@@ -208,5 +346,59 @@ mod tests {
         assert_eq!(response.database.postgres_version.as_deref(), Some("18"));
         assert!(response.providers.gg_deals.configured);
         assert!(!response.providers.sec_edgar.configured);
+    }
+
+    #[test]
+    fn parses_the_live_game_catalogue_contract() {
+        let response: CataloguePage<GameDirectoryItem> = serde_json::from_str(
+            r#"{
+                "data": [{
+                    "id": "game-001",
+                    "title": "Example Game",
+                    "slug": "example-game",
+                    "gameType": "video_game",
+                    "developmentStatus": "released",
+                    "firstAnnouncedOn": null,
+                    "developers": [{"id": "studio-001", "name": "Example Studio"}],
+                    "publishers": [],
+                    "platforms": ["PC"],
+                    "firstReleaseDate": "2024-01-01",
+                    "nextReleaseDate": null,
+                    "lastVerifiedAt": null
+                }],
+                "pagination": {"page": 1, "pageSize": 25, "total": 1, "totalPages": 1},
+                "filters": {"kind": "games", "q": null}
+            }"#,
+        )
+        .expect("catalogue response should parse");
+
+        assert_eq!(response.data.len(), 1);
+        assert_eq!(response.data[0].title, "Example Game");
+        assert_eq!(response.data[0].development_status, "released");
+        assert_eq!(response.data[0].developers[0].name, "Example Studio");
+        assert_eq!(response.pagination.total, 1);
+    }
+
+    #[test]
+    fn parses_catalogue_fields_that_can_be_null_or_empty() {
+        let response: CataloguePage<GameDirectoryItem> = serde_json::from_str(
+            r#"{
+                "data": [{
+                    "id": "game-002",
+                    "title": "No Release Date",
+                    "slug": null,
+                    "gameType": "video_game",
+                    "developmentStatus": "unknown",
+                    "developers": [],
+                    "publishers": [],
+                    "platforms": []
+                }],
+                "pagination": {"page": 1, "pageSize": 25, "total": 1, "totalPages": 1}
+            }"#,
+        )
+        .expect("optional catalogue fields should parse");
+
+        assert!(response.data[0].slug.is_none());
+        assert!(response.data[0].first_release_date.is_none());
     }
 }

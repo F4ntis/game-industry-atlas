@@ -3,8 +3,9 @@
 ## [Unreleased]
 
 ### Added
-- Added a standalone native Rust desktop prototype using eframe/egui, with an independent shell, per-user backend settings, validated API origins, background health checks and provider/database diagnostics.
-- Added a staged migration plan that keeps the current Tauri client available until native feature parity and Windows acceptance checks are complete.
+- Added a standalone native Rust desktop prototype using eframe/egui, with an independent shell, per-user backend settings and a staged Tauri replacement plan.
+- Added a reusable asynchronous Reqwest client with connection pooling, a bounded Tokio runtime, request cancellation, typed game-catalogue responses and a virtualized live Games view.
+- Kept the Tauri client and its Windows installer workflow active while native feature parity and Windows acceptance checks are incomplete.
 
 
 ## [0.4.0] - 2026-12-31

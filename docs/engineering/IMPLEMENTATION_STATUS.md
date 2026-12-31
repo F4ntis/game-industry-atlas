@@ -7,8 +7,9 @@
 - [x] Created an independent native Rust application shell using eframe/egui; it does not embed Tauri or a browser WebView.
 - [x] Added per-user backend-origin settings and strict remote HTTPS / localhost HTTP validation.
 - [x] Added non-blocking backend health diagnostics for database and server-side providers.
-- [x] Added Windows CI formatting, test, lint and release-build checks for the native prototype.
-- [ ] Port live games, developers and publishers catalogues with paginated, virtualized lists.
+- [x] Added a reusable async Reqwest client, bounded two-worker Tokio runtime, connection pooling and a 2 MiB response-size limit.
+- [x] Ported the first live games catalogue view with typed models, server-side pagination, bounded search, superseded-request cancellation, stale-response rejection and virtualized rows.
+- [ ] Port developer and publisher catalogues and their complete filter controls.
 - [ ] Port evidence-backed game and organisation profiles.
 - [ ] Port device-local saved records, official-retail pricing and SEC EDGAR financial research.
 - [ ] Complete keyboard/accessibility, high-DPI, installer, upgrade and uninstall acceptance tests.

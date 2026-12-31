@@ -1,6 +1,6 @@
 # GAME INDUSTRY ATLAS — Native Rust prototype
 
-This is the first native-Rust desktop implementation. It is intentionally developed next to the currently distributed Tauri client so the migration can be validated without interrupting the existing application.
+This is the native-Rust desktop migration target. It is developed next to the currently distributed Tauri client so each migrated module can be validated without interrupting the existing application.
 
 ## Current scope
 
@@ -8,10 +8,14 @@ This is the first native-Rust desktop implementation. It is intentionally develo
 - Black, white and red desktop shell with navigation matching the current product modules.
 - Per-user settings file for the backend origin.
 - HTTPS-only remote backend URLs; plain HTTP is restricted to localhost development.
-- Non-blocking backend health checks on a background thread, with bounded connect and total request timeouts.
-- Health diagnostics for PostgreSQL/PostGIS, GG.deals and SEC EDGAR readiness when those fields are returned by the backend.
+- A single reusable Reqwest HTTP client with connection pooling and explicit connect / total request timeouts.
+- A two-worker Tokio runtime for HTTP requests; rendering never waits for a network response.
+- A 2 MiB maximum response-body limit, bounded page size and cancellation of superseded catalogue requests.
+- Typed health and game-catalogue models, stale-response rejection, live game search and server-side pagination.
+- A virtualized table for the returned games page, avoiding a full widget tree for rows outside the visible viewport.
+- Health diagnostics for PostgreSQL/PostGIS and server-side providers returned by the backend.
 
-The catalogue, profile, saved-record, pricing and financial screens are migration placeholders at this stage. They are not represented as working features yet.
+The games directory is the first migrated live module. Developer and publisher directories, profiles, saved records, pricing and financial screens are still migration placeholders. The app does not show demo records when the API is unavailable.
 
 ## Build and test
 

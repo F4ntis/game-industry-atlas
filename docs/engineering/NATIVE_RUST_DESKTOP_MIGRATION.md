@@ -27,17 +27,19 @@ The toolkit choice is therefore provisional until the catalogue and profile modu
 - Create a black/white/red shell with the product's navigation.
 - Store only the backend origin in the current user's application configuration directory.
 - Validate backend URLs: HTTPS for remote servers and HTTP only for localhost; reject credentials, query strings, fragments and nested paths.
-- Perform API health requests off the UI thread, with a connection timeout and a total timeout.
+- Perform API health requests using a reusable asynchronous HTTP client.
 - Deserialize the existing desktop health contract and display database and provider readiness.
-- Compile, test, format-check and lint the new target on the Windows CI runner.
+- Validate the shell and native crate through the Windows CI runner. The current PR run is still the acceptance gate; the native target is not yet a production release.
 
 ### Stage 2 — shared Rust client and catalogue
 
-- Add a reusable API client with one long-lived HTTP connection pool and a bounded background task runtime.
-- Migrate games, developers and publishers with validated query parameters, bounded pagination and request cancellation.
-- Debounce text search and discard stale responses.
-- Add typed API models and explicit error states; never block the UI during HTTP, JSON or file operations.
-- Add virtualized lists/tables for large record sets rather than rendering all entries in one frame.
+- [x] Add a reusable API client with one long-lived HTTP connection pool and a bounded two-worker Tokio runtime.
+- [x] Migrate the first live games catalogue view using the existing read-only API contract.
+- [x] Apply bounded page size, query length and response-body limits; cancel superseded game requests and discard stale results.
+- [x] Add typed health/catalogue models and explicit loading, empty and error states without blocking the UI.
+- [x] Render the returned games page with virtualized rows.
+- [ ] Port developer and publisher catalogues with all existing country/status/platform filters.
+- [ ] Add debounced text search after measuring interaction latency and request volume.
 
 ### Stage 3 — records and research tools
 
@@ -82,4 +84,4 @@ No performance improvement is claimed by this first prototype. Its purpose is to
 
 ## Current limitations
 
-Stage 1 proves only the application shell, settings persistence, URL validation and backend health diagnostics. The other navigation items are explicit placeholders. The Tauri client remains the functional desktop product until the native client has passed the staged migration and acceptance plan.
+The initial native shell and the first async Games catalogue implementation are in the migration branch. The current Windows CI run remains required to validate the current code, and no performance improvement is claimed before measuring release builds on Windows. The other navigation items are explicit placeholders. The Tauri client remains the functional desktop product until the native client has passed the staged migration and acceptance plan.
