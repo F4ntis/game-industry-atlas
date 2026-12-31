@@ -54,6 +54,7 @@
 
 ### Not implemented yet
 - [x] Optional, pinned ISO country reference importer with explicit source approval, evidence hashes, field-level provenance, safe conflict handling and idempotent ingestion.
+- [x] Read-only SEC EDGAR financial research lookup in the desktop app: exact ticker resolution, annual US-GAAP normalization, SEC filing links, server-only User-Agent configuration and no automatic canonical publication.
 - [ ] First-party official company and game collectors / source connectors; IGDB is a secondary discovery source only.
 - [x] Evidence-backed directed game-to-game lineage model and rights-gated display on both source and target game profiles (sequel, prequel, spin-off, remake, remaster and related kinds).
 - [x] Protected game-lineage curation UI and role-guarded API with searchable game/evidence selection, pending creation, approve/reject decisions and rights checks.
