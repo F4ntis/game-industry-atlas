@@ -117,3 +117,41 @@ export function buildBackendDiagnostics(health) {
       : "unknown";
   return {apiStatus,databaseStatus,ggDealsStatus};
 }
+
+
+const SAVED_RECORD_KINDS = new Set(["games","developers","publishers"]);
+const MAX_SAVED_RECORDS = 500;
+
+export function normalizeSavedRecords(value) {
+  if (!Array.isArray(value)) return [];
+  const normalized = [];
+  const seen = new Set();
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const kind = String(entry.kind ?? "");
+    const identifier = String(entry.identifier ?? "").trim();
+    if (!SAVED_RECORD_KINDS.has(kind) || !identifier || identifier.length > 200 || /[\u0000-\u001f\u007f]/.test(identifier)) continue;
+    const key = kind + "\u0000" + identifier;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const label = String(entry.label ?? "").trim().slice(0, 200) || identifier;
+    const savedAt = typeof entry.savedAt === "string" && Number.isFinite(Date.parse(entry.savedAt)) ? entry.savedAt : null;
+    normalized.push({kind, identifier, label, savedAt});
+    if (normalized.length >= MAX_SAVED_RECORDS) break;
+  }
+  return normalized;
+}
+
+export function toggleSavedRecord(records, record) {
+  const current = normalizeSavedRecords(records);
+  const candidate = normalizeSavedRecords([record])[0];
+  if (!candidate) return {records: current, saved: false, changed: false};
+  const index = current.findIndex(item => item.kind === candidate.kind && item.identifier === candidate.identifier);
+  if (index >= 0) {
+    current.splice(index, 1);
+    return {records: current, saved: false, changed: true};
+  }
+  if (current.length >= MAX_SAVED_RECORDS) return {records: current, saved: false, changed: false};
+  current.push(candidate);
+  return {records: current, saved: true, changed: true};
+}
