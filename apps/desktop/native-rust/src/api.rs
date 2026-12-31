@@ -1066,7 +1066,9 @@ mod tests {
             .expect("health endpoint should be valid");
         let response = runtime
             .block_on(client.http.get(endpoint).send())
-            .unwrap_or_else(|error| panic!("the client failed before receiving the redirect response: {error:?}"));
+            .unwrap_or_else(|error| {
+                panic!("the client failed before receiving the redirect response: {error:?}")
+            });
 
         assert_eq!(response.status(), super::StatusCode::FOUND);
         drop(response);
