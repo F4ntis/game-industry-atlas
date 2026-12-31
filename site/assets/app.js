@@ -358,12 +358,18 @@
   }
 
   function publicCoordinates(location) {
-    if (!location || location.longitude === null || location.longitude === undefined
-      || location.latitude === null || location.latitude === undefined
-      || (typeof location.longitude === "string" && !location.longitude.trim())
-      || (typeof location.latitude === "string" && !location.latitude.trim())) return null;
-    const longitude = Number(location.longitude);
-    const latitude = Number(location.latitude);
+    if (!location) return null;
+    const longitudeValue = location.longitude;
+    const latitudeValue = location.latitude;
+    const supportedCoordinate = (value) => typeof value === "number" || typeof value === "string";
+    if (
+      !supportedCoordinate(longitudeValue) ||
+      !supportedCoordinate(latitudeValue) ||
+      (typeof longitudeValue === "string" && !longitudeValue.trim()) ||
+      (typeof latitudeValue === "string" && !latitudeValue.trim())
+    ) return null;
+    const longitude = Number(longitudeValue);
+    const latitude = Number(latitudeValue);
     if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180
       || !Number.isFinite(latitude) || latitude < -90 || latitude > 90) return null;
     return [longitude, latitude];
