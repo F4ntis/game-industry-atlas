@@ -368,7 +368,11 @@ function settingsView() {
     '<div class="settings-layout"><section class="settings-card"><h2>Backend API</h2><p>Use the HTTPS base URL of the deployed GIA Next.js backend, for example <code>https://api.example.com</code>. For local development, use <code>http://localhost:3000</code>.</p>'+
     '<form id="settings-form"><label class="input-label" for="backend-url">API base URL</label><input class="input" id="backend-url" name="backendUrl" type="url" autocomplete="url" spellcheck="false" placeholder="https://api.example.com" value="'+escapeHtml(state.backendUrl)+'">'+
     '<p class="field-help">Do not paste provider API keys, passwords or other secrets here. The GG.deals key belongs only in the backend hosting environment.</p>'+
-    '<div class="settings-actions"><button class="button primary" type="submit"'+(state.healthChecking?" disabled":"")+">Save and connect</button><button class="button subtle" type="button" data-action="test-connection"'+(state.healthChecking?" disabled":"")+">"+(state.healthChecking?"Checking…":"Test connection")+"</button><button class="button subtle" type="button" data-action="disconnect">Disconnect</button></div></form><div id="settings-message" style="margin-top:14px"></div></section>'+
+    '<div class="settings-actions"><button class="button primary" type="submit"'+
+      (state.healthChecking?" disabled":"")+'>'+"Save and connect"+'</button><button class="button subtle" type="button" data-action="test-connection"'+
+      (state.healthChecking?" disabled":"")+'>'+
+      (state.healthChecking?"Checking…":"Test connection")+
+      '</button><button class="button subtle" type="button" data-action="disconnect">Disconnect</button></div></form><div id="settings-message" style="margin-top:14px"></div></section>'+
     '<section class="settings-card"><div class="diagnostics-heading"><div><h2>Backend diagnostics</h2><p>Independent checks for the API, database and price provider.</p></div><button class="button subtle" type="button" data-action="run-diagnostics"'+(state.healthChecking?" disabled":"")+'>'+(state.healthChecking?"Checking…":"Run diagnostics")+'</button></div>'+
       '<div class="diagnostics-list">'+
         diagnosticItem("GIA API",apiStatus,apiDetail)+
