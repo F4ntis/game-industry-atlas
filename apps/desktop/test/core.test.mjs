@@ -253,7 +253,7 @@ test("normalizes control characters and repeated whitespace in saved labels",()=
   const [record]=normalizeSavedRecords([{
     kind:"games",
     identifier:"game-1",
-    label:"  A\\n\\t Game\\u0000 Title  "
+    label:"  A\n\t Game\u0000 Title  "
   }]);
   assert.equal(record.label,"A Game Title");
 });
