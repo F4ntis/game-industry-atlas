@@ -310,9 +310,42 @@ test("oversized snapshot Content-Length is rejected before caching", async () =>
   assert.equal(worker.calls.cachePut.includes(snapshotUrl), false);
 });
 
+test("an impossible published timestamp cannot replace a cached snapshot", async () => {
+  const snapshotUrl = scopeUrl + "data/snapshot.json";
+  const validSnapshot = {
+    schemaVersion: 1,
+    generatedAt: null,
+    mode: "static-preview",
+    organizations: [],
+    games: [],
+    countries: [],
+    cities: [],
+    mapLocations: [],
+    sources: [],
+    activity: [],
+  };
+  const invalidPublished = {
+    ...validSnapshot,
+    mode: "published",
+    generatedAt: "2025-02-31T12:00:00.000Z",
+  };
+  const worker = createWorker({
+    seed: [[snapshotUrl, new Response(JSON.stringify(validSnapshot))]],
+    fetchImpl: async () => new Response(JSON.stringify(invalidPublished), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }),
+  });
+
+  const result = await dispatchFetch(worker, request(snapshotUrl));
+  assert.deepEqual(await result.json(), validSnapshot);
+  assert.equal(worker.calls.cachePut.includes(snapshotUrl), false);
+});
+
 test("the browser snapshot loader uses a streaming byte limit before JSON parsing", () => {
   assert.ok(appSource.includes("async function readBoundedSnapshotJson(response)"));
   assert.ok(appSource.includes("totalBytes > SNAPSHOT_MAX_BYTES"));
   assert.ok(appSource.includes('new TextDecoder("utf-8", { fatal: true })'));
   assert.ok(appSource.includes('!["static-preview", "published"].includes(data.mode)'));
+  assert.ok(appSource.includes('timestamp.toISOString().slice(0, 19) !== data.generatedAt.slice(0, 19)'));
 });

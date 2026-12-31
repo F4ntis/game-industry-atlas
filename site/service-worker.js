@@ -88,10 +88,14 @@ async function isValidSnapshotResponse(response) {
     }
 
     if (snapshot.mode === "published") {
+      const timestamp = typeof snapshot.generatedAt === "string"
+        ? new Date(snapshot.generatedAt)
+        : null;
       if (
-        typeof snapshot.generatedAt !== "string" ||
+        !timestamp ||
         !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(snapshot.generatedAt) ||
-        Number.isNaN(Date.parse(snapshot.generatedAt))
+        Number.isNaN(timestamp.getTime()) ||
+        timestamp.toISOString().slice(0, 19) !== snapshot.generatedAt.slice(0, 19)
       ) {
         return false;
       }

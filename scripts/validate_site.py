@@ -241,7 +241,9 @@ def main() -> int:
                 else:
                     from datetime import datetime
                     try:
-                        datetime.fromisoformat(generated_at.replace("Z", "+00:00"))
+                        parsed = datetime.fromisoformat(generated_at.replace("Z", "+00:00"))
+                        if parsed.strftime("%Y-%m-%dT%H:%M:%S") != generated_at[:19]:
+                            fail("site/data/snapshot.json: generatedAt is not a valid UTC calendar date-time")
                     except ValueError:
                         fail("site/data/snapshot.json: generatedAt is not a valid date-time")
         except (json.JSONDecodeError, AttributeError) as exc:

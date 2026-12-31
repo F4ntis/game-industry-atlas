@@ -836,9 +836,15 @@
         !["static-preview", "published"].includes(data.mode) ||
         requiredArrays.some((key) => !Array.isArray(data[key])) ||
         (data.mode === "published" &&
-          (typeof data.generatedAt !== "string" ||
-            !(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(data.generatedAt)) ||
-            Number.isNaN(Date.parse(data.generatedAt))))
+          (() => {
+            if (
+              typeof data.generatedAt !== "string" ||
+              !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(data.generatedAt)
+            ) return true;
+            const timestamp = new Date(data.generatedAt);
+            return Number.isNaN(timestamp.getTime()) ||
+              timestamp.toISOString().slice(0, 19) !== data.generatedAt.slice(0, 19);
+          })())
       ) {
         throw new Error("The public data snapshot does not match schema version 1.");
       }
