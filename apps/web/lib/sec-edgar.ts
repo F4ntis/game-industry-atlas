@@ -1,4 +1,4 @@
-import { BoundedJsonError, readBoundedJson } from "@/lib/bounded-json";
+import { BoundedJsonError, readBoundedJson } from "./bounded-json.ts";
 
 const FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/";
 const ALLOWED_FORMS = new Set(["10-K", "20-F", "40-F"]);

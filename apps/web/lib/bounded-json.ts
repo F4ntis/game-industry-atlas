@@ -22,8 +22,8 @@ export async function readBoundedJson(
   const declaredLength = response.headers.get("content-length");
   if (
     declaredLength &&
-    /^\\d+$/.test(declaredLength) &&
-    Number(declaredLength) > maximumBytes
+    /^\d+$/.test(declaredLength.trim()) &&
+    Number(declaredLength.trim()) > maximumBytes
   ) {
     try {
       await response.body?.cancel();

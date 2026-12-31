@@ -52,3 +52,31 @@ test("rejects invalid JSON and missing bodies", async () => {
     (error) => error instanceof BoundedJsonError && error.code === "empty_response",
   );
 });
+
+test("rejects a declared length larger than the cap even when leading zeros are present", async () => {
+  const response = {
+    headers: new Headers({ "content-length": "0001025" }),
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("{}"));
+        controller.close();
+      },
+    }),
+  };
+  await assert.rejects(
+    () => readBoundedJson(response, 1024, "Test provider"),
+    (error) => error instanceof BoundedJsonError && error.code === "response_too_large",
+  );
+});
+
+test("rejects invalid byte limits before accessing a response stream", async () => {
+  const response = new Response("{}");
+  await assert.rejects(
+    () => readBoundedJson(response, 0, "Test provider"),
+    (error) => error instanceof RangeError && /positive safe integer/.test(error.message),
+  );
+  await assert.rejects(
+    () => readBoundedJson(response, Number.MAX_SAFE_INTEGER + 1, "Test provider"),
+    RangeError,
+  );
+});
