@@ -3,8 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- Hardened GitHub Pages map coordinates so missing/null/blank values cannot be coerced to the false location (0, 0), and malformed role fields cannot break the map.
+- Neutralized spreadsheet formula prefixes in public directory CSV exports, including after whitespace and BOM characters.
 - Hardened GitHub Pages PWA installation and updates: an incomplete app-shell/snapshot precache rejects the new Service Worker before takeover; the previous active worker/cache remain in use on updates.
-- Added runtime regression coverage for complete precache markers, invalid snapshots, Cache Storage failures and preservation of the previous offline cache.
+- Added runtime regression coverage for PWA cache failures, validated snapshots, map coordinates and CSV formula handling.
 - Added the backend-only SEC EDGAR ticker lookup and annual US-GAAP facts research route, with paced/cached requests, filing attribution and automated tests.
 - Ported the SEC financial research view into the native Rust client with asynchronous requests, cancellation, strict SEC-link validation and explicit read-only scope.
 - Added a standalone native Rust desktop prototype using eframe/egui, with an independent shell, per-user backend settings and a staged Tauri replacement plan.
