@@ -2,7 +2,7 @@
 (() => {
   "use strict";
 
-remove duplicate snapshot url  const MODULES = [
+  const MODULES = [
     { slug: "", label: "Overview", group: "Discover" },
     { slug: "explore", label: "Explore map", group: "Discover" },
     { slug: "developers", label: "Developers", group: "Discover" },

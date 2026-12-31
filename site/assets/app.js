@@ -791,6 +791,8 @@
         throw new Error("The public data snapshot does not match schema version 1.");
       }
       snapshot = {
+        schemaVersion: data.schemaVersion,
+        mode: data.mode,
         organizations: data.organizations,
         games: data.games,
         countries: data.countries,
@@ -802,6 +804,8 @@
       snapshotStatus = "available";
     } catch {
       snapshot = {
+        schemaVersion: null,
+        mode: "unavailable",
         organizations: [],
         games: [],
         countries: [],
