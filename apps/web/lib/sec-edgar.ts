@@ -1,11 +1,9 @@
-const TICKERS_URL = "https://www.sec.gov/files/company_tickers.json";
 const FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/";
 const ALLOWED_FORMS = new Set(["10-K", "20-F", "40-F"]);
 const MIN_INTERVAL_MS = 250;
 
 type SecFetchInit = RequestInit & { next?: { revalidate: number } };
 type SecFetcher = (url: string, init?: SecFetchInit) => Promise<Response>;
-type Fact = { start?: string; end?: string; val?: number; form?: string; fp?: string; filed?: string; accn?: string };
 
 export class SecEdgarError extends Error {
   constructor(
