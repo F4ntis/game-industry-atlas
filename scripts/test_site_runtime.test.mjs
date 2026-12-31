@@ -517,9 +517,14 @@ test("public map coordinates reject null, empty, missing and out-of-range values
   assert.deepEqual(Array.from(publicCoordinates({ longitude: "12.5", latitude: "-33.25" })), [12.5, -33.25]);
 });
 
-test("map role and popup fields tolerate malformed snapshot role values", () => {
+test("map role and popup fields tolerate malformed snapshot data without HTML injection", () => {
   assert.match(appSource, /Array\.isArray\(location\.roles\) && location\.roles\.includes\(role\)/);
   assert.match(appSource, /Array\.isArray\(location\.roles\) \? location\.roles\.filter/);
+  assert.ok(appSource.includes("title.textContent = properties.name"));
+  assert.ok(appSource.includes("detail.textContent ="));
+  assert.ok(appSource.includes(".setDOMContent(popup)"));
+  assert.ok(appSource.includes("escapeHtml(cells[index] ??"));
+  assert.doesNotMatch(appSource, /\.setHTML\s*\(/);
 });
 
 test("CSV export neutralizes formula-leading cells including whitespace and BOM", () => {
