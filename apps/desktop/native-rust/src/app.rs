@@ -3450,7 +3450,7 @@ mod tests {
     fn csv_export_quotes_cells_and_neutralizes_formula_prefixes() {
         assert_eq!(csv_cell("Example, Game"), r#""Example, Game""#);
         assert_eq!(csv_cell("  =1+1"), r#""'  =1+1""#);
-        assert_eq!(csv_cell("\u{feff}=1+1"), r#""'\u{feff}=1+1""#);
+        assert_eq!(csv_cell("\u{feff}=1+1"), "\"'\u{feff}=1+1\"");
         assert_eq!(csv_cell("+SUM(A1:A2)"), r#""'+SUM(A1:A2)""#);
         assert_eq!(csv_cell("-1+1"), r#""'-1+1""#);
         assert_eq!(csv_cell("@SUM(A1)"), r#""'@SUM(A1)""#);
