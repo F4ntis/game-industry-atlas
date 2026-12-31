@@ -13,6 +13,7 @@ const PROFILE_PATH: &str = "/api/desktop/profile";
 const PLATFORMS_PATH: &str = "/api/desktop/platforms";
 const PRICES_PATH: &str = "/api/desktop/prices";
 const FINANCIALS_PATH: &str = "/api/desktop/financials";
+const SEC_FINANCIALS_PATH: &str = "/api/desktop/sec-financials";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(12);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
@@ -377,6 +378,58 @@ pub struct PriceComparisonResponse {
     pub price_scope: Option<String>,
 }
 
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SecFinancialEnvelope {
+    pub data: SecFinancialData,
+    pub attribution: SecAttribution,
+    pub scope: String,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SecFinancialData {
+    pub company: SecCompany,
+    pub taxonomy: String,
+    pub metrics: Vec<SecMetric>,
+    pub observed_at: String,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct SecCompany {
+    pub ticker: String,
+    pub cik: String,
+    pub name: String,
+    pub url: String,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct SecMetric {
+    pub key: String,
+    pub label: String,
+    pub observations: Vec<SecObservation>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SecObservation {
+    pub period_start: Option<String>,
+    pub period_end: String,
+    pub value: serde_json::Number,
+    pub unit: String,
+    pub form: String,
+    pub filed_at: String,
+    pub accession_number: Option<String>,
+    pub filing_url: String,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct SecAttribution {
+    pub provider: String,
+    pub url: String,
+}
+
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDirectoryItem {
@@ -593,6 +646,26 @@ impl ApiClient {
         self.get_json(endpoint, false).await
     }
 
+    pub async fn fetch_sec_financials(
+        &self,
+        ticker: &str,
+    ) -> Result<SecFinancialEnvelope, String> {
+        let ticker = normalize_sec_ticker(ticker)?;
+        let mut endpoint = self.endpoint(SEC_FINANCIALS_PATH)?;
+        endpoint.query_pairs_mut().append_pair("ticker", &ticker);
+
+        let response: SecFinancialEnvelope = self.get_json(endpoint, false).await?;
+        if response.data.company.ticker != ticker {
+            return Err("The backend returned a company that does not match the requested ticker.".to_owned());
+        }
+        if response.data.metrics.len() > 4
+            || response.data.metrics.iter().any(|metric| metric.observations.len() > 5)
+        {
+            return Err("The SEC response exceeded the supported metric or reporting-period limit.".to_owned());
+        }
+        Ok(response)
+    }
+
     pub async fn fetch_financial_observations(
         &self,
         query: &str,
@@ -755,6 +828,22 @@ fn normalize_price_request(
     Ok((normalized_ids, normalized_region))
 }
 
+pub fn normalize_sec_ticker(ticker: &str) -> Result<String, String> {
+    let normalized = ticker.trim().to_ascii_uppercase();
+    let mut chars = normalized.chars();
+    let valid_first = chars.next().is_some_and(|character| character.is_ascii_alphanumeric());
+    let valid_rest = chars.all(|character| {
+        character.is_ascii_alphanumeric() || character == '.' || character == '-'
+    });
+    if normalized.is_empty() || normalized.len() > 10 || !valid_first || !valid_rest {
+        return Err(
+            "Enter a valid SEC-listed ticker (1–10 letters, numbers, dots or hyphens)."
+                .to_owned(),
+        );
+    }
+    Ok(normalized)
+}
+
 fn normalize_directory_query(query: &str) -> String {
     query.trim().chars().take(100).collect()
 }
@@ -905,7 +994,62 @@ mod tests {
     use super::{
         ApiClient, CataloguePage, GameDirectoryItem, GameProfile, HealthResponse,
         OrganizationDirectoryItem, OrganizationProfile, ProfileEnvelope, normalize_backend_url,
+        normalize_sec_ticker,
     };
+
+
+    #[test]
+    fn normalizes_sec_tickers_and_rejects_unsafe_values() {
+        assert_eq!(normalize_sec_ticker(" ea ").expect("valid ticker"), "EA");
+        assert_eq!(normalize_sec_ticker("ttwo").expect("valid ticker"), "TTWO");
+        assert!(normalize_sec_ticker("").is_err());
+        assert!(normalize_sec_ticker("MSFT/../../").is_err());
+        assert!(normalize_sec_ticker("LONGTICKER123").is_err());
+        assert!(normalize_sec_ticker("ÄBC").is_err());
+    }
+
+    #[test]
+    fn parses_sec_financial_response_and_preserves_reported_numeric_value() {
+        let response: super::SecFinancialEnvelope = serde_json::from_str(
+            r#"{
+                "data": {
+                    "company": {
+                        "ticker": "EA",
+                        "cik": "0000712515",
+                        "name": "Electronic Arts Inc.",
+                        "url": "https://www.sec.gov/edgar/browse/?CIK=712515"
+                    },
+                    "taxonomy": "us-gaap",
+                    "metrics": [{
+                        "key": "revenue",
+                        "label": "Revenue",
+                        "observations": [{
+                            "periodStart": "2025-04-01",
+                            "periodEnd": "2026-03-31",
+                            "value": 7500000000,
+                            "unit": "USD",
+                            "form": "10-K",
+                            "filedAt": "2026-05-20",
+                            "accessionNumber": "0000712515-26-000001",
+                            "filingUrl": "https://www.sec.gov/Archives/edgar/data/712515/000071251526000001/0000712515-26-000001-index.htm"
+                        }]
+                    }],
+                    "observedAt": "2026-12-31T12:00:00.000Z"
+                },
+                "attribution": {
+                    "provider": "U.S. Securities and Exchange Commission (SEC) EDGAR",
+                    "url": "https://www.sec.gov/edgar"
+                },
+                "scope": "annual_us_gaap_facts_research_preview"
+            }"#,
+        )
+        .expect("SEC financial response should parse");
+
+        assert_eq!(response.data.company.ticker, "EA");
+        assert_eq!(response.data.metrics[0].observations[0].value.to_string(), "7500000000");
+        assert_eq!(response.data.metrics[0].observations[0].form, "10-K");
+        assert_eq!(response.scope, "annual_us_gaap_facts_research_preview");
+    }
 
     #[test]
     fn normalizes_financial_directory_filters_and_search_query() {
@@ -922,12 +1066,14 @@ mod tests {
             Some("actual")
         );
         assert_eq!(
-            normalize_filter(None, &["active", "delisted"], "invalid")
-                .expect("empty filter"),
+            normalize_filter(None, &["active", "delisted"], "invalid").expect("empty filter"),
             None
         );
         assert!(normalize_filter(Some("insider"), &["active", "delisted"], "invalid").is_err());
-        assert_eq!(normalize_directory_query("  example company  "), "example company");
+        assert_eq!(
+            normalize_directory_query("  example company  "),
+            "example company"
+        );
         assert_eq!(normalize_directory_query(&"x".repeat(120)).len(), 100);
     }
 
@@ -998,7 +1144,10 @@ mod tests {
         assert_eq!(response.data[0].listing_status, "active");
         assert_eq!(response.data[0].observed_value.as_deref(), Some("42.50"));
         assert_eq!(response.data[0].feed_timing.as_deref(), Some("delayed"));
-        assert_eq!(response.data[0].source_url.as_deref(), Some("https://example.org/market"));
+        assert_eq!(
+            response.data[0].source_url.as_deref(),
+            Some("https://example.org/market")
+        );
     }
 
     #[test]
