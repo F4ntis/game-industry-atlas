@@ -242,3 +242,18 @@ test("pagination bounds reject negative and excessive counts",()=>{
   });
   assert.equal(normalizePagination({page:1,pageSize:25,total:9_000_000_000}).total,1_000_000_000);
 });
+
+
+test("rejects GG.deals URLs that contain user information",()=>{
+  assert.equal(safeGgDealsUrl("https://user:password@gg.deals/game/example/"),null);
+  assert.equal(safeGgDealsUrl("https://attacker@www.gg.deals/game/example/"),null);
+});
+
+test("normalizes control characters and repeated whitespace in saved labels",()=>{
+  const [record]=normalizeSavedRecords([{
+    kind:"games",
+    identifier:"game-1",
+    label:"  A\\n\\t Game\\u0000 Title  "
+  }]);
+  assert.equal(record.label,"A Game Title");
+});
