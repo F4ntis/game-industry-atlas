@@ -48,7 +48,7 @@ export function safeGgDealsUrl(value) {
   if (!value) return null;
   try {
     const url = new URL(value);
-    if (url.protocol !== "https:" || !["gg.deals","www.gg.deals"].includes(url.hostname)) return null;
+    if (url.protocol !== "https:" || url.username || url.password || !["gg.deals","www.gg.deals"].includes(url.hostname)) return null;
     return url.toString();
   } catch { return null; }
 }
@@ -134,7 +134,7 @@ export function normalizeSavedRecords(value) {
     const key = kind + "\u0000" + identifier;
     if (seen.has(key)) continue;
     seen.add(key);
-    const label = String(entry.label ?? "").trim().slice(0, 200) || identifier;
+    const label = String(entry.label ?? "").replace(/[\\u0000-\\u001f\\u007f]/g," ").replace(/\\s+/g," ").trim().slice(0, 200) || identifier;
     const savedAt = typeof entry.savedAt === "string" && Number.isFinite(Date.parse(entry.savedAt)) ? entry.savedAt : null;
     normalized.push({kind, identifier, label, savedAt});
     if (normalized.length >= MAX_SAVED_RECORDS) break;
