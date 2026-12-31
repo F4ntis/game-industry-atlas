@@ -116,7 +116,13 @@ test("rejects SEC responses whose declared content length exceeds the memory lim
     status: 200,
     headers: { "content-length": String(12 * 1024 * 1024 + 1) },
   });
-  const fetcher = async () => oversized;
+  let requestNumber = 0;
+  const fetcher = async () => {
+    requestNumber += 1;
+    return requestNumber === 1
+      ? new Response(JSON.stringify(tickerIndex), { status: 200 })
+      : oversized;
+  };
 
   await assert.rejects(
     () => lookupSecFinancials("AAPL", userAgent, fetcher),
