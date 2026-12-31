@@ -536,7 +536,13 @@ function profileTable(headers,rows) {
     '</tr></thead><tbody>'+rows.join("")+'</tbody></table></div>';
 }
 
-function renderGameProfile(profile) {
+
+function savedProfileButton(kind,identifier,label) {
+  const saved=state.savedRecords.some(record=>record.kind===kind&&record.identifier===identifier);
+  return '<button class="button subtle saved-record-toggle'+(saved?" is-saved":"")+'" type="button" data-action="toggle-saved-record" data-profile-kind="'+escapeHtml(kind)+'" data-profile-id="'+escapeHtml(identifier)+'" data-profile-label="'+escapeHtml(label)+'" aria-pressed="'+(saved?"true":"false")+'">'+(saved?"Saved":"Save record")+'</button>';
+}
+
+function renderGameProfile(profile,identifier) {
   const website=safeExternalUrl(profile.officialWebsiteUrl);
   const genres=(profile.genres||[]).map(item=>'<span class="profile-chip">'+escapeHtml(item.name)+'</span>').join("");
   const aliases=(profile.aliases||[]).map(item=>'<div class="profile-list-item"><div><strong>'+escapeHtml(item.alias)+'</strong><small>'+
@@ -558,7 +564,7 @@ function renderGameProfile(profile) {
   return '<section class="profile-panel"><div class="profile-header"><div><p class="eyebrow">VERIFIED GAME PROFILE</p><h2>'+
     escapeHtml(profile.title)+'</h2><p>'+escapeHtml([profile.gameType.replaceAll("_"," "),profile.developmentStatus.replaceAll("_"," "),profile.slug].filter(Boolean).join(" · "))+
     '</p></div><div class="profile-header-actions">'+(website?'<a class="button subtle" href="'+escapeHtml(website)+'" target="_blank" rel="noopener noreferrer">Official website ↗</a>':'')+
-    '<button class="icon-button" type="button" data-action="close-profile" aria-label="Close profile">×</button></div></div>'+
+    '<button class="icon-button" type="button" data-action="close-profile" aria-label="Close profile">×</button>'+savedProfileButton("games",identifier,profile.title)+'</div></div>'+
     '<div class="profile-body">'+
       (profile.description?'<p class="profile-description">'+escapeHtml(profile.description)+'</p>':'<p class="profile-empty">No approved public description is available.</p>')+
       '<div class="profile-facts">'+
@@ -575,7 +581,7 @@ function renderGameProfile(profile) {
     '</div></section>';
 }
 
-function renderOrganizationProfile(profile,kind) {
+function renderOrganizationProfile(profile,kind,identifier) {
   const website=safeExternalUrl(profile.websiteUrl);
   const locations=(profile.locations||[]).map(item=>'<div class="profile-list-item"><div><strong>'+
     escapeHtml([item.cityName,item.countryName].filter(Boolean).join(", ")||item.locationKind.replaceAll("_"," "))+
@@ -591,7 +597,7 @@ function renderOrganizationProfile(profile,kind) {
     (kind==="developers"?"DEVELOPER PROFILE":"PUBLISHER PROFILE")+'</p><h2>'+escapeHtml(profile.displayName)+'</h2><p>'+
     escapeHtml([profile.unitType.replaceAll("_"," "),profile.operatingStatus.replaceAll("_"," "),profile.slug].filter(Boolean).join(" · "))+
     '</p></div><div class="profile-header-actions">'+(website?'<a class="button subtle" href="'+escapeHtml(website)+'" target="_blank" rel="noopener noreferrer">Official website ↗</a>':'')+
-    '<button class="icon-button" type="button" data-action="close-profile" aria-label="Close profile">×</button></div></div>'+
+    '<button class="icon-button" type="button" data-action="close-profile" aria-label="Close profile">×</button>'+savedProfileButton(kind,identifier,profile.displayName)+'</div></div>'+
     '<div class="profile-body">'+
       (profile.description?'<p class="profile-description">'+escapeHtml(profile.description)+'</p>':'<p class="profile-empty">No approved public description is available.</p>')+
       '<div class="profile-facts">'+
@@ -625,7 +631,7 @@ async function showProfile(kind,identifier,button) {
       target.innerHTML='<div class="notice">No public profile is available for this record.</div>';
       return;
     }
-    target.innerHTML=kind==="games"?renderGameProfile(profile):renderOrganizationProfile(profile,kind);
+    target.innerHTML=kind==="games"?renderGameProfile(profile,identifier):renderOrganizationProfile(profile,kind,identifier);
   } catch(error) {
     if (!requestGates.profile.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
     target.innerHTML='<div class="notice error">'+escapeHtml(error.message||"The profile could not be loaded.")+' <button class="button subtle" type="button" data-profile-kind="'+escapeHtml(kind)+'" data-profile-id="'+escapeHtml(identifier)+'">Retry profile</button></div>';
