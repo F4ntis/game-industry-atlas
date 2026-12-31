@@ -3,7 +3,7 @@
 **Wersja dokumentu:** 1.1  
 **Stan audytu:** 31 grudnia 2026 r.  
 **Zakres:** publiczna strona GitHub Pages/PWA, aplikacja Windows Tauri (obecne wydanie), równoległy klient natywny Rust, Next.js API, PostgreSQL/PostGIS, worker, CI/CD i dokumentacja.  
-**Stan repozytorium:** audyt gałęzi feat/desktop-native-rust, PR #19; stan źródła po commicie 994899caf0e5abdaad38a9fd2d86fb0361f98d08.
+**Stan repozytorium:** audyt gałęzi `feat/desktop-native-rust`, PR #19; wyniki testów należy sprawdzać dla aktualnego HEAD PR, a nie przenosić statusu między commitami.
 **Status:** plan operacyjny i lista kryteriów odbioru; pozycje oznaczone jako planowane lub nieodebrane nie są deklaracją wdrożenia.
 
 ---
@@ -438,13 +438,15 @@ Ta sekcja rozdziela trzy stany: **implemented** (kod istnieje), **tested** (konk
 | Clippy Rust | Martwe typy/metody oraz nieosiągalny fallback widoku zatrzymywały -D warnings | Usunięto martwy klient finansowy z Rust i nieosiągalny placeholder; backendowy endpoint finansowy pozostał | Kod poprawiony w db7c15a; wymagany nowy Windows Clippy run |
 | Windows CI | Diagnostyczny formatter modyfikował checkout po cargo fmt --check, a Clippy był uruchamiany powtórnie | Usunięto mutujące kroki diagnostyczne; pozostał jeden formatter check i jedno Clippy z -D warnings | Workflow uproszczony w c286649; wymagany nowy Windows run |
 | Pages/PWA | Service Worker zapisywał dowolny HTTP 200 snapshot do cache bez sprawdzenia schematu i rozmiaru | Walidacja JSON, schematu, kompletności tablic, trybu publikacji i limitu 10 MiB przed cache; niepoprawna odpowiedź wraca do last-known-good | Kod w 862e475; pierwszy run ujawnił brak TextDecoder w testowym VM, dodano go w 994899c; nowy Pages run jest bramką akceptacji |
+| Native Rust icon | Natywny shell używał domyślnej ikony egui i tekstowego znaku G/A | Wspólny generator RGBA z pinem i mapą, wielorozdzielcze ICO oraz zasób Windows osadzany przez build.rs; ten sam RGBA jest używany w eframe i sidebarze | Implemented w fcaacf / 4ed5; Windows CI musi potwierdzić resource compilation i release EXE |
 
 ### Stan testów — nie mieszać SHA
 
 - Na wcześniejszym commicie c286649 przeszły: web lint, typecheck, production build, PostgreSQL/PostGIS migrations i dwa smoke testy, walidacja dokumentacji oraz Pages static-site runtime tests.
 - Na commicie 862e475 Pages runtime suite zgłosiła dwa błędy test harnessu, bo VM nie udostępniał TextDecoder; nie był to dowód, że poprawny cache został nadpisany przez aplikację. Dodano TextDecoder do kontekstu testowego w 994899c.
-- Dla 994899c workflow Pages, web, Windows i dokumentacji wymagają ponownego potwierdzenia. Nie oznaczaj Windows Rust fmt/test/Clippy/release build jako zielonych bez runu zakończonego sukcesem na tym SHA lub jego późniejszym potomku.
-- Wcześniejszy Windows run na 45ff94b potwierdził testy Rust, ale Clippy odrzucił martwy kod; nie jest to zielona kompilacja release.
+- Każdy nowy commit gałęzi PR #19 uruchamia własne workflow; poprzedni zielony run nie zatwierdza późniejszych plików. Przed scaleniem sprawdź wynik Pages, web/PostGIS, documentation-checks i Windows desktop app na aktualnym HEAD.
+- Windows acceptance obejmuje oddzielnie cargo fmt --check, cargo test --locked, cargo clippy --all-targets --locked -- -D warnings, release build oraz build NSIS. Samo przejście testów jednostkowych nie oznacza poprawnego instalatora ani zasobu PE.
+- Generator ikony native Rust oraz wpis PE są implemented; wymagane pozostaje potwierdzenie na Windows runnerze i inspekcja ikony w gotowym EXE.
 - Produkcyjny Tauri v0.4.0 pozostaje obecnym wydaniem. PR #19 nie przełącza kanału wydania i nie zmienia main.
 
 ### Znane ryzyka, które nadal wymagają pracy
@@ -454,7 +456,7 @@ Ta sekcja rozdziela trzy stany: **implemented** (kod istnieje), **tested** (konk
 3. **UI/E2E:** brakuje pełnych testów przeglądarkowych i automatyzacji interfejsu desktopowego; unit tests nie obejmują nawigacji z klawiatury, czytników ekranu i realnych błędów okien/dialogów.
 4. **Operacje produkcyjne:** repozytorium zawiera migracje i smoke tests, lecz samo nie dowodzi, że środowisko hostingu ma backup, monitoring, restore drill, alerty i przetestowany rollback.
 5. **SEC:** limit żądań w pamięci pojedynczej instancji nie wystarcza do globalnego limitowania w środowisku wieloreplikowym; przed skalowaniem wymagany jest współdzielony limiter lub pojedyncza kontrolowana kolejka egress.
-6. **Otwarte PR-y:** PR #17 (ikony), #18 (SEC) i #19 (migracja Rust) dotykają częściowo tych samych plików. Przed scaleniem należy ustalić kolejność, zintegrować zmiany i ponownie uruchomić cały zestaw CI. Nie scalać na podstawie samego zielonego joba z innego PR.
+6. **Otwarte PR-y:** PR #17 (ikona i skrót Tauri), #18 (SEC) i #19 (migracja Rust) częściowo dotyczą obszaru desktop. PR #19 ma już oddzielny generator ikony native Rust, ale nie zastępuje testów ikony Tauri i hooka NSIS z PR #17. Przed scaleniem należy ustalić kolejność, zintegrować zmiany i ponownie uruchomić cały zestaw CI. Nie scalać na podstawie samego zielonego joba z innego PR.
 
 ## 18. Publiczny snapshot Pages — docelowe odświeżanie co 30 minut
 
