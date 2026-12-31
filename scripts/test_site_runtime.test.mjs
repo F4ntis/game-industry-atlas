@@ -84,6 +84,7 @@ function createWorker(options = {}) {
     URL,
     Response,
     Headers,
+    TextDecoder,
     Promise,
     console,
   });
