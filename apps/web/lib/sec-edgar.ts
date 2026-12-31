@@ -1,7 +1,7 @@
 import { BoundedJsonError, readBoundedJson } from "./bounded-json.ts";
 
 const FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/";
-const ALLOWED_FORMS = new Set(["10-K", "20-F", "40-F"]);
+const ALLOWED_FORMS = new Set(["10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"]);
 const MIN_INTERVAL_MS = 250;
 const MAX_SEC_RESPONSE_BYTES = 12 * 1024 * 1024;
 
@@ -113,6 +113,7 @@ async function fetchSecJson(
       response = await fetcher(url, {
         method: "GET",
         headers: { Accept: "application/json", "User-Agent": agent },
+        redirect: "manual",
         cache: "force-cache",
         next: { revalidate },
         signal: AbortSignal.timeout(12_000),
@@ -126,9 +127,22 @@ async function fetchSecJson(
         ? "sec_edgar_timeout" : "sec_edgar_unavailable";
       throw new SecEdgarError(code, "SEC EDGAR could not be reached within the allowed time.", code === "sec_edgar_timeout" ? 504 : 502);
     }
+    if (response.status >= 300 && response.status < 400) {
+      try {
+        await response.body?.cancel();
+      } catch {}
+      throw new SecEdgarError(
+        "sec_edgar_redirect_blocked",
+        "SEC EDGAR returned an unexpected redirect; the request was blocked.",
+        502,
+      );
+    }
     if (response.status === 429 || response.status >= 500) {
       const delay = retryDelay(response, attempt);
       if (attempt < 2) {
+        try {
+          await response.body?.cancel();
+        } catch {}
         await sleep(delay);
         continue;
       }
@@ -255,8 +269,16 @@ export async function lookupSecFinancials(
   const company = matches[0];
   const facts = await fetchSecJson(FACTS_URL + "CIK" + company.cik + ".json", agent, 3600, fetcher);
   const factsRoot = record(facts);
-  const cik = typeof factsRoot?.cik === "number" && Number.isSafeInteger(factsRoot.cik)
-    ? String(factsRoot.cik).padStart(10, "0") : company.cik;
+  const reportedCik = typeof factsRoot?.cik === "number" && Number.isSafeInteger(factsRoot.cik)
+    ? String(factsRoot.cik).padStart(10, "0") : null;
+  if (reportedCik && reportedCik !== company.cik) {
+    throw new SecEdgarError(
+      "sec_company_identity_mismatch",
+      "SEC company facts did not match the company resolved from the ticker index.",
+      502,
+    );
+  }
+  const cik = reportedCik ?? company.cik;
   const name = typeof factsRoot?.entityName === "string" ? factsRoot.entityName.trim().slice(0, 200) : company.name;
   return {
     company: { ticker, cik, name, url: "https://www.sec.gov/edgar/browse/?CIK=" + encodeURIComponent(cik) },
