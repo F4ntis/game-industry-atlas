@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] - 2026-12-31
+## [0.4.0] - 2026-12-31
 
 ### Added
 - Added a dedicated Tauri desktop workspace that connects to the separately hosted GIA API instead of packaging the GitHub Pages snapshot.
