@@ -451,7 +451,10 @@ impl ApiClient {
             .send()
             .await
             .map_err(|error| {
-                if error.is_timeout() {
+                if error.is_redirect() {
+                    "The backend attempted to redirect this request. Redirects are blocked; use the canonical backend address."
+                        .to_owned()
+                } else if error.is_timeout() {
                     "The backend did not respond within 12 seconds.".to_owned()
                 } else {
                     "Could not reach the backend. Check its address, TLS certificate and availability."
@@ -1023,7 +1026,7 @@ mod tests {
             .join()
             .expect("redirect destination check should finish");
         assert!(
-            error.contains("HTTP 302") || error.contains("redirect intentionally blocked"),
+            error.to_ascii_lowercase().contains("redirect"),
             "unexpected redirect response: {error}"
         );
         assert!(
