@@ -159,9 +159,7 @@ impl AtlasApp {
                         }
                     }
                 }
-                UiMessage::Games { request_id, result }
-                    if request_id == self.games_request_id =>
-                {
+                UiMessage::Games { request_id, result } if request_id == self.games_request_id => {
                     self.games_abort = None;
                     self.games_loading = false;
                     match result {
@@ -188,7 +186,8 @@ impl AtlasApp {
         }
 
         let Some(api_client) = self.api_client.clone() else {
-            self.error = Some("Configure a valid backend address before testing the connection.".to_owned());
+            self.error =
+                Some("Configure a valid backend address before testing the connection.".to_owned());
             self.notice = None;
             return;
         };
@@ -219,7 +218,8 @@ impl AtlasApp {
         }
 
         let Some(api_client) = self.api_client.clone() else {
-            self.games_error = Some("Configure the GIA backend to load the live games catalogue.".to_owned());
+            self.games_error =
+                Some("Configure the GIA backend to load the live games catalogue.".to_owned());
             self.games_loading = false;
             return;
         };
@@ -581,7 +581,11 @@ impl AtlasApp {
         if self.games_loading {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(RichText::new("Loading live catalogue…").size(12.0).color(MUTED));
+                ui.label(
+                    RichText::new("Loading live catalogue…")
+                        .size(12.0)
+                        .color(MUTED),
+                );
             });
             ui.add_space(8.0);
         }
@@ -625,7 +629,12 @@ impl AtlasApp {
                 ui.add_space(100.0);
                 ui.label(RichText::new("DEVELOPERS").size(9.0).strong().color(MUTED));
                 ui.add_space(100.0);
-                ui.label(RichText::new("FIRST RELEASE").size(9.0).strong().color(MUTED));
+                ui.label(
+                    RichText::new("FIRST RELEASE")
+                        .size(9.0)
+                        .strong()
+                        .color(MUTED),
+                );
             });
             ui.separator();
 
@@ -663,24 +672,30 @@ impl AtlasApp {
                             );
                             ui.add_sized(
                                 [120.0, 34.0],
+                                egui::Label::new(RichText::new(status).size(11.0).color(MUTED)),
+                            );
+                            ui.add_sized(
+                                [190.0, 34.0],
                                 egui::Label::new(
-                                    RichText::new(status).size(11.0).color(MUTED),
+                                    RichText::new(if platforms.is_empty() {
+                                        "—"
+                                    } else {
+                                        &platforms
+                                    })
+                                    .size(11.0)
+                                    .color(MUTED),
                                 ),
                             );
                             ui.add_sized(
                                 [190.0, 34.0],
                                 egui::Label::new(
-                                    RichText::new(if platforms.is_empty() { "—" } else { &platforms })
-                                        .size(11.0)
-                                        .color(MUTED),
-                                ),
-                            );
-                            ui.add_sized(
-                                [190.0, 34.0],
-                                egui::Label::new(
-                                    RichText::new(if developers.is_empty() { "—" } else { &developers })
-                                        .size(11.0)
-                                        .color(MUTED),
+                                    RichText::new(if developers.is_empty() {
+                                        "—"
+                                    } else {
+                                        &developers
+                                    })
+                                    .size(11.0)
+                                    .color(MUTED),
                                 ),
                             );
                             ui.add_sized(

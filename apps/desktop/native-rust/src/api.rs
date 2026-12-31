@@ -171,8 +171,7 @@ impl ApiClient {
             body.extend_from_slice(&chunk);
         }
 
-        let degraded_health_response =
-            allow_degraded && status == StatusCode::SERVICE_UNAVAILABLE;
+        let degraded_health_response = allow_degraded && status == StatusCode::SERVICE_UNAVAILABLE;
 
         if !status.is_success() && !degraded_health_response {
             return Err(api_error_message(status, &body));
@@ -207,7 +206,8 @@ impl ApiClient {
 
             let normalized_query = query.trim();
             if !normalized_query.is_empty() {
-                query_pairs.append_pair("q", &normalized_query.chars().take(100).collect::<String>());
+                query_pairs
+                    .append_pair("q", &normalized_query.chars().take(100).collect::<String>());
             }
         }
 
@@ -256,10 +256,7 @@ pub fn normalize_backend_url(raw: &str) -> Result<String, String> {
         .ok_or_else(|| "The backend address must contain a hostname.".to_owned())?
         .to_ascii_lowercase();
 
-    let is_loopback = matches!(
-        host.as_str(),
-        "localhost" | "127.0.0.1" | "::1" | "[::1]"
-    );
+    let is_loopback = matches!(host.as_str(), "localhost" | "127.0.0.1" | "::1" | "[::1]");
 
     if parsed.scheme() == "http" && !is_loopback {
         return Err(
@@ -273,7 +270,9 @@ pub fn normalize_backend_url(raw: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ApiClient, CataloguePage, GameDirectoryItem, HealthResponse, normalize_backend_url};
+    use super::{
+        ApiClient, CataloguePage, GameDirectoryItem, HealthResponse, normalize_backend_url,
+    };
 
     #[test]
     fn normalizes_a_remote_https_origin() {
