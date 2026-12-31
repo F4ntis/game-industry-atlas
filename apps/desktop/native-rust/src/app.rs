@@ -290,6 +290,10 @@ fn is_search_debounce_ready(deadline: Option<Instant>, now: Instant) -> bool {
     deadline.is_some_and(|deadline| now >= deadline)
 }
 
+fn search_repaint_delay(deadline: Option<Instant>, now: Instant) -> Option<Duration> {
+    deadline.and_then(|deadline| deadline.checked_duration_since(now))
+}
+
 pub struct AtlasApp {
     config: AppConfig,
     backend_draft: String,
@@ -3794,14 +3798,21 @@ impl eframe::App for AtlasApp {
                     });
             });
 
+        let search_deadline = match self.active_view {
+            View::Games | View::Prices => self.games_search_due,
+            View::Developers | View::Publishers => self.organizations_search_due,
+            _ => None,
+        };
+        if let Some(delay) = search_repaint_delay(search_deadline, Instant::now()) {
+            ui.ctx().request_repaint_after(delay);
+        }
+
         if self.checking
             || self.games_loading
             || self.organizations_loading
             || self.profile_loading
             || self.price_loading
             || self.sec_loading
-            || self.games_search_due.is_some()
-            || self.organizations_search_due.is_some()
         {
             ui.ctx().request_repaint_after(Duration::from_millis(100));
         }
@@ -3811,7 +3822,8 @@ impl eframe::App for AtlasApp {
 #[cfg(test)]
 mod tests {
     use super::{
-        csv_cell, is_search_debounce_ready, safe_external_url, safe_gg_deals_url, safe_sec_url,
+        csv_cell, is_search_debounce_ready, safe_external_url, safe_gg_deals_url,
+        safe_sec_url, search_repaint_delay,
     };
     use std::time::{Duration, Instant};
 
@@ -3831,6 +3843,33 @@ mod tests {
             Some(due),
             due + Duration::from_secs(1)
         ));
+    }
+
+    #[test]
+    fn search_debounce_schedules_one_repaint_at_the_remaining_deadline() {
+        let start = Instant::now();
+        let due = start + Duration::from_millis(350);
+
+        assert_eq!(
+            search_repaint_delay(None, start),
+            None
+        );
+        assert_eq!(
+            search_repaint_delay(Some(due), start),
+            Some(Duration::from_millis(350))
+        );
+        assert_eq!(
+            search_repaint_delay(Some(due), start + Duration::from_millis(250)),
+            Some(Duration::from_millis(100))
+        );
+        assert_eq!(
+            search_repaint_delay(Some(due), due),
+            Some(Duration::ZERO)
+        );
+        assert_eq!(
+            search_repaint_delay(Some(due), due + Duration::from_millis(1)),
+            None
+        );
     }
 
     #[test]
