@@ -47,7 +47,7 @@ function updateSavedRecord(record) {
 }
 function showSavedStorageError() {
   const target=document.getElementById("profile-result");
-  if (target) target.insertAdjacentHTML("afterbegin", '<div class="notice error">The saved-record list could not be written to this device. Check the available application storage.</div>');
+  if (target) target.insertAdjacentHTML("afterbegin", '<div class="notice error">The saved-record list could not be updated. Check local application storage or remove older entries.</div>');
 }
 function apiUrl(path) { return state.backendUrl.replace(/\/+$/,"") + path; }
 
@@ -706,6 +706,7 @@ document.addEventListener("click",async event=>{
   if (saveAction) {
     const saved=updateSavedRecord({kind:saveAction.dataset.profileKind,identifier:saveAction.dataset.profileId,label:saveAction.dataset.profileLabel});
     if (saved===null) { showSavedStorageError(); return; }
+    if (state.view==="saved") { render(); return; }
     saveAction.textContent=saved?"Saved":"Save record";
     saveAction.setAttribute("aria-pressed",saved?"true":"false");
     saveAction.classList.toggle("is-saved",saved);
