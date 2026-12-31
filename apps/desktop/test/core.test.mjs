@@ -238,7 +238,7 @@ test("rejects malformed pagination values instead of reflecting them into HTML",
 
 test("pagination bounds reject negative and excessive counts",()=>{
   assert.deepEqual(normalizePagination({page:-4,pageSize:50000,total:-10}),{
-    page:1,pageSize:1000,total:0,totalPages:0
+    page:1,pageSize:50,total:0,totalPages:0
   });
   assert.equal(normalizePagination({page:1,pageSize:25,total:9_000_000_000}).total,1_000_000_000);
 });
@@ -256,4 +256,14 @@ test("normalizes control characters and repeated whitespace in saved labels",()=
     label:"  A\n\t Game\u0000 Title  "
   }]);
   assert.equal(record.label,"A Game Title");
+});
+
+
+test("pagination follows the desktop API maximum page and page-size limits",()=>{
+  assert.deepEqual(normalizePagination({
+    page:50000,pageSize:25,total:1_000_000
+  }),{
+    page:10000,pageSize:25,total:1_000_000,totalPages:10000
+  });
+  assert.equal(normalizePagination({page:2,pageSize:100,total:200}).pageSize,50);
 });
