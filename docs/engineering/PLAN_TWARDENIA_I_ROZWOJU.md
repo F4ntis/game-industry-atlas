@@ -212,7 +212,7 @@ Każdy endpoint powinien określać metodę, parametry, limity, schemat odpowied
 | Zmniejszona animacja / klawiatura | Reduced motion, focus ring, Escape, Tab, Enter działają | Test keyboard i prefers-reduced-motion |
 | Mały ekran / zoom | Bez poziomego scrolla i zasłoniętych kontrolek | 320px, tablet, 200% zoom |
 | XSS w nazwie/źródle | Treść renderowana przez escape/textContent; brak wykonywalnego HTML | Payload HTML zawierający znacznik obrazu z atrybutem onerror jako nazwa |
-| CSV formula injection | Wartości neutralizowane przed eksportem | =, +, -, @, BOM i białe znaki |
+| CSV formula injection | Wartości neutralizowane przed eksportem | =, +, -, @, BOM, tabulatory i białe znaki; sprawdź też apostrofy i escapowanie cudzysłowów |
 
 Service Worker ma działać jako optymalizacja, nigdy jako warunek działania strony. Nieudana operacja cache nie może zmienić udanego fetch() w błąd aplikacji. Zasoby third-party i tiles nie są częścią offline promise.
 
@@ -306,6 +306,8 @@ Health endpoint nie jest zamiennikiem monitoringu: odpowiada na ograniczone pyta
 | Accessibility | Keyboard, screen reader, contrast, zoom, reduced motion | Brak pełnego audytu automatycznego i ręcznego |
 | PWA fault injection | Offline, cache quota, stale cache, invalid snapshot, CDN fail | Dodany test runtime; rozszerzać o real browser harness |
 | Browser snapshot reader | Nagłówek Content-Length, streaming cap 10 MiB, fatal UTF-8, arrayBuffer fallback | Testy wykonawcze helpera loadera dodane; pozostają testy na rzeczywistej przeglądarce |
+| Public map coordinates | Odrzucanie null/undefined/pustych i poza zakresem współrzędnych; role muszą mieć typ tablicy | Testy VM sprawdzają puste pola, granice ±180/±90, (0,0) i zapis liczbowy jako string; Pages CI aktualnego SHA do potwierdzenia |
+| Static CSV export | Neutralizacja prefiksów formuł po whitespace/BOM przed cudzysłowieniem CSV | Testy helpera obejmują =, +, -, @, tab, BOM i zwykły tekst; Pages CI aktualnego SHA do potwierdzenia |
 | Install acceptance | Clean install, upgrade, downgrade policy, uninstall, retained user data | Brak testów Windows VM |
 | Load/performance | API throughput, DB pool, memory, CPU, first render, startup | Brak wartości bazowych i pomiarów porównawczych |
 | Security | Dependency scan, secret scan, authz regression, SSRF, XSS, CSRF | Trzeba włączyć/udokumentować jako release gate |
@@ -441,7 +443,7 @@ Ta sekcja rozdziela trzy stany: **implemented** (kod istnieje), **tested** (konk
 | Clippy Rust | Martwe typy/metody oraz nieosiągalny fallback widoku zatrzymywały -D warnings | Usunięto martwy klient finansowy z Rust i nieosiągalny placeholder; backendowy endpoint finansowy pozostał | Kod poprawiony w db7c15a; wymagany nowy Windows Clippy run |
 | Windows CI | Diagnostyczny formatter modyfikował checkout po cargo fmt --check, a Clippy był uruchamiany powtórnie | Usunięto mutujące kroki diagnostyczne; pozostał jeden formatter check i jedno Clippy z -D warnings | Workflow uproszczony w c286649; wymagany nowy Windows run |
 | Pages/PWA — walidacja snapshotu | Service Worker zapisywał dowolny HTTP 200 snapshot do cache bez sprawdzenia schematu i rozmiaru | Walidacja JSON, schematu, kompletności tablic, trybu publikacji i limitu 10 MiB przed cache; niepoprawna odpowiedź wraca do last-known-good | Testy runtime w PR #19 obejmują limity, UTF-8, niepoprawny snapshot i fallback; CI musi przejść na aktualnym HEAD |
-| Pages/PWA — aktualizacja cache | Aktywacja nowego Service Workera mogła przejąć kontrolę i usunąć stare cache po częściowym precache | Instalacja nowego workera jest odrzucana, jeśli dowolny zasób app shell/snapshot nie został poprawnie pobrany, zwalidowany i zapisany; marker kompletności jest wymagany także do usuwania starych cache | Poprawka i testy regresyjne dla błędów Cache Storage, zasobu i niepoprawnego snapshotu są w PR #19; CI Pages na aktualnym HEAD jest bramką merge |
+| Pages/PWA — aktualizacja cache | Aktywacja nowego Service Workera mogła przejąć kontrolę i usunąć stare cache po częściowym precache | Instalacja nowego workera jest odrzucana, jeśli dowolny zasób app shell/snapshot nie został poprawnie pobrany, zwalidowany i zapisany; marker kompletności jest wymagany także do usuwania starych cache | Testy awarii zasobu, Cache Storage quota, uszkodzonego snapshotu i markera dodane; CI Pages na aktualnym HEAD jest bramką merge |
 | Native Rust icon | Natywny shell używał domyślnej ikony egui i tekstowego znaku G/A | Wspólny generator RGBA z pinem i mapą, wielorozdzielcze ICO oraz zasób Windows osadzany przez build.rs; ten sam RGBA jest używany w eframe i sidebarze | Implemented w fcaacf / 4ed5; Windows CI musi potwierdzić resource compilation i release EXE |
 | Native API redirects | Automatyczne przekierowania mogły wyprowadzić klienta poza skonfigurowany origin; test nie rozróżniał redirect od awarii sieci | Policy::none(), jawny komunikat przez error.is_redirect() i test z drugim lokalnym listenerem potwierdzającym brak połączenia | Kod w 10c8; wymagany zielony Windows cargo test na aktualnym HEAD |
 
@@ -453,6 +455,14 @@ Ta sekcja rozdziela trzy stany: **implemented** (kod istnieje), **tested** (konk
 - Windows acceptance obejmuje oddzielnie cargo fmt --check, cargo test --locked, cargo clippy --all-targets --locked -- -D warnings, release build oraz build NSIS. Samo przejście testów jednostkowych nie oznacza poprawnego instalatora ani zasobu PE.
 - Generator ikony native Rust oraz wpis PE są implemented; wymagane pozostaje potwierdzenie na Windows runnerze i inspekcja ikony w gotowym EXE.
 - Produkcyjny Tauri v0.4.0 pozostaje obecnym wydaniem. PR #19 nie przełącza kanału wydania i nie zmienia main.
+
+### Dodatkowe ustalenia audytu strony — statyczny workspace
+
+| Obszar | Problem | Poprawka | Status |
+| --- | --- | --- | --- |
+| Mapa / współrzędne | Number(null) i Number("") zwracają zero, co mogło pokazać rekord bez współrzędnych w punkcie (0, 0) i zawyżyć licznik lokalizacji | Wspólny walidator wymaga obecności obu wartości, odrzuca puste pola, sprawdza skończoność i zakres długości/szerokości geograficznej; bezpiecznie obsługuje role w formacie innym niż tablica | Implemented; testy regresyjne dodane, aktualny Pages CI oczekuje na potwierdzenie |
+| Eksport CSV | Komórki były cytowane, ale nie neutralizowano prefiksów, które arkusz może interpretować jako formułę | Dodano neutralizację dla =, +, -, @ także po białych znakach i BOM, przed escapowaniem cudzysłowów | Implemented; testy helpera dodane, aktualny Pages CI oczekuje na potwierdzenie |
+| Renderowanie map popup | Nazwy i lokalizacja pochodzą ze snapshotu i nie powinny trafiać jako HTML | Popup budowany przez DOM i textContent, zamiast wstrzykiwania HTML | Confirmed in code; potrzebny real-browser E2E z payloadem XSS |
 
 ### Znane ryzyka, które nadal wymagają pracy
 
