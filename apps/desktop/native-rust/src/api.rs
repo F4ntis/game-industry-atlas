@@ -467,6 +467,12 @@ impl ApiClient {
             })?;
 
         let status = response.status();
+        if status.is_redirection() {
+            return Err(
+                "The backend attempted to redirect this request. Redirects are blocked; use the canonical backend address."
+                    .to_owned(),
+            );
+        }
         let retry_after = response
             .headers()
             .get(reqwest::header::RETRY_AFTER)
