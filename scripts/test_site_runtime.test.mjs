@@ -527,6 +527,10 @@ test("public map coordinates reject null, empty, missing and out-of-range values
   assert.equal(publicCoordinates({ longitude: null, latitude: 0 }), null);
   assert.equal(publicCoordinates({ longitude: "", latitude: "" }), null);
   assert.equal(publicCoordinates({ longitude: "   ", latitude: "10" }), null);
+  assert.equal(publicCoordinates({ longitude: false, latitude: 10 }), null);
+  assert.equal(publicCoordinates({ longitude: 10, latitude: true }), null);
+  assert.equal(publicCoordinates({ longitude: [], latitude: 10 }), null);
+  assert.equal(publicCoordinates({ longitude: {}, latitude: 10 }), null);
   assert.equal(publicCoordinates({ longitude: 181, latitude: 0 }), null);
   assert.equal(publicCoordinates({ longitude: 0, latitude: -91 }), null);
   assert.deepEqual(Array.from(publicCoordinates({ longitude: 0, latitude: 0 })), [0, 0]);
