@@ -23,7 +23,15 @@ fn main() -> eframe::Result<()> {
         "GAME INDUSTRY ATLAS",
         options,
         Box::new(|creation_context| {
-            Ok(Box::new(AtlasApp::new(creation_context, AppConfig::load())))
+            let (config, config_error) = match AppConfig::load() {
+                Ok(config) => (config, None),
+                Err(message) => (AppConfig::default(), Some(message)),
+            };
+            Ok(Box::new(AtlasApp::new(
+                creation_context,
+                config,
+                config_error,
+            )))
         }),
     )
 }

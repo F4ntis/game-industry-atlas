@@ -363,7 +363,11 @@ pub struct AtlasApp {
 }
 
 impl AtlasApp {
-    pub fn new(creation_context: &eframe::CreationContext<'_>, config: AppConfig) -> Self {
+    pub fn new(
+        creation_context: &eframe::CreationContext<'_>,
+        config: AppConfig,
+        config_error: Option<String>,
+    ) -> Self {
         let mut visuals = egui::Visuals::dark();
         visuals.override_text_color = Some(TEXT);
         visuals.panel_fill = BACKGROUND;
@@ -462,7 +466,7 @@ impl AtlasApp {
             sec_abort: None,
             sec_loading: false,
             sec_error: None,
-            error: None,
+            error: config_error,
             notice: None,
         };
 
