@@ -974,21 +974,14 @@ mod tests {
 
     #[test]
     fn backend_client_does_not_follow_redirects_to_another_origin() {
-        use std::io::{Read, Write};
+        use std::io::Write;
         use std::net::TcpListener;
         use std::thread;
-        use std::time::Duration;
 
         let listener = TcpListener::bind("127.0.0.1:0").expect("local test server should bind");
         let address = listener.local_addr().expect("local server address");
         let server = thread::spawn(move || {
             let (mut stream, _) = listener.accept().expect("client should connect");
-            stream
-                .set_read_timeout(Some(Duration::from_secs(2)))
-                .expect("read timeout should be configured");
-            let mut request = [0_u8; 1024];
-            let _ = stream.read(&mut request);
-
             let response_body = br#"{"message":"redirect intentionally blocked"}"#;
             write!(
                 stream,
