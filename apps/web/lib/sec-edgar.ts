@@ -1,6 +1,9 @@
+import { BoundedJsonError, readBoundedJson } from "@/lib/bounded-json";
+
 const FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/";
 const ALLOWED_FORMS = new Set(["10-K", "20-F", "40-F"]);
 const MIN_INTERVAL_MS = 250;
+const MAX_SEC_RESPONSE_BYTES = 12 * 1024 * 1024;
 const MAX_SEC_RESPONSE_BYTES = 12 * 1024 * 1024;
 
 type SecFetchInit = RequestInit & { next?: { revalidate: number } };
@@ -98,76 +101,6 @@ function retryDelay(response: Response, attempt: number): number {
 }
 
 
-async function readSecJson(response: Response): Promise<unknown> {
-  const declaredLength = response.headers.get("content-length");
-  if (
-    declaredLength &&
-    /^\\d+$/.test(declaredLength) &&
-    Number(declaredLength) > MAX_SEC_RESPONSE_BYTES
-  ) {
-    try {
-      await response.body?.cancel();
-    } catch {}
-    throw new SecEdgarError(
-      "sec_edgar_response_too_large",
-      "SEC EDGAR returned a response larger than the configured safety limit.",
-      502,
-    );
-  }
-
-  if (!response.body) {
-    throw new SecEdgarError(
-      "sec_edgar_invalid_response",
-      "SEC EDGAR returned an empty response.",
-      502,
-    );
-  }
-
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let totalBytes = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      totalBytes += value.byteLength;
-      if (totalBytes > MAX_SEC_RESPONSE_BYTES) {
-        try {
-          await reader.cancel();
-        } catch {}
-        throw new SecEdgarError(
-          "sec_edgar_response_too_large",
-          "SEC EDGAR returned a response larger than the configured safety limit.",
-          502,
-        );
-      }
-      chunks.push(value);
-    }
-  } catch (error) {
-    try {
-      await reader.cancel();
-    } catch {}
-    throw error;
-  }
-
-  const payload = new Uint8Array(totalBytes);
-  let offset = 0;
-  for (const chunk of chunks) {
-    payload.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-
-  try {
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(payload)) as unknown;
-  } catch {
-    throw new SecEdgarError(
-      "sec_edgar_invalid_response",
-      "SEC EDGAR returned invalid JSON.",
-      502,
-    );
-  }
-}
-
 async function fetchSecJson(
   url: string,
   agent: string,
@@ -208,7 +141,17 @@ async function fetchSecJson(
     if (!response.ok) {
       throw new SecEdgarError("sec_edgar_rejected", "SEC EDGAR rejected the request. Check the configured User-Agent.", 502);
     }
-    return readSecJson(response);
+    try {
+      return await readBoundedJson(response, MAX_SEC_RESPONSE_BYTES, "SEC EDGAR");
+    } catch (error) {
+      if (error instanceof BoundedJsonError) {
+        const code = error.code === "response_too_large"
+          ? "sec_edgar_response_too_large"
+          : "sec_edgar_invalid_response";
+        throw new SecEdgarError(code, error.message, 502);
+      }
+      throw error;
+    }
   }
   throw new SecEdgarError("sec_edgar_unavailable", "SEC EDGAR request did not complete.", 502);
 }
