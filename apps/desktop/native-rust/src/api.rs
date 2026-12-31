@@ -578,7 +578,7 @@ pub fn normalize_backend_url(raw: &str) -> Result<String, String> {
 mod tests {
     use super::{
         ApiClient, CataloguePage, GameDirectoryItem, GameProfile, HealthResponse,
-        OrganizationProfile, ProfileEnvelope, normalize_backend_url,
+        OrganizationDirectoryItem, OrganizationProfile, ProfileEnvelope, normalize_backend_url,
     };
 
     #[test]
