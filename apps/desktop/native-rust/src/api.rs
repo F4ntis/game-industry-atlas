@@ -378,7 +378,6 @@ pub struct PriceComparisonResponse {
     pub price_scope: Option<String>,
 }
 
-
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct SecFinancialEnvelope {
@@ -646,22 +645,29 @@ impl ApiClient {
         self.get_json(endpoint, false).await
     }
 
-    pub async fn fetch_sec_financials(
-        &self,
-        ticker: &str,
-    ) -> Result<SecFinancialEnvelope, String> {
+    pub async fn fetch_sec_financials(&self, ticker: &str) -> Result<SecFinancialEnvelope, String> {
         let ticker = normalize_sec_ticker(ticker)?;
         let mut endpoint = self.endpoint(SEC_FINANCIALS_PATH)?;
         endpoint.query_pairs_mut().append_pair("ticker", &ticker);
 
         let response: SecFinancialEnvelope = self.get_json(endpoint, false).await?;
         if response.data.company.ticker != ticker {
-            return Err("The backend returned a company that does not match the requested ticker.".to_owned());
+            return Err(
+                "The backend returned a company that does not match the requested ticker."
+                    .to_owned(),
+            );
         }
         if response.data.metrics.len() > 4
-            || response.data.metrics.iter().any(|metric| metric.observations.len() > 5)
+            || response
+                .data
+                .metrics
+                .iter()
+                .any(|metric| metric.observations.len() > 5)
         {
-            return Err("The SEC response exceeded the supported metric or reporting-period limit.".to_owned());
+            return Err(
+                "The SEC response exceeded the supported metric or reporting-period limit."
+                    .to_owned(),
+            );
         }
         Ok(response)
     }
@@ -831,14 +837,14 @@ fn normalize_price_request(
 pub fn normalize_sec_ticker(ticker: &str) -> Result<String, String> {
     let normalized = ticker.trim().to_ascii_uppercase();
     let mut chars = normalized.chars();
-    let valid_first = chars.next().is_some_and(|character| character.is_ascii_alphanumeric());
-    let valid_rest = chars.all(|character| {
-        character.is_ascii_alphanumeric() || character == '.' || character == '-'
-    });
+    let valid_first = chars
+        .next()
+        .is_some_and(|character| character.is_ascii_alphanumeric());
+    let valid_rest = chars
+        .all(|character| character.is_ascii_alphanumeric() || character == '.' || character == '-');
     if normalized.is_empty() || normalized.len() > 10 || !valid_first || !valid_rest {
         return Err(
-            "Enter a valid SEC-listed ticker (1–10 letters, numbers, dots or hyphens)."
-                .to_owned(),
+            "Enter a valid SEC-listed ticker (1–10 letters, numbers, dots or hyphens).".to_owned(),
         );
     }
     Ok(normalized)
@@ -997,7 +1003,6 @@ mod tests {
         normalize_sec_ticker,
     };
 
-
     #[test]
     fn normalizes_sec_tickers_and_rejects_unsafe_values() {
         assert_eq!(normalize_sec_ticker(" ea ").expect("valid ticker"), "EA");
@@ -1046,7 +1051,10 @@ mod tests {
         .expect("SEC financial response should parse");
 
         assert_eq!(response.data.company.ticker, "EA");
-        assert_eq!(response.data.metrics[0].observations[0].value.to_string(), "7500000000");
+        assert_eq!(
+            response.data.metrics[0].observations[0].value.to_string(),
+            "7500000000"
+        );
         assert_eq!(response.data.metrics[0].observations[0].form, "10-K");
         assert_eq!(response.scope, "annual_us_gaap_facts_research_preview");
     }

@@ -142,12 +142,9 @@ fn csv_cell(value: &str) -> String {
     format!("\"{}\"", normalized.replace('"', "\"\""))
 }
 
-
 fn safe_sec_url(raw: &str) -> Option<Url> {
     let url = safe_external_url(raw)?;
-    if url.scheme() != "https"
-        || !matches!(url.host_str(), Some("sec.gov" | "www.sec.gov"))
-    {
+    if url.scheme() != "https" || !matches!(url.host_str(), Some("sec.gov" | "www.sec.gov")) {
         return None;
     }
     Some(url)
@@ -3241,7 +3238,11 @@ impl AtlasApp {
             );
         });
 
-        if self.health.as_ref().is_some_and(|health| !health.providers.sec_edgar.configured) {
+        if self
+            .health
+            .as_ref()
+            .is_some_and(|health| !health.providers.sec_edgar.configured)
+        {
             Self::section_card(ui, "Backend configuration", |ui| {
                 ui.label(
                     RichText::new("SEC EDGAR is not configured on the backend. Set SEC_EDGAR_USER_AGENT to a descriptive application name with a monitored contact email, then check the connection again.")
@@ -3260,8 +3261,8 @@ impl AtlasApp {
                     .hint_text("Company ticker, e.g. EA, MSFT, TTWO")
                     .char_limit(10),
             );
-            let enter_pressed = input.lost_focus()
-                && ui.input(|input| input.key_pressed(egui::Key::Enter));
+            let enter_pressed =
+                input.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
             if ui
                 .add_enabled(
                     !self.sec_loading,
@@ -3372,7 +3373,9 @@ impl AtlasApp {
 
                             for metric in &response.data.metrics {
                                 if metric.observations.is_empty() {
-                                    ui.label(RichText::new(metric.label.as_str()).size(11.0).color(TEXT));
+                                    ui.label(
+                                        RichText::new(metric.label.as_str()).size(11.0).color(TEXT),
+                                    );
                                     ui.label(RichText::new("Not reported").size(10.0).color(MUTED));
                                     ui.label("—");
                                     ui.label("—");
@@ -3389,9 +3392,15 @@ impl AtlasApp {
                                             .strong()
                                             .color(TEXT),
                                     );
-                                    let period = observation.period_start.as_deref()
-                                        .map(|start| format!("{start} — {}", observation.period_end))
-                                        .unwrap_or_else(|| format!("As of {}", observation.period_end));
+                                    let period = observation
+                                        .period_start
+                                        .as_deref()
+                                        .map(|start| {
+                                            format!("{start} — {}", observation.period_end)
+                                        })
+                                        .unwrap_or_else(|| {
+                                            format!("As of {}", observation.period_end)
+                                        });
                                     ui.label(RichText::new(period).size(10.0).color(MUTED));
                                     ui.label(
                                         RichText::new(format_sec_number(&observation.value))
@@ -3399,13 +3408,27 @@ impl AtlasApp {
                                             .strong()
                                             .color(TEXT),
                                     );
-                                    ui.label(RichText::new(observation.unit.as_str()).size(10.0).color(MUTED));
-                                    ui.label(RichText::new(observation.form.as_str()).size(10.0).color(MUTED));
-                                    ui.label(RichText::new(observation.filed_at.as_str()).size(10.0).color(MUTED));
+                                    ui.label(
+                                        RichText::new(observation.unit.as_str())
+                                            .size(10.0)
+                                            .color(MUTED),
+                                    );
+                                    ui.label(
+                                        RichText::new(observation.form.as_str())
+                                            .size(10.0)
+                                            .color(MUTED),
+                                    );
+                                    ui.label(
+                                        RichText::new(observation.filed_at.as_str())
+                                            .size(10.0)
+                                            .color(MUTED),
+                                    );
                                     if let Some(url) = safe_sec_url(&observation.filing_url) {
                                         ui.hyperlink_to("Open filing", url.as_str());
                                     } else {
-                                        ui.label(RichText::new("Unavailable").size(10.0).color(MUTED));
+                                        ui.label(
+                                            RichText::new("Unavailable").size(10.0).color(MUTED),
+                                        );
                                     }
                                     ui.end_row();
                                 }
@@ -3767,7 +3790,6 @@ impl eframe::App for AtlasApp {
 #[cfg(test)]
 mod tests {
     use super::{csv_cell, safe_external_url, safe_gg_deals_url, safe_sec_url};
-
 
     #[test]
     fn sec_filing_links_are_restricted_to_https_sec_hosts() {
