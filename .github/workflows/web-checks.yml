@@ -42,6 +42,7 @@ jobs:
           node --check packages/database/scripts/check-igdb-source.mjs
           npm run wikidata:test
           npm run official-sites:test
+          npm run sec-edgar:test
       - name: Lint
         run: npm run lint
       - name: Typecheck web and database workspaces
