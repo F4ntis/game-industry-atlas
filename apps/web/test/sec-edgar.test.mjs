@@ -92,12 +92,75 @@ test("resolves exact ticker through SEC index and only uses fixed SEC endpoints"
   assert.equal(calls.length, 2);
   assert.ok(calls.every((call) => call.init.headers["User-Agent"] === userAgent));
   assert.ok(calls.every((call) => call.init.next.revalidate > 0));
+  assert.ok(calls.every((call) => call.init.redirect === "manual"));
 });
 
 test("returns a not-found error for tickers outside the SEC index", async () => {
   const fetcher = async () => new Response(JSON.stringify(tickerIndex), { status: 200 });
   await assert.rejects(() => lookupSecFinancials("NOPE", userAgent, fetcher), (error) =>
     error instanceof SecEdgarError && error.status === 404);
+});
+
+test("blocks SEC redirects without following an off-origin Location", async () => {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push({ url, init });
+    return new Response(null, {
+      status: 302,
+      headers: { location: "https://example.invalid/redirected" },
+    });
+  };
+
+  await assert.rejects(
+    () => lookupSecFinancials("AAPL", userAgent, fetcher),
+    (error) => error instanceof SecEdgarError &&
+      error.code === "sec_edgar_redirect_blocked" && error.status === 502,
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "https://www.sec.gov/files/company_tickers.json");
+  assert.equal(calls[0].init.redirect, "manual");
+});
+
+test("rejects Company Facts whose CIK differs from the exact ticker match", async () => {
+  const mismatchedFacts = { ...companyFacts, cik: 789019 };
+  const fetcher = async (url) => url === "https://www.sec.gov/files/company_tickers.json"
+    ? new Response(JSON.stringify(tickerIndex), { status: 200 })
+    : new Response(JSON.stringify(mismatchedFacts), { status: 200 });
+
+  await assert.rejects(
+    () => lookupSecFinancials("AAPL", userAgent, fetcher),
+    (error) => error instanceof SecEdgarError &&
+      error.code === "sec_company_identity_mismatch" && error.status === 502,
+  );
+});
+
+test("keeps the most recently filed annual amendment for a fiscal period", () => {
+  const amendedConcept = {
+    ...companyFacts.facts["us-gaap"].RevenueFromContractWithCustomerExcludingAssessedTax,
+    units: {
+      USD: [
+        ...companyFacts.facts["us-gaap"].RevenueFromContractWithCustomerExcludingAssessedTax.units.USD,
+        fact(
+          392_000_000_000,
+          "2024-09-29",
+          "2025-09-27",
+          "10-K/A",
+          "FY",
+          "2025-11-05",
+          "0000320193-25-000002",
+        ),
+      ],
+    },
+  };
+  const payload = {
+    facts: { "us-gaap": { RevenueFromContractWithCustomerExcludingAssessedTax: amendedConcept } },
+  };
+  const revenue = normalizeSecFinancialMetrics(payload, "0000320193")
+    .find((metric) => metric.key === "revenue");
+
+  assert.equal(revenue?.observations.length, 1);
+  assert.equal(revenue?.observations[0].value, 392_000_000_000);
+  assert.equal(revenue?.observations[0].form, "10-K/A");
 });
 
 test("uses one preferred GAAP revenue concept rather than summing alternatives", () => {
