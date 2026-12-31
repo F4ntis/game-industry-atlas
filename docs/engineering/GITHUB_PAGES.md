@@ -63,6 +63,8 @@ The contract requires:
 - generatedAt: null or a valid timestamp for static-preview; a UTC ISO-8601 timestamp is mandatory for published;
 - an uncompressed size no larger than 10 MiB.
 
+The overview displays the validated `generatedAt` timestamp in the visitor's local time only for a published snapshot; the original UTC timestamp remains available in the time element's title. A static preview is labelled as unpublished, and a failed snapshot load is labelled unavailable. No static snapshot is described as live.
+
 The browser loader and Service Worker validate the mode, schema and required arrays. The Service Worker streams and validates the snapshot before placing it in Cache Storage; an invalid HTTP 200, unsupported schema, malformed JSON or oversized payload does not replace the last known-good cached copy. The static-site validator enforces the same mode and size contract. The browser also validates coordinates and required source attribution before map rendering and uses text-only DOM popups for source names and attribution. Directory CSV export neutralizes formula-leading cells after optional whitespace/BOM and escapes CSV quotes.
 
 A future exporter may create mode: published only after records pass field-level evidence, source policy, rights-to-redistribution and attribution checks. The browser renders only public fields included in the published snapshot.
@@ -75,7 +77,7 @@ The target refresh interval is 30 minutes after a backend exporter is available.
 
 Before adding a schedule, configure a dedicated snapshot-export credential in GitHub Actions and a matching read-only backend endpoint. Do not reuse the administrator OAuth token, provider keys or a moderation secret. Add tests for invalid token, revoked rights, missing attribution, timeout, empty result, 5xx, wrong schema, stale timestamp and size overflow. schedule: cron: */30 * * * * is a possible trigger once those prerequisites are implemented; GitHub Actions cron timing is best-effort, not a real-time SLA.
 
-The 30-minute schedule describes how often GIA attempts to rebuild the snapshot, not how often upstream sources publish new facts. The UI must display generatedAt and data freshness and must never label a static snapshot as live.
+The 30-minute schedule describes how often GIA attempts to rebuild the snapshot, not how often upstream sources publish new facts. The UI displays validated generatedAt and data freshness and must never label a static snapshot as live. The exporter, dedicated read-only credential, scheduled workflow, publication tests and operational monitoring remain unimplemented until their deployment prerequisites exist.
 
 ## Local preview
 
