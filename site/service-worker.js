@@ -136,8 +136,8 @@ async function precachePublicShell() {
   try {
     cache = await caches.open(CACHE_NAME);
   } catch {
-    // Offline first install or unavailable Cache Storage must not prevent the worker from installing.
-    return;
+    // The website remains available online even when Cache Storage is unavailable.
+    return false;
   }
 
   const results = await Promise.allSettled(APP_SHELL.map(async (path) => {
@@ -158,12 +158,14 @@ async function precachePublicShell() {
   const complete = results.every((result) =>
     result.status === "fulfilled" && result.value === true
   );
-  if (!complete) return;
+  if (!complete) return false;
 
   try {
     await cache.put(scopedUrl(PRECACHE_COMPLETE_PATH), new Response(CACHE_NAME));
+    return true;
   } catch {
-    // Without the marker, activation preserves the previous working cache.
+    // An update without a completion marker must not replace the active worker.
+    return false;
   }
 }
 
@@ -206,9 +208,13 @@ async function networkFirst(request, fallbackPath) {
 }
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    precachePublicShell().finally(() => self.skipWaiting())
-  );
+  event.waitUntil((async () => {
+    const complete = await precachePublicShell();
+    if (!complete) {
+      throw new Error("The public app shell could not be cached completely; the previous service worker remains active.");
+    }
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", (event) => {
