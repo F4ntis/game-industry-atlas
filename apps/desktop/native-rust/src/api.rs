@@ -408,9 +408,7 @@ impl ApiClient {
             .append_pair("kind", kind)
             .append_pair("id", normalized_identifier);
 
-        let response = self
-            .get_json::<ProfileEnvelope<T>>(endpoint, false)
-            .await?;
+        let response = self.get_json::<ProfileEnvelope<T>>(endpoint, false).await?;
         Ok(response.data)
     }
 
@@ -501,10 +499,7 @@ impl ApiClient {
 
 fn valid_profile_identifier(identifier: &str) -> Result<&str, String> {
     let normalized = identifier.trim();
-    if normalized.is_empty()
-        || normalized.len() > 200
-        || normalized.chars().any(char::is_control)
-    {
+    if normalized.is_empty() || normalized.len() > 200 || normalized.chars().any(char::is_control) {
         return Err("The profile identifier is invalid.".to_owned());
     }
     Ok(normalized)
@@ -771,7 +766,10 @@ mod tests {
 
         assert_eq!(response.kind, "games");
         assert_eq!(response.data.title, "Example Game");
-        assert_eq!(response.data.developers_and_publishers[0].organization_name, "Example Studio");
+        assert_eq!(
+            response.data.developers_and_publishers[0].organization_name,
+            "Example Studio"
+        );
         assert_eq!(response.data.releases[0].platform_name, "PC");
         assert_eq!(response.data.aliases[0].source.source_name, "Official site");
     }
@@ -833,7 +831,10 @@ mod tests {
 
         assert_eq!(response.kind, "developers");
         assert_eq!(response.data.display_name, "Example Studio");
-        assert_eq!(response.data.locations[0].country_code.as_deref(), Some("PL"));
+        assert_eq!(
+            response.data.locations[0].country_code.as_deref(),
+            Some("PL")
+        );
         assert_eq!(response.data.game_credits[0].game_title, "Example Game");
         assert_eq!(response.data.relationships[0].direction, "outgoing");
     }

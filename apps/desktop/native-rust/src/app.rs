@@ -70,7 +70,11 @@ fn render_profile_source(ui: &mut Ui, source: &ProfileSource) {
         if let Some(url) = safe_external_url(&source.evidence_url) {
             ui.hyperlink_to("Open evidence", url.as_str());
         } else {
-            ui.label(RichText::new("Evidence link unavailable").size(10.0).color(MUTED));
+            ui.label(
+                RichText::new("Evidence link unavailable")
+                    .size(10.0)
+                    .color(MUTED),
+            );
         }
     });
 }
@@ -454,8 +458,7 @@ impl AtlasApp {
         };
 
         let Some(runtime) = self.runtime.as_ref() else {
-            self.profile_error =
-                Some("The background network runtime is unavailable.".to_owned());
+            self.profile_error = Some("The background network runtime is unavailable.".to_owned());
             self.profile_loading = false;
             return;
         };
@@ -1012,10 +1015,7 @@ impl AtlasApp {
         });
 
         if let Some((identifier, label)) = open_game {
-            self.open_profile(
-                ProfileTarget::Game { identifier, label },
-                View::Games,
-            );
+            self.open_profile(ProfileTarget::Game { identifier, label }, View::Games);
             return;
         }
 
@@ -1320,7 +1320,12 @@ impl AtlasApp {
     ) {
         Self::section_card(ui, heading, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(status.replace('_', " ")).size(12.0).strong().color(TEXT));
+                ui.label(
+                    RichText::new(status.replace('_', " "))
+                        .size(12.0)
+                        .strong()
+                        .color(TEXT),
+                );
                 if !secondary.is_empty() {
                     ui.label(RichText::new(" / ").size(12.0).color(RED));
                     ui.label(RichText::new(secondary).size(12.0).color(MUTED));
@@ -1353,15 +1358,26 @@ impl AtlasApp {
         Self::section_card(ui, "Identity and classification", |ui| {
             ui.horizontal_wrapped(|ui| {
                 if let Some(date) = profile.first_announced_on.as_deref() {
-                    ui.label(RichText::new(format!("Announced: {date}")).size(11.0).color(TEXT));
+                    ui.label(
+                        RichText::new(format!("Announced: {date}"))
+                            .size(11.0)
+                            .color(TEXT),
+                    );
                 }
                 ui.label(
-                    RichText::new(format!("Date precision: {}", profile.announcement_date_precision))
-                        .size(11.0)
-                        .color(MUTED),
+                    RichText::new(format!(
+                        "Date precision: {}",
+                        profile.announcement_date_precision
+                    ))
+                    .size(11.0)
+                    .color(MUTED),
                 );
                 if let Some(verified) = profile.identity_verified_at.as_deref() {
-                    ui.label(RichText::new(format!("Identity verified: {verified}")).size(11.0).color(GREEN));
+                    ui.label(
+                        RichText::new(format!("Identity verified: {verified}"))
+                            .size(11.0)
+                            .color(GREEN),
+                    );
                 }
             });
             if let Some(website) = profile.official_website_url.as_deref() {
@@ -1375,9 +1391,16 @@ impl AtlasApp {
                     ui.horizontal_wrapped(|ui| {
                         ui.label(RichText::new(&alias.alias).size(12.0).color(TEXT));
                         ui.label(
-                            RichText::new(format!("{} · {}", alias.alias_kind, alias.language_tag.as_deref().unwrap_or("language unspecified")))
-                                .size(10.0)
-                                .color(MUTED),
+                            RichText::new(format!(
+                                "{} · {}",
+                                alias.alias_kind,
+                                alias
+                                    .language_tag
+                                    .as_deref()
+                                    .unwrap_or("language unspecified")
+                            ))
+                            .size(10.0)
+                            .color(MUTED),
                         );
                     });
                     render_profile_source(ui, &alias.source);
@@ -1396,12 +1419,25 @@ impl AtlasApp {
         ui.add_space(12.0);
         Self::section_card(ui, "Developers and publishers", |ui| {
             if profile.developers_and_publishers.is_empty() {
-                ui.label(RichText::new("No public organization credits are currently available.").size(11.0).color(MUTED));
+                ui.label(
+                    RichText::new("No public organization credits are currently available.")
+                        .size(11.0)
+                        .color(MUTED),
+                );
             }
             for credit in profile.developers_and_publishers.iter().take(100) {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(&credit.organization_name).size(12.0).strong().color(TEXT));
-                    ui.label(RichText::new(credit.role.replace('_', " ")).size(11.0).color(MUTED));
+                    ui.label(
+                        RichText::new(&credit.organization_name)
+                            .size(12.0)
+                            .strong()
+                            .color(TEXT),
+                    );
+                    ui.label(
+                        RichText::new(credit.role.replace('_', " "))
+                            .size(11.0)
+                            .color(MUTED),
+                    );
                     if let Some(slug) = credit.organization_slug.as_deref() {
                         ui.label(RichText::new(format!("/{slug}")).size(10.0).color(MUTED));
                     }
@@ -1414,12 +1450,25 @@ impl AtlasApp {
         ui.add_space(12.0);
         Self::section_card(ui, "Release history", |ui| {
             if profile.releases.is_empty() {
-                ui.label(RichText::new("No public release records are currently available.").size(11.0).color(MUTED));
+                ui.label(
+                    RichText::new("No public release records are currently available.")
+                        .size(11.0)
+                        .color(MUTED),
+                );
             }
             for release in profile.releases.iter().take(100) {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(&release.platform_name).size(12.0).strong().color(TEXT));
-                    ui.label(RichText::new(release.release_status.replace('_', " ")).size(11.0).color(MUTED));
+                    ui.label(
+                        RichText::new(&release.platform_name)
+                            .size(12.0)
+                            .strong()
+                            .color(TEXT),
+                    );
+                    ui.label(
+                        RichText::new(release.release_status.replace('_', " "))
+                            .size(11.0)
+                            .color(MUTED),
+                    );
                     if let Some(date) = release.release_date.as_deref() {
                         ui.label(RichText::new(date).size(11.0).color(TEXT));
                     }
@@ -1432,7 +1481,11 @@ impl AtlasApp {
                         "{} · {}{}",
                         release.platform_family,
                         release.date_precision,
-                        release.edition_name.as_deref().map(|value| format!(" · {value}")).unwrap_or_default()
+                        release
+                            .edition_name
+                            .as_deref()
+                            .map(|value| format!(" · {value}"))
+                            .unwrap_or_default()
                     ))
                     .size(10.0)
                     .color(MUTED),
@@ -1447,13 +1500,21 @@ impl AtlasApp {
             Self::section_card(ui, "Franchise connections", |ui| {
                 for franchise in profile.franchises.iter().take(100) {
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(RichText::new(&franchise.franchise_name).size(12.0).strong().color(TEXT));
+                        ui.label(
+                            RichText::new(&franchise.franchise_name)
+                                .size(12.0)
+                                .strong()
+                                .color(TEXT),
+                        );
                         ui.label(
                             RichText::new(format!(
                                 "{} · {}{}",
                                 franchise.franchise_kind.replace('_', " "),
                                 franchise.relation_kind.replace('_', " "),
-                                franchise.sequence_order.map(|order| format!(" · #{order}")).unwrap_or_default()
+                                franchise
+                                    .sequence_order
+                                    .map(|order| format!(" · #{order}"))
+                                    .unwrap_or_default()
                             ))
                             .size(11.0)
                             .color(MUTED),
@@ -1469,7 +1530,12 @@ impl AtlasApp {
             Self::section_card(ui, "Game lineage", |ui| {
                 for relation in profile.lineage.iter().take(100) {
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(RichText::new(&relation.related_game_title).size(12.0).strong().color(TEXT));
+                        ui.label(
+                            RichText::new(&relation.related_game_title)
+                                .size(12.0)
+                                .strong()
+                                .color(TEXT),
+                        );
                         ui.label(
                             RichText::new(format!(
                                 "{} · {}",
@@ -1491,7 +1557,10 @@ impl AtlasApp {
             ui,
             "VERIFIED ORGANIZATION RECORD / LIVE API",
             &profile.display_name,
-            profile.slug.as_deref().unwrap_or("Canonical organization profile"),
+            profile
+                .slug
+                .as_deref()
+                .unwrap_or("Canonical organization profile"),
         );
 
         Self::render_profile_overview(
@@ -1506,16 +1575,32 @@ impl AtlasApp {
         Self::section_card(ui, "Organization identity", |ui| {
             ui.horizontal_wrapped(|ui| {
                 if let Some(date) = profile.founded_on.as_deref() {
-                    ui.label(RichText::new(format!("Founded: {date}")).size(11.0).color(TEXT));
+                    ui.label(
+                        RichText::new(format!("Founded: {date}"))
+                            .size(11.0)
+                            .color(TEXT),
+                    );
                 }
                 if let Some(date) = profile.closed_on.as_deref() {
-                    ui.label(RichText::new(format!("Closed: {date}")).size(11.0).color(MUTED));
+                    ui.label(
+                        RichText::new(format!("Closed: {date}"))
+                            .size(11.0)
+                            .color(MUTED),
+                    );
                 }
                 if !profile.roles.is_empty() {
-                    ui.label(RichText::new(format!("Roles: {}", profile.roles.join(", "))).size(11.0).color(MUTED));
+                    ui.label(
+                        RichText::new(format!("Roles: {}", profile.roles.join(", ")))
+                            .size(11.0)
+                            .color(MUTED),
+                    );
                 }
                 if let Some(country) = profile.jurisdiction_country.as_deref() {
-                    ui.label(RichText::new(format!("Jurisdiction: {country}")).size(11.0).color(MUTED));
+                    ui.label(
+                        RichText::new(format!("Jurisdiction: {country}"))
+                            .size(11.0)
+                            .color(MUTED),
+                    );
                 }
                 if let Some(verified) = profile.last_verified_at.as_deref() {
                     ui.label(RichText::new(format!("Last verified: {verified}")).size(10.0).color(GREEN));
@@ -1540,7 +1625,12 @@ impl AtlasApp {
                 || profile.legal_entity_status.is_some()
             {
                 ui.add_space(10.0);
-                ui.label(RichText::new("Legal entity").size(11.0).strong().color(TEXT));
+                ui.label(
+                    RichText::new("Legal entity")
+                        .size(11.0)
+                        .strong()
+                        .color(TEXT),
+                );
                 for (label, value) in [
                     ("Legal name", profile.legal_name.as_deref()),
                     ("Entity type", profile.legal_entity_type.as_deref()),
@@ -1571,9 +1661,26 @@ impl AtlasApp {
                 .collect::<Vec<_>>()
                 .join(", ");
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(if place.is_empty() { "Location record" } else { &place }).size(12.0).strong().color(TEXT));
-                    ui.label(RichText::new(location.location_kind.replace('_', " ")).size(11.0).color(MUTED));
-                    ui.label(RichText::new(format!("{} precision", location.coordinate_precision)).size(10.0).color(MUTED));
+                    ui.label(
+                        RichText::new(if place.is_empty() {
+                            "Location record"
+                        } else {
+                            &place
+                        })
+                        .size(12.0)
+                        .strong()
+                        .color(TEXT),
+                    );
+                    ui.label(
+                        RichText::new(location.location_kind.replace('_', " "))
+                            .size(11.0)
+                            .color(MUTED),
+                    );
+                    ui.label(
+                        RichText::new(format!("{} precision", location.coordinate_precision))
+                            .size(10.0)
+                            .color(MUTED),
+                    );
                     if location.is_primary {
                         ui.label(RichText::new("PRIMARY").size(9.0).strong().color(RED));
                     }
@@ -1585,12 +1692,25 @@ impl AtlasApp {
         ui.add_space(12.0);
         Self::section_card(ui, "Game credits", |ui| {
             if profile.game_credits.is_empty() {
-                ui.label(RichText::new("No public game credits are currently available.").size(11.0).color(MUTED));
+                ui.label(
+                    RichText::new("No public game credits are currently available.")
+                        .size(11.0)
+                        .color(MUTED),
+                );
             }
             for credit in profile.game_credits.iter().take(100) {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(&credit.game_title).size(12.0).strong().color(TEXT));
-                    ui.label(RichText::new(credit.role.replace('_', " ")).size(11.0).color(MUTED));
+                    ui.label(
+                        RichText::new(&credit.game_title)
+                            .size(12.0)
+                            .strong()
+                            .color(TEXT),
+                    );
+                    ui.label(
+                        RichText::new(credit.role.replace('_', " "))
+                            .size(11.0)
+                            .color(MUTED),
+                    );
                     if let Some(slug) = credit.game_slug.as_deref() {
                         ui.label(RichText::new(format!("/{slug}")).size(10.0).color(MUTED));
                     }
@@ -1603,13 +1723,30 @@ impl AtlasApp {
         ui.add_space(12.0);
         Self::section_card(ui, "Organization relationships", |ui| {
             if profile.relationships.is_empty() {
-                ui.label(RichText::new("No public organization relationships are currently available.").size(11.0).color(MUTED));
+                ui.label(
+                    RichText::new("No public organization relationships are currently available.")
+                        .size(11.0)
+                        .color(MUTED),
+                );
             }
             for relation in profile.relationships.iter().take(100) {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(&relation.organization_name).size(12.0).strong().color(TEXT));
-                    ui.label(RichText::new(relation.direction.as_str()).size(10.0).color(MUTED));
-                    ui.label(RichText::new(relation.relationship_type.replace('_', " ")).size(11.0).color(TEXT));
+                    ui.label(
+                        RichText::new(&relation.organization_name)
+                            .size(12.0)
+                            .strong()
+                            .color(TEXT),
+                    );
+                    ui.label(
+                        RichText::new(relation.direction.as_str())
+                            .size(10.0)
+                            .color(MUTED),
+                    );
+                    ui.label(
+                        RichText::new(relation.relationship_type.replace('_', " "))
+                            .size(11.0)
+                            .color(TEXT),
+                    );
                     if let Some(slug) = relation.organization_slug.as_deref() {
                         ui.label(RichText::new(format!("/{slug}")).size(10.0).color(MUTED));
                     }
@@ -1636,7 +1773,11 @@ impl AtlasApp {
             Self::section_card(ui, "Loading verified profile", |ui| {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(RichText::new("Fetching public record and evidence links…").size(12.0).color(MUTED));
+                    ui.label(
+                        RichText::new("Fetching public record and evidence links…")
+                            .size(12.0)
+                            .color(MUTED),
+                    );
                 });
             });
             return;
@@ -1676,7 +1817,11 @@ impl AtlasApp {
                     "No profile data has been received yet.",
                 );
                 Self::section_card(ui, "Profile unavailable", |ui| {
-                    ui.label(RichText::new("Connect to the backend and retry this record.").size(12.0).color(MUTED));
+                    ui.label(
+                        RichText::new("Connect to the backend and retry this record.")
+                            .size(12.0)
+                            .color(MUTED),
+                    );
                 });
             }
         }
@@ -1934,7 +2079,7 @@ impl AtlasApp {
             ),
             View::Overview | View::Settings | View::Profile => {
                 ("DESKTOP", "Workspace", "Native desktop module.")
-            },
+            }
         };
 
         Self::page_heading(ui, eyebrow, title, description);
@@ -1981,11 +2126,7 @@ impl eframe::App for AtlasApp {
                     });
             });
 
-        if self.checking
-            || self.games_loading
-            || self.organizations_loading
-            || self.profile_loading
-        {
+        if self.checking || self.games_loading || self.organizations_loading || self.profile_loading {
             ui.ctx().request_repaint_after(Duration::from_millis(100));
         }
     }
