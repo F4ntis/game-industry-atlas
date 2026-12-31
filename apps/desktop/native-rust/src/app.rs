@@ -1603,7 +1603,11 @@ impl AtlasApp {
                     );
                 }
                 if let Some(verified) = profile.last_verified_at.as_deref() {
-                    ui.label(RichText::new(format!("Last verified: {verified}")).size(10.0).color(GREEN));
+                    ui.label(
+                        RichText::new(format!("Last verified: {verified}"))
+                            .size(10.0)
+                            .color(GREEN),
+                    );
                 }
             });
             if let Some(website) = profile.website_url.as_deref() {
@@ -2126,7 +2130,8 @@ impl eframe::App for AtlasApp {
                     });
             });
 
-        if self.checking || self.games_loading || self.organizations_loading || self.profile_loading {
+        if self.checking || self.games_loading || self.organizations_loading || self.profile_loading
+        {
             ui.ctx().request_repaint_after(Duration::from_millis(100));
         }
     }
