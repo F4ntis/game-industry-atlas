@@ -34,6 +34,19 @@ const readBoundedSnapshotJson = await vm.runInNewContext(
   { TextDecoder, Uint8Array, JSON },
 );
 
+const freshnessStart = appSource.indexOf("  function snapshotFreshnessStatus(snapshotData, currentStatus, now = Date.now()) {");
+const freshnessEnd = appSource.indexOf("\n  function scheduleSnapshotFreshnessUpdate", freshnessStart);
+assert.ok(freshnessStart >= 0 && freshnessEnd > freshnessStart);
+const freshnessSource = appSource.slice(freshnessStart, freshnessEnd);
+const snapshotFreshnessStatus = vm.runInNewContext(
+  `(() => {
+    const SNAPSHOT_STALE_AFTER_MS = 90 * 60 * 1000;
+    const SNAPSHOT_CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000;
+    ${freshnessSource}
+    return snapshotFreshnessStatus;
+  })()`,
+);
+
 const coordinatesStart = appSource.indexOf("  function publicCoordinates(location) {");
 const coordinatesEnd = appSource.indexOf("\n  function publicLocationCount", coordinatesStart);
 assert.ok(coordinatesStart >= 0 && coordinatesEnd > coordinatesStart);
@@ -513,12 +526,41 @@ test("an impossible published timestamp cannot replace a cached snapshot", async
 
 test("published snapshot freshness is retained and preview mode is labeled separately", () => {
   assert.ok(appSource.includes('generatedAt: data.mode === "published" ? data.generatedAt : null'));
-  assert.match(appSource, /snapshot\.mode === "published" && typeof snapshot\.generatedAt === "string"/);
-  assert.ok(appSource.includes("snapshot.generatedAt"));
-  assert.ok(appSource.includes("Updated "));
+  assert.ok(appSource.includes("snapshotFreshnessStatus(snapshot, snapshotStatus)"));
+  assert.ok(appSource.includes("scheduleSnapshotFreshnessUpdate()"));
+  assert.ok(appSource.includes("window.setTimeout"));
+  assert.ok(appSource.includes("window.clearTimeout"));
+  assert.ok(appSource.includes("Fresh · updated "));
+  assert.ok(appSource.includes("Stale · last update "));
+  assert.ok(appSource.includes("Clock mismatch · published time is in the future"));
   assert.ok(appSource.includes("(local)"));
   assert.ok(appSource.includes("Static preview · no published timestamp"));
   assert.ok(appSource.includes("Snapshot unavailable"));
+});
+
+test("snapshot freshness status distinguishes fresh, stale, future, preview and invalid data", () => {
+  const generatedAt = "2026-12-31T12:00:00.000Z";
+  const published = { mode: "published", generatedAt };
+  const time = Date.parse(generatedAt);
+  assert.equal(snapshotFreshnessStatus(published, "available", time), "fresh");
+  assert.equal(snapshotFreshnessStatus(published, "available", time + 89 * 60 * 1000), "fresh");
+  assert.equal(snapshotFreshnessStatus(published, "available", time + 90 * 60 * 1000 + 1), "stale");
+  assert.equal(snapshotFreshnessStatus(
+    { mode: "published", generatedAt: "2026-12-31T12:06:00.000Z" },
+    "available",
+    time,
+  ), "future");
+  assert.equal(snapshotFreshnessStatus(
+    { mode: "published", generatedAt: "not-a-date" },
+    "available",
+    time,
+  ), "invalid");
+  assert.equal(snapshotFreshnessStatus(
+    { mode: "static-preview", generatedAt: null },
+    "available",
+    time,
+  ), "preview");
+  assert.equal(snapshotFreshnessStatus(published, "unavailable", time), "unavailable");
 });
 
 test("public map coordinates reject null, empty, missing and out-of-range values", () => {
