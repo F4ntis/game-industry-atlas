@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildBackendDiagnostics,buildCatalogueParams,buildCsv,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,normalizePagination,normalizeSavedRecords,safeExternalUrl,safeGgDealsUrl,toggleSavedRecord} from "../ui/core.js";
+import {buildBackendDiagnostics,buildCatalogueParams,buildCsv,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,normalizePagination,normalizeSavedRecords,buildSavedRecordsExport,safeExternalUrl,safeGgDealsUrl,toggleSavedRecord} from "../ui/core.js";
 
 test("normalizes secure backend URLs and removes trailing slashes",()=>{
   assert.equal(normalizeBackendUrl(" https://api.example.com/ "),"https://api.example.com");
@@ -160,6 +160,18 @@ test("normalizes saved records, removes invalid entries and deduplicates by type
 
 test("saved records reject control characters and oversized identifiers",()=>{
   assert.deepEqual(normalizeSavedRecords([{kind:"games",identifier:"bad"+String.fromCharCode(10)+"identifier"},{kind:"games",identifier:"x".repeat(201)}]),[]);
+});
+
+test("exports normalized legacy saved records for the native Rust importer",()=>{
+  const exported=buildSavedRecordsExport([
+    {kind:"games",identifier:" game-001 ",label:" Example Game ",savedAt:"2026-12-31T12:00:00.000Z"},
+    {kind:"developers",identifier:"studio-001",label:"Studio",savedAt:null},
+    {kind:"unsupported",identifier:"ignored",label:"Ignored"}
+  ]);
+  assert.deepEqual(JSON.parse(exported),[
+    {kind:"games",identifier:"game-001",label:"Example Game",savedAt:"2026-12-31T12:00:00.000Z"},
+    {kind:"developers",identifier:"studio-001",label:"Studio",savedAt:null}
+  ]);
 });
 
 test("toggleSavedRecord adds and removes a record without changing other saved entries",()=>{

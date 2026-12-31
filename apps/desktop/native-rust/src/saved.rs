@@ -2,7 +2,7 @@ use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tempfile::NamedTempFile;
@@ -43,6 +43,20 @@ pub struct SavedRecord {
     pub saved_at_unix_seconds: u64,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LegacySavedImport {
+    pub records: Vec<SavedRecord>,
+    pub skipped_duplicates: usize,
+    pub skipped_invalid: usize,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SavedImportSummary {
+    pub imported: usize,
+    pub skipped_duplicates: usize,
+    pub skipped_invalid: usize,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SavedRecordsFile {
@@ -62,6 +76,222 @@ pub fn save_saved_records(records: &[SavedRecord]) -> Result<(), String> {
         "The operating system did not provide an application data directory.".to_owned()
     })?;
     save_to_path(&path, records)
+}
+
+pub fn read_legacy_export_file(path: &Path) -> Result<LegacySavedImport, String> {
+    let file = fs::File::open(path)
+        .map_err(|_| "Could not open the selected saved-record export.".to_owned())?;
+    let mut contents = Vec::with_capacity(8 * 1024);
+    file.take(MAX_STORAGE_BYTES + 1)
+        .read_to_end(&mut contents)
+        .map_err(|_| "Could not read the selected saved-record export.".to_owned())?;
+
+    parse_legacy_saved_export(&contents)
+}
+
+pub fn parse_legacy_saved_export(contents: &[u8]) -> Result<LegacySavedImport, String> {
+    if contents.is_empty() {
+        return Err("The selected saved-record export is empty.".to_owned());
+    }
+    if contents.len() as u64 > MAX_STORAGE_BYTES {
+        return Err("The selected saved-record export exceeds the 512 KiB safety limit.".to_owned());
+    }
+
+    let legacy_records: Vec<LegacySavedRecord> = serde_json::from_slice(contents)
+        .map_err(|_| "The selected file is not a valid GAME INDUSTRY ATLAS saved-record JSON export.".to_owned())?;
+
+    if legacy_records.len() > MAX_SAVED_RECORDS {
+        return Err(format!(
+            "The export contains more than {MAX_SAVED_RECORDS} records and was not imported."
+        ));
+    }
+
+    let mut import = LegacySavedImport::default();
+    let mut seen = HashSet::with_capacity(legacy_records.len());
+
+    for record in legacy_records {
+        let kind = match record.kind.as_deref() {
+            Some("games") => SavedRecordKind::Game,
+            Some("developers") => SavedRecordKind::Developer,
+            Some("publishers") => SavedRecordKind::Publisher,
+            _ => {
+                import.skipped_invalid += 1;
+                continue;
+            }
+        };
+
+        let Some(identifier) = record.identifier.as_deref() else {
+            import.skipped_invalid += 1;
+            continue;
+        };
+        let Ok(identifier) = normalize_identifier(identifier) else {
+            import.skipped_invalid += 1;
+            continue;
+        };
+
+        if !seen.insert((kind, identifier.clone())) {
+            import.skipped_duplicates += 1;
+            continue;
+        }
+
+        let label = normalize_label(record.label.as_deref().unwrap_or(""), &identifier);
+        let saved_at_unix_seconds = record
+            .saved_at
+            .as_deref()
+            .and_then(parse_legacy_utc_timestamp)
+            .unwrap_or_else(current_unix_seconds);
+
+        import.records.push(SavedRecord {
+            kind,
+            identifier,
+            label,
+            saved_at_unix_seconds,
+        });
+    }
+
+    Ok(import)
+}
+
+pub fn merge_legacy_saved_records(
+    existing: &[SavedRecord],
+    import: LegacySavedImport,
+) -> Result<(Vec<SavedRecord>, SavedImportSummary), String> {
+    let mut merged = normalize_records(existing.to_vec());
+    let mut seen = merged
+        .iter()
+        .map(|record| (record.kind, record.identifier.clone()))
+        .collect::<HashSet<_>>();
+    let mut summary = SavedImportSummary {
+        skipped_duplicates: import.skipped_duplicates,
+        skipped_invalid: import.skipped_invalid,
+        ..SavedImportSummary::default()
+    };
+
+    for record in import.records {
+        let identifier = normalize_identifier(&record.identifier)?;
+        if !seen.insert((record.kind, identifier.clone())) {
+            summary.skipped_duplicates += 1;
+            continue;
+        }
+        if merged.len() >= MAX_SAVED_RECORDS {
+            return Err(format!(
+                "The import would exceed the {MAX_SAVED_RECORDS}-record limit. Remove existing records and retry; no changes were saved."
+            ));
+        }
+
+        merged.push(SavedRecord {
+            kind: record.kind,
+            identifier,
+            label: normalize_label(&record.label, &record.identifier),
+            saved_at_unix_seconds: record.saved_at_unix_seconds.max(1),
+        });
+        summary.imported += 1;
+    }
+
+    Ok((merged, summary))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LegacySavedRecord {
+    kind: Option<String>,
+    identifier: Option<String>,
+    label: Option<String>,
+    saved_at: Option<String>,
+}
+
+fn parse_legacy_utc_timestamp(value: &str) -> Option<u64> {
+    let bytes = value.as_bytes();
+    if bytes.len() < 20
+        || bytes.get(4) != Some(&b'-')
+        || bytes.get(7) != Some(&b'-')
+        || !matches!(bytes.get(10), Some(b'T'))
+        || bytes.get(13) != Some(&b':')
+        || bytes.get(16) != Some(&b':')
+    {
+        return None;
+    }
+
+    let year = parse_ascii_digits(&bytes[0..4])?;
+    let month = parse_ascii_digits(&bytes[5..7])?;
+    let day = parse_ascii_digits(&bytes[8..10])?;
+    let hour = parse_ascii_digits(&bytes[11..13])?;
+    let minute = parse_ascii_digits(&bytes[14..16])?;
+    let second = parse_ascii_digits(&bytes[17..19])?;
+
+    if !(1..=9999).contains(&year)
+        || !(1..=12).contains(&month)
+        || day == 0
+        || day > days_in_month(year, month)
+        || hour > 23
+        || minute > 59
+        || second > 59
+    {
+        return None;
+    }
+
+    let mut cursor = 19;
+    if bytes.get(cursor) == Some(&b'.') {
+        cursor += 1;
+        let fraction_start = cursor;
+        while bytes.get(cursor).is_some_and(u8::is_ascii_digit) {
+            cursor += 1;
+        }
+        if cursor == fraction_start {
+            return None;
+        }
+    }
+
+    let timezone_offset = match bytes.get(cursor) {
+        Some(b'Z') if cursor + 1 == bytes.len() => 0_i64,
+        Some(sign @ (b'+' | b'-')) if cursor + 6 == bytes.len() && bytes.get(cursor + 3) == Some(&b':') => {
+            let offset_hours = parse_ascii_digits(&bytes[cursor + 1..cursor + 3])?;
+            let offset_minutes = parse_ascii_digits(&bytes[cursor + 4..cursor + 6])?;
+            if offset_hours > 23 || offset_minutes > 59 {
+                return None;
+            }
+            let magnitude = i64::from(offset_hours * 3_600 + offset_minutes * 60);
+            if *sign == b'+' { magnitude } else { -magnitude }
+        }
+        _ => return None,
+    };
+
+    let days = days_from_civil(year, month, day);
+    let local_seconds = days
+        .checked_mul(86_400)?
+        .checked_add(i64::from(hour * 3_600 + minute * 60 + second))?;
+    u64::try_from(local_seconds.checked_sub(timezone_offset)?).ok()
+}
+
+fn parse_ascii_digits(value: &[u8]) -> Option<u32> {
+    if value.is_empty() || !value.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    std::str::from_utf8(value).ok()?.parse().ok()
+}
+
+fn days_in_month(year: u32, month: u32) -> u32 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if year % 400 == 0 || (year % 4 == 0 && year % 100 != 0) => 29,
+        2 => 28,
+        _ => 0,
+    }
+}
+
+fn days_from_civil(year: u32, month: u32, day: u32) -> i64 {
+    let year = i64::from(year);
+    let month = i64::from(month);
+    let day = i64::from(day);
+    let adjusted_year = year - if month <= 2 { 1 } else { 0 };
+    let era = (if adjusted_year >= 0 { adjusted_year } else { adjusted_year - 399 }) / 400;
+    let year_of_era = adjusted_year - era * 400;
+    let adjusted_month = month + if month > 2 { -3 } else { 9 };
+    let day_of_year = (153 * adjusted_month + 2) / 5 + day - 1;
+    let day_of_era =
+        year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    era * 146_097 + day_of_era - 719_468
 }
 
 pub fn toggle_record(
@@ -268,6 +498,104 @@ mod tests {
                 .as_secs()
                 .max(1),
         }
+    }
+
+    #[test]
+    fn parses_legacy_tauri_export_and_preserves_iso_dates() {
+        use super::parse_legacy_saved_export;
+
+        let bytes = br#"[
+            {
+                "kind": "games",
+                "identifier": "game-001",
+                "label": " Example Game ",
+                "savedAt": "1970-01-01T00:00:10.000Z"
+            },
+            {
+                "kind": "developers",
+                "identifier": "studio-001",
+                "label": "Example Studio",
+                "savedAt": "1970-01-01T01:00:00+01:00"
+            }
+        ]"#;
+
+        let imported = parse_legacy_saved_export(bytes).expect("legacy export should parse");
+        assert_eq!(imported.records.len(), 2);
+        assert_eq!(imported.records[0].saved_at_unix_seconds, 10);
+        assert_eq!(imported.records[0].label, "Example Game");
+        assert_eq!(imported.records[1].saved_at_unix_seconds, 0);
+    }
+
+    #[test]
+    fn skips_invalid_and_duplicate_legacy_entries_without_losing_valid_records() {
+        use super::parse_legacy_saved_export;
+
+        let bytes = br#"[
+            {"kind":"games","identifier":"game-001","label":"First","savedAt":null},
+            {"kind":"games","identifier":"game-001","label":"Duplicate","savedAt":null},
+            {"kind":"unknown","identifier":"bad","label":"Unsupported","savedAt":null},
+            {"kind":"publishers","identifier":"bad\nidentifier","label":"Invalid","savedAt":null},
+            {"kind":"developers","identifier":"studio-001","label":"Studio","savedAt":"not-a-date"}
+        ]"#;
+
+        let imported = parse_legacy_saved_export(bytes).expect("legacy array should parse");
+        assert_eq!(imported.records.len(), 2);
+        assert_eq!(imported.skipped_duplicates, 1);
+        assert_eq!(imported.skipped_invalid, 2);
+        assert!(imported.records.iter().all(|record| record.saved_at_unix_seconds > 0));
+    }
+
+    #[test]
+    fn merges_legacy_records_without_overwriting_existing_entries() {
+        use super::{
+            LegacySavedImport, merge_legacy_saved_records,
+        };
+
+        let existing = vec![sample(SavedRecordKind::Game, "game-001", "Original title")];
+        let import = LegacySavedImport {
+            records: vec![
+                sample(SavedRecordKind::Game, "game-001", "Changed title"),
+                sample(SavedRecordKind::Developer, "studio-001", "Example Studio"),
+            ],
+            skipped_duplicates: 1,
+            skipped_invalid: 2,
+        };
+
+        let (merged, summary) =
+            merge_legacy_saved_records(&existing, import).expect("merge should succeed");
+        assert_eq!(merged.len(), 2);
+        assert_eq!(merged[0].label, "Original title");
+        assert_eq!(merged[1].identifier, "studio-001");
+        assert_eq!(summary.imported, 1);
+        assert_eq!(summary.skipped_duplicates, 2);
+        assert_eq!(summary.skipped_invalid, 2);
+    }
+
+    #[test]
+    fn refuses_legacy_import_that_would_exceed_the_saved_record_limit() {
+        use super::{LegacySavedImport, merge_legacy_saved_records};
+
+        let existing = (0..MAX_SAVED_RECORDS)
+            .map(|index| sample(SavedRecordKind::Game, &format!("game-{index}"), "Game"))
+            .collect::<Vec<_>>();
+        let import = LegacySavedImport {
+            records: vec![sample(SavedRecordKind::Developer, "studio-001", "Studio")],
+            ..LegacySavedImport::default()
+        };
+
+        let error = merge_legacy_saved_records(&existing, import)
+            .expect_err("over-capacity import must fail atomically");
+        assert!(error.contains("no changes were saved"));
+        assert_eq!(existing.len(), MAX_SAVED_RECORDS);
+    }
+
+    #[test]
+    fn rejects_invalid_and_oversized_legacy_json_files() {
+        use super::{MAX_STORAGE_BYTES, parse_legacy_saved_export};
+
+        assert!(parse_legacy_saved_export(b"not-json").is_err());
+        assert!(parse_legacy_saved_export(&[]).is_err());
+        assert!(parse_legacy_saved_export(&vec![b' '; MAX_STORAGE_BYTES as usize + 1]).is_err());
     }
 
     #[test]

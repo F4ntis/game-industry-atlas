@@ -142,6 +142,16 @@ export function normalizeSavedRecords(value) {
   return normalized;
 }
 
+export function buildSavedRecordsExport(records) {
+  return JSON.stringify(
+    normalizeSavedRecords(records).map(({kind,identifier,label,savedAt})=>({
+      kind,identifier,label,savedAt
+    })),
+    null,
+    2
+  );
+}
+
 export function toggleSavedRecord(records, record) {
   const current = normalizeSavedRecords(records);
   const candidate = normalizeSavedRecords([record])[0];

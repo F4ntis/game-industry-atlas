@@ -1,4 +1,4 @@
-import { buildBackendDiagnostics, buildCatalogueParams, buildCsv, buildPriceLookupParams, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, normalizePagination, normalizeSavedRecords, safeExternalUrl, safeGgDealsUrl, toggleSavedRecord } from "./core.js";
+import { buildBackendDiagnostics, buildCatalogueParams, buildCsv, buildPriceLookupParams, buildSavedRecordsExport, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, normalizePagination, normalizeSavedRecords, safeExternalUrl, safeGgDealsUrl, toggleSavedRecord } from "./core.js";
 
 const STORAGE_KEY = "gia.desktop.backendUrl";
 const SAVED_RECORDS_KEY = "gia.desktop.savedRecords.v1";
@@ -38,6 +38,29 @@ function readSavedRecords() {
 function persistSavedRecords(records) {
   try { localStorage.setItem(SAVED_RECORDS_KEY,JSON.stringify(records)); return true; }
   catch { return false; }
+}
+function exportSavedRecords() {
+  if (!state.savedRecords.length) return;
+  let objectUrl;
+  try {
+    const blob = new Blob([buildSavedRecordsExport(state.savedRecords)], {
+      type:"application/json;charset=utf-8"
+    });
+    objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = "gia-saved-records-" + new Date().toISOString().slice(0,10) + ".json";
+    anchor.hidden = true;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(()=>URL.revokeObjectURL(objectUrl),1000);
+  } catch {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    const target = document.getElementById("profile-result");
+    if (target) target.insertAdjacentHTML("afterbegin",
+      '<div class="notice error">Could not export the saved-record list. Check the application download permissions and try again.</div>');
+  }
 }
 function updateSavedRecord(record) {
   const candidate={...record,savedAt:record.savedAt||new Date().toISOString()};
@@ -331,7 +354,10 @@ function savedView() {
     ? '<div class="notice">Saved records are available offline. Connect to the GIA backend in Connection settings to open their live profiles.</div>'
     : "";
   return heading("PERSONAL WORKSPACE","Saved records","A personal, device-local shortlist of games, developers and publishers")+
-    '<div class="saved-record-summary"><strong>'+state.savedRecords.length+' saved '+(state.savedRecords.length===1?"record":"records")+'</strong><span>Stored locally on this device · not synchronized to the backend</span></div>'+
+    '<div class="saved-record-summary"><strong>'+state.savedRecords.length+' saved '+(state.savedRecords.length===1?"record":"records")+'</strong><span>Stored locally on this device · not synchronized to the backend</span>'+
+      (state.savedRecords.length
+        ? '<button class="button subtle" type="button" data-action="export-saved-records">Export JSON for native app</button>'
+        : '')+'</div>'+
     offlineNote+content+'<div id="profile-result" aria-live="polite"></div>';
 }
 
@@ -759,6 +785,10 @@ document.addEventListener("click",async event=>{
     const saved=updateSavedRecord(record);
     if (saved===null) { showSavedStorageError(); return; }
     render();
+    return;
+  }
+  if (action && action.dataset.action==="export-saved-records") {
+    exportSavedRecords();
     return;
   }
   if (action && action.dataset.action==="close-profile") {

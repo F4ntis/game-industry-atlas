@@ -5,9 +5,11 @@ use crate::api::{
 };
 use crate::config::AppConfig;
 use crate::saved::{
-    SavedRecord, SavedRecordKind, load_saved_records, save_saved_records, toggle_record,
+    LegacySavedImport, SavedRecord, SavedRecordKind, load_saved_records,
+    merge_legacy_saved_records, read_legacy_export_file, save_saved_records, toggle_record,
 };
 use eframe::egui::{self, Align, Color32, RichText, Stroke, Ui};
+use rfd::AsyncFileDialog;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::runtime::{Builder, Runtime};
@@ -37,6 +39,10 @@ enum UiMessage {
     Prices {
         request_id: u64,
         result: Result<PriceComparisonResponse, String>,
+    },
+    SavedImport {
+        request_id: u64,
+        result: Result<Option<LegacySavedImport>, String>,
     },
 }
 
@@ -289,6 +295,10 @@ pub struct AtlasApp {
     saved_records: Vec<SavedRecord>,
     saved_storage_error: Option<String>,
     saved_storage_read_only: bool,
+    saved_import_request_id: u64,
+    saved_import_loading: bool,
+    saved_import_notice: Option<String>,
+    saved_import_error: Option<String>,
     price_selected_games: Vec<SelectedPriceGame>,
     price_region: String,
     price_response: Option<PriceComparisonResponse>,
@@ -381,6 +391,10 @@ impl AtlasApp {
             saved_records,
             saved_storage_error,
             saved_storage_read_only,
+            saved_import_request_id: 0,
+            saved_import_loading: false,
+            saved_import_notice: None,
+            saved_import_error: None,
             price_selected_games: Vec::new(),
             price_region: "pl".to_owned(),
             price_response: None,
@@ -507,12 +521,52 @@ impl AtlasApp {
                         }
                     }
                 }
+                UiMessage::SavedImport { request_id, result }
+                    if request_id == self.saved_import_request_id =>
+                {
+                    self.saved_import_loading = false;
+                    match result {
+                        Ok(None) => {
+                            self.saved_import_error = None;
+                            self.saved_import_notice = None;
+                        }
+                        Err(message) => {
+                            self.saved_import_error = Some(message);
+                            self.saved_import_notice = None;
+                        }
+                        Ok(Some(import)) => {
+                            match merge_legacy_saved_records(&self.saved_records, import) {
+                                Ok((merged, summary)) => match save_saved_records(&merged) {
+                                    Ok(()) => {
+                                        self.saved_records = merged;
+                                        self.saved_import_error = None;
+                                        self.saved_import_notice = Some(format!(
+                                            "Imported {} records. Skipped {} duplicates and {} invalid entries.",
+                                            summary.imported,
+                                            summary.skipped_duplicates,
+                                            summary.skipped_invalid
+                                        ));
+                                    }
+                                    Err(message) => {
+                                        self.saved_import_error = Some(message);
+                                        self.saved_import_notice = None;
+                                    }
+                                },
+                                Err(message) => {
+                                    self.saved_import_error = Some(message);
+                                    self.saved_import_notice = None;
+                                }
+                            }
+                        }
+                    }
+                }
                 UiMessage::Health { .. }
                 | UiMessage::Games { .. }
                 | UiMessage::Platforms { .. }
                 | UiMessage::Organizations { .. }
                 | UiMessage::Profile { .. }
-                | UiMessage::Prices { .. } => {}
+                | UiMessage::Prices { .. }
+                | UiMessage::SavedImport { .. } => {}
             }
         }
     }
@@ -658,6 +712,52 @@ impl AtlasApp {
         self.organizations_abort = Some(task.abort_handle());
         self.organizations_loading = true;
         self.organizations_error = None;
+    }
+
+    fn start_saved_import(&mut self) {
+        if self.saved_import_loading {
+            return;
+        }
+        if self.saved_storage_read_only {
+            self.saved_import_error =
+                Some("The existing saved-record store is read-only. The import was not started.".to_owned());
+            return;
+        }
+
+        let Some(runtime) = self.runtime.as_ref() else {
+            self.saved_import_error =
+                Some("The background task runtime is unavailable.".to_owned());
+            return;
+        };
+
+        let request_id = self.saved_import_request_id.wrapping_add(1);
+        self.saved_import_request_id = request_id;
+        self.saved_import_loading = true;
+        self.saved_import_notice = None;
+        self.saved_import_error = None;
+
+        let sender = self.ui_sender.clone();
+        let task = runtime.spawn(async move {
+            let selected_file = AsyncFileDialog::new()
+                .add_filter("GAME INDUSTRY ATLAS saved records", &["json"])
+                .pick_file()
+                .await;
+
+            let result = match selected_file {
+                None => Ok(None),
+                Some(file) => {
+                    let path = file.path().to_path_buf();
+                    match tokio::task::spawn_blocking(move || read_legacy_export_file(&path)).await {
+                        Ok(Ok(import)) => Ok(Some(import)),
+                        Ok(Err(message)) => Err(message),
+                        Err(_) => Err("The saved-record import worker stopped unexpectedly.".to_owned()),
+                    }
+                }
+            };
+            let _ = sender.send(UiMessage::SavedImport { request_id, result });
+        });
+
+        drop(task);
     }
 
     fn invalidate_price_comparison(&mut self) {
@@ -2413,6 +2513,51 @@ impl AtlasApp {
                     );
                 }
             });
+        }
+
+        let can_import = !self.saved_storage_read_only && !self.saved_import_loading;
+        let mut request_import = false;
+        ui.add_space(12.0);
+        Self::section_card(ui, "Import from the previous Tauri desktop app", |ui| {
+            ui.label(
+                RichText::new("In the Tauri version, open Saved records and select Export JSON for native app. Then choose that file here. The import merges entries with this device's list; existing saved records are never overwritten.")
+                    .size(12.0)
+                    .color(MUTED),
+            );
+            ui.add_space(8.0);
+            if ui
+                .add_enabled(
+                    can_import,
+                    egui::Button::new("Import saved records JSON")
+                        .fill(SURFACE)
+                        .stroke(Stroke::new(1.0, BORDER)),
+                )
+                .clicked()
+            {
+                request_import = true;
+            }
+            if self.saved_import_loading {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(RichText::new("Waiting for a saved-record JSON file…").size(11.0).color(MUTED));
+                });
+            }
+            if let Some(message) = self.saved_import_notice.as_deref() {
+                ui.label(RichText::new(message).size(11.0).color(GREEN));
+            }
+            if let Some(message) = self.saved_import_error.as_deref() {
+                ui.label(RichText::new(message).size(11.0).color(RED));
+            }
+            if self.saved_storage_read_only {
+                ui.label(
+                    RichText::new("Import is disabled because the current local store could not be read safely.")
+                        .size(10.0)
+                        .color(AMBER),
+                );
+            }
+        });
+        if request_import {
+            self.start_saved_import();
         }
 
         if self.saved_records.is_empty() {
