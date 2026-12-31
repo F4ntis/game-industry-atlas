@@ -83,7 +83,6 @@ fn render_external_website(ui: &mut Ui, label: &str, raw: &str) {
         });
     }
 }
-}
 
 const BACKGROUND: Color32 = Color32::from_rgb(15, 16, 18);
 const SIDEBAR: Color32 = Color32::from_rgb(20, 21, 24);
