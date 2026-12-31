@@ -1,6 +1,6 @@
 # Desktop API
 
-Read-only endpoints for the independent Tauri desktop client:
+Read-only endpoints for the independent desktop clients (current Tauri release and native Rust migration target):
 
 - `GET /api/desktop/health` — backend/database/provider readiness without returning credentials.
 - `GET /api/desktop/catalogue?kind=games|developers|publishers` — published catalogue records with bounded pagination.
@@ -14,3 +14,4 @@ The GG.deals key is read from `GG_DEALS_API_KEY` on the server. The desktop app 
 
 - `GET /api/desktop/platforms` — active platform reference records used by the desktop catalogue filters.
 - `GET /api/desktop/financials?dataset=observations|securities` — paginated, source-backed financial observations or listed securities; only records whose evidence and source permit redistribution are returned.
+- `GET /api/desktop/sec-financials?ticker=EA` — read-only annual SEC EDGAR Company Facts research for an exact listed-company ticker. Requires `SEC_EDGAR_USER_AGENT` with a monitored contact email on the backend; no SEC API key or database write is used.

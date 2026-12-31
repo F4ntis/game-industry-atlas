@@ -1,4 +1,5 @@
 import {getDatabaseHealth,isDatabaseConfigured} from "@gia/database";
+import {normalizeSecUserAgent} from "@/lib/sec-edgar";
 import {desktopOptions,withDesktopCors} from "@/lib/desktop-cors";
 
 export const runtime="nodejs";
@@ -6,7 +7,9 @@ export const dynamic="force-dynamic";
 export function OPTIONS(request:Request) { return desktopOptions(request); }
 
 export async function GET(request:Request) {
-  const providers={ggDeals:{configured:Boolean(process.env.GG_DEALS_API_KEY)}};
+  let secEdgarConfigured=false;
+  try { normalizeSecUserAgent(process.env.SEC_EDGAR_USER_AGENT); secEdgarConfigured=true; } catch {}
+  const providers={ggDeals:{configured:Boolean(process.env.GG_DEALS_API_KEY)},secEdgar:{configured:secEdgarConfigured}};
   if (!isDatabaseConfigured()) {
     return withDesktopCors(request,Response.json({
       status:"ok",application:"game-industry-atlas",
