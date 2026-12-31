@@ -6,6 +6,7 @@
 - Added a standalone native Rust desktop prototype using eframe/egui, with an independent shell, per-user backend settings and a staged Tauri replacement plan.
 - Added a reusable asynchronous Reqwest client with connection pooling, a bounded Tokio runtime, request cancellation, typed game/organization catalogue models and virtualized live Games, Developers and Publishers views.
 - Added native evidence-backed game and organization profiles with source links, releases, organization credits, public locations, franchise/lineage information and cancellable profile requests.
+- Added a versioned, bounded device-local Rust Saved records store, with profile save/remove actions, a virtualized offline list, validation and atomic file replacement.
 - Kept the Tauri client and its Windows installer workflow active while native feature parity and Windows acceptance checks are incomplete.
 
 

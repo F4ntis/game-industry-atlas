@@ -3,6 +3,7 @@
 mod api;
 mod app;
 mod config;
+mod saved;
 
 use app::AtlasApp;
 use config::AppConfig;

@@ -13,7 +13,10 @@
 - [ ] Port remaining game status/platform and organization filter controls.
 - [x] Port evidence-backed game and organization profiles with credits, releases, aliases, genres, franchise/lineage links, locations and relationships.
 - [x] Add source attribution and safe external evidence links; cancel stale profile requests and preserve the return path to the catalogue.
-- [ ] Port device-local saved records, official-retail pricing and SEC EDGAR financial research.
+- [x] Port device-local Saved records with a versioned bounded JSON store, validation, deduplication, atomic replacement and a 500-record cap.
+- [x] Add save/remove controls to profiles and a virtualized local Saved records workspace with offline visibility and backend-required profile opening.
+- [ ] Add a one-time import path for the legacy Tauri localStorage list.
+- [ ] Port official-retail pricing and SEC EDGAR financial research.
 - [ ] Complete keyboard/accessibility, high-DPI, installer, upgrade and uninstall acceptance tests.
 - [ ] Measure startup, idle memory, CPU, interaction latency and installer size against the current Tauri build.
 - [ ] Cut over the production release only after feature parity and successful Windows acceptance.

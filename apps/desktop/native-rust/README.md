@@ -16,10 +16,13 @@ This is the native-Rust desktop migration target. It is developed next to the cu
 - Detailed game and organization profiles, including credits, releases, genres, aliases, franchise/lineage links, public locations and organization relationships.
 - Evidence attribution on profile records, with external links restricted to HTTP/HTTPS URLs without embedded credentials.
 - Profile requests run asynchronously, are cancellable and cannot overwrite a newer selected record.
+- Device-local Saved records with a versioned JSON format, a 500-record limit, a 512 KiB file limit, validation, deduplication and atomic replacement.
+- Save/remove controls on verified profiles and a virtualized Saved records list that can reopen profiles when the backend is connected.
+- Read-only recovery when the saved file is malformed or has an unsupported version; the application does not silently erase the file.
 - Virtualized rows for catalogue pages and bounded profile collections.
 - Health diagnostics for PostgreSQL/PostGIS and server-side providers returned by the backend.
 
-Games, developers, publishers and their evidence-backed profiles are now migrated into the native client. Saved records, pricing and financial screens remain migration stages. The app does not show demo records when the API is unavailable.
+Games, developers, publishers, their evidence-backed profiles and device-local Saved records are now migrated into the native client. Pricing and financial screens remain migration stages. The app does not show demo records when the API is unavailable.
 
 ## Build and test
 
@@ -33,6 +36,8 @@ cargo test --manifest-path apps/desktop/native-rust/Cargo.toml
 cargo run --manifest-path apps/desktop/native-rust/Cargo.toml
 cargo build --manifest-path apps/desktop/native-rust/Cargo.toml --release
 ~~~
+
+Saved records are kept in the user's OS application config directory and are never sent to the backend. The old Tauri WebView localStorage is a separate store and is not imported automatically by this prototype.
 
 The release profile enables full LTO, a single codegen unit, symbol stripping and abort-on-panic. These are build-time choices; actual memory, startup and interaction performance still require measurements on Windows.
 

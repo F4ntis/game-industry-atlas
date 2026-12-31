@@ -4,9 +4,12 @@ use crate::api::{
     normalize_backend_url,
 };
 use crate::config::AppConfig;
+use crate::saved::{
+    SavedRecord, SavedRecordKind, load_saved_records, save_saved_records, toggle_record,
+};
 use eframe::egui::{self, Align, Color32, RichText, Stroke, Ui};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::runtime::{Builder, Runtime};
 use url::Url;
 
@@ -46,6 +49,43 @@ enum ProfileTarget {
 enum ProfileContent {
     Game(GameProfile),
     Organization(OrganizationProfile),
+}
+
+fn profile_target_for_saved(record: &SavedRecord) -> ProfileTarget {
+    match record.kind {
+        SavedRecordKind::Game => ProfileTarget::Game {
+            identifier: record.identifier.clone(),
+            label: record.label.clone(),
+        },
+        SavedRecordKind::Developer => ProfileTarget::Organization {
+            identifier: record.identifier.clone(),
+            label: record.label.clone(),
+            kind: OrganizationKind::Developer,
+        },
+        SavedRecordKind::Publisher => ProfileTarget::Organization {
+            identifier: record.identifier.clone(),
+            label: record.label.clone(),
+            kind: OrganizationKind::Publisher,
+        },
+    }
+}
+
+fn saved_age_label(saved_at_unix_seconds: u64) -> String {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let age = now.saturating_sub(saved_at_unix_seconds);
+
+    if age < 60 {
+        "Saved just now".to_owned()
+    } else if age < 3_600 {
+        format!("Saved {} min ago", age / 60)
+    } else if age < 86_400 {
+        format!("Saved {} hr ago", age / 3_600)
+    } else {
+        format!("Saved {} days ago", age / 86_400)
+    }
 }
 
 fn safe_external_url(raw: &str) -> Option<Url> {
@@ -161,6 +201,9 @@ pub struct AtlasApp {
     profile_abort: Option<tokio::task::AbortHandle>,
     profile_loading: bool,
     profile_error: Option<String>,
+    saved_records: Vec<SavedRecord>,
+    saved_storage_error: Option<String>,
+    saved_storage_read_only: bool,
     error: Option<String>,
     notice: Option<String>,
 }
@@ -191,6 +234,11 @@ impl AtlasApp {
         } else {
             None
         };
+        let (saved_records, saved_storage_error, saved_storage_read_only) =
+            match load_saved_records() {
+                Ok(records) => (records, None, false),
+                Err(message) => (Vec::new(), Some(message), true),
+            };
 
         let mut app = Self {
             config,
@@ -230,6 +278,9 @@ impl AtlasApp {
             profile_abort: None,
             profile_loading: false,
             profile_error: None,
+            saved_records,
+            saved_storage_error,
+            saved_storage_read_only,
             error: None,
             notice: None,
         };
@@ -429,6 +480,94 @@ impl AtlasApp {
         self.organizations_abort = Some(task.abort_handle());
         self.organizations_loading = true;
         self.organizations_error = None;
+    }
+
+    fn toggle_saved_record(
+        &mut self,
+        kind: SavedRecordKind,
+        identifier: &str,
+        label: &str,
+    ) {
+        if self.saved_storage_read_only {
+            return;
+        }
+
+        match toggle_record(&self.saved_records, kind, identifier, label) {
+            Ok((updated, _saved)) => match save_saved_records(&updated) {
+                Ok(()) => {
+                    self.saved_records = updated;
+                    self.saved_storage_error = None;
+                }
+                Err(message) => self.saved_storage_error = Some(message),
+            },
+            Err(message) => self.saved_storage_error = Some(message),
+        }
+    }
+
+    fn current_profile_saved_record(&self) -> Option<(SavedRecordKind, String, String)> {
+        if self.profile_content.is_none() {
+            return None;
+        }
+
+        match self.active_profile_target.as_ref()? {
+            ProfileTarget::Game {
+                identifier, label, ..
+            } => Some((
+                SavedRecordKind::Game,
+                identifier.clone(),
+                label.clone(),
+            )),
+            ProfileTarget::Organization {
+                identifier,
+                label,
+                kind,
+            } => Some((
+                match kind {
+                    OrganizationKind::Developer => SavedRecordKind::Developer,
+                    OrganizationKind::Publisher => SavedRecordKind::Publisher,
+                },
+                identifier.clone(),
+                label.clone(),
+            )),
+        }
+    }
+
+    fn render_profile_save_action(&mut self, ui: &mut Ui) {
+        let Some((kind, identifier, label)) = self.current_profile_saved_record() else {
+            return;
+        };
+        let is_saved = self
+            .saved_records
+            .iter()
+            .any(|record| record.kind == kind && record.identifier == identifier);
+
+        ui.horizontal_wrapped(|ui| {
+            let button_label = if is_saved {
+                "Remove from saved records"
+            } else {
+                "Save record"
+            };
+            let button = egui::Button::new(RichText::new(button_label).strong().color(TEXT))
+                .fill(if is_saved { SURFACE } else { RED })
+                .stroke(Stroke::new(1.0, if is_saved { BORDER } else { RED }));
+            if ui
+                .add_enabled(!self.saved_storage_read_only, button)
+                .clicked()
+            {
+                self.toggle_saved_record(kind, &identifier, &label);
+            }
+
+            ui.label(
+                RichText::new("Stored locally on this device")
+                    .size(10.0)
+                    .color(MUTED),
+            );
+        });
+
+        if let Some(message) = self.saved_storage_error.as_deref() {
+            ui.label(RichText::new(message).size(11.0).color(RED));
+        }
+        ui.add_space(8.0);
     }
 
     fn open_profile(&mut self, target: ProfileTarget, return_view: View) {
@@ -1765,6 +1904,7 @@ impl AtlasApp {
             View::Games => "Back to games",
             View::Developers => "Back to developers",
             View::Publishers => "Back to publishers",
+            View::Saved => "Back to saved records",
             _ => "Back",
         };
         if ui.button(back_label).clicked() {
@@ -1800,6 +1940,8 @@ impl AtlasApp {
             return;
         }
 
+        self.render_profile_save_action(ui);
+
         match self.profile_content.as_ref() {
             Some(ProfileContent::Game(profile)) => self.render_game_profile(ui, profile),
             Some(ProfileContent::Organization(profile)) => {
@@ -1828,6 +1970,153 @@ impl AtlasApp {
                     );
                 });
             }
+        }
+    }
+
+    fn render_saved(&mut self, ui: &mut Ui) {
+        Self::page_heading(
+            ui,
+            "PERSONAL WORKSPACE / LOCAL STORAGE",
+            "Saved records",
+            "A private device-local shortlist of games, developers and publishers. It is never sent to the backend.",
+        );
+
+        ui.horizontal_wrapped(|ui| {
+            Self::metric_card(
+                ui,
+                "SAVED RECORDS",
+                &self.saved_records.len().to_string(),
+                "Stored on this device",
+            );
+            Self::metric_card(
+                ui,
+                "MAXIMUM",
+                "500",
+                "Validated entries",
+            );
+            Self::metric_card(
+                ui,
+                "SYNC",
+                "LOCAL ONLY",
+                "No backend synchronization",
+            );
+        });
+
+        if let Some(message) = self.saved_storage_error.as_deref() {
+            ui.add_space(10.0);
+            Self::section_card(ui, "Local storage notice", |ui| {
+                ui.label(RichText::new(message).size(12.0).color(RED));
+                if self.saved_storage_read_only {
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new("The existing file was not modified. Saving and removing records are disabled until the file can be read.")
+                            .size(11.0)
+                            .color(MUTED),
+                    );
+                }
+            });
+        }
+
+        if self.saved_records.is_empty() {
+            ui.add_space(12.0);
+            Self::section_card(ui, "Your list is empty", |ui| {
+                ui.label(
+                    RichText::new("Open a game, developer or publisher profile and select Save record. Saved entries remain available in this list when the backend is offline.")
+                        .size(13.0)
+                        .color(MUTED),
+                );
+            });
+            return;
+        }
+
+        let records = self.saved_records.clone();
+        let backend_ready = self.api_client.is_some();
+        let storage_read_only = self.saved_storage_read_only;
+        let mut record_to_open: Option<SavedRecord> = None;
+        let mut record_to_remove: Option<SavedRecord> = None;
+
+        ui.add_space(12.0);
+        Self::section_card(ui, "Your saved records", |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt("gia_native_saved_records")
+                .auto_shrink([false, false])
+                .max_height(620.0)
+                .show_rows(ui, 64.0, records.len(), |ui, row_range| {
+                    for index in row_range {
+                        let record = &records[index];
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(
+                                RichText::new(record.kind.label())
+                                    .size(9.0)
+                                    .strong()
+                                    .color(RED),
+                            );
+                            ui.add_sized(
+                                [270.0, 36.0],
+                                egui::Label::new(
+                                    RichText::new(record.label.as_str())
+                                        .size(12.0)
+                                        .strong()
+                                        .color(TEXT),
+                                ),
+                            );
+                            ui.add_sized(
+                                [118.0, 36.0],
+                                egui::Label::new(
+                                    RichText::new(saved_age_label(record.saved_at_unix_seconds))
+                                        .size(10.0)
+                                        .color(MUTED),
+                                ),
+                            );
+
+                            if ui
+                                .add_enabled(
+                                    backend_ready,
+                                    egui::Button::new("Open profile")
+                                        .fill(SURFACE)
+                                        .stroke(Stroke::new(1.0, BORDER)),
+                                )
+                                .clicked()
+                            {
+                                record_to_open = Some(record.clone());
+                            }
+
+                            if ui
+                                .add_enabled(
+                                    !storage_read_only,
+                                    egui::Button::new("Remove")
+                                        .fill(SURFACE)
+                                        .stroke(Stroke::new(1.0, BORDER)),
+                                )
+                                .clicked()
+                            {
+                                record_to_remove = Some(record.clone());
+                            }
+                        });
+                        ui.separator();
+                    }
+                });
+        });
+
+        if !backend_ready {
+            ui.add_space(8.0);
+            ui.label(
+                RichText::new("The backend is not configured. Saved records remain visible, but opening live profiles requires a connection.")
+                    .size(11.0)
+                    .color(MUTED),
+            );
+        }
+
+        if let Some(record) = record_to_remove {
+            self.toggle_saved_record(
+                record.kind,
+                &record.identifier,
+                &record.label,
+            );
+        }
+
+        if let Some(record) = record_to_open {
+            self.open_profile(profile_target_for_saved(&record), View::Saved);
         }
     }
 
@@ -2124,13 +2413,17 @@ impl eframe::App for AtlasApp {
                         View::Publishers => {
                             self.render_organizations(ui, OrganizationKind::Publisher)
                         }
+                        View::Saved => self.render_saved(ui),
                         View::Profile => self.render_profile(ui),
                         View::Settings => self.render_settings(ui),
                         other => self.render_migration_placeholder(ui, other),
                     });
             });
 
-        if self.checking || self.games_loading || self.organizations_loading || self.profile_loading
+        if self.checking
+            || self.games_loading
+            || self.organizations_loading
+            || self.profile_loading
         {
             ui.ctx().request_repaint_after(Duration::from_millis(100));
         }

@@ -48,7 +48,9 @@ The toolkit choice is therefore provisional until the catalogue and profile modu
 - [x] Port evidence-backed game and organization profiles using the existing read-only profile API.
 - [x] Display public source attribution and validate external evidence URLs before opening them.
 - [x] Cancel profile requests on selection changes, navigation and backend changes; ignore stale results.
-- Port device-local saved records with versioned, bounded storage and migration tests.
+- [x] Port device-local saved records with a versioned JSON format, a 500-record limit, a 512 KiB file limit, validation, deduplication, atomic replacement and filesystem tests.
+- [x] Add profile save/remove actions and a virtualized offline Saved records view; preserve read-only behavior for unknown or malformed store formats.
+- [ ] Add an explicit one-time import path for entries stored in the legacy Tauri WebView localStorage.
 - Port official-retail price lookup and comparison, preserving provider attribution and server-side secret handling.
 - Port SEC EDGAR annual financial research and official filing links.
 - Keep provider APIs and database access on the backend. The desktop client receives only the public, bounded API responses.
