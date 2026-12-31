@@ -215,6 +215,7 @@ scripts/                  Validation scripts
 - [Nadrzędny plan hardeningu i rozwoju (od uruchomienia lokalnego do wydania)](docs/engineering/PLAN_TWARDENIA_I_ROZWOJU.md)
 - [GG.deals price integration](docs/engineering/GG_DEALS_PRICING.md)
 - [GitHub Pages deployment](docs/engineering/GITHUB_PAGES.md)
+- [Public snapshot export and 30-minute refresh plan](docs/engineering/PUBLIC_SNAPSHOT_EXPORT.md)
 - [Authentication and application roles](docs/engineering/AUTHENTICATION_AND_ACCESS.md)
 - [Source governance](docs/engineering/SOURCE_GOVERNANCE.md)
 - [IGDB discovery](docs/engineering/IGDB_DISCOVERY.md)
