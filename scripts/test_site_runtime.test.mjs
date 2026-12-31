@@ -116,6 +116,7 @@ function createWorker(options = {}) {
     },
     async delete(key) {
       calls.cacheDelete.push(key);
+      if (key === activeCacheName) records.clear();
       return true;
     },
   };
@@ -308,6 +309,7 @@ test("a Cache Storage quota failure rejects the new worker before takeover", asy
 
   await assert.rejects(installPromise, /app shell could not be cached completely/);
   assert.equal(worker.records.has(scopeUrl + "__gia_precache_complete__"), false);
+  assert.deepEqual(worker.calls.cacheDelete, [activeCacheName]);
   assert.equal(worker.calls.skipWaiting, 0);
 });
 
@@ -398,9 +400,9 @@ test("a partial app-shell update is rejected before activation and preserves the
   await assert.rejects(installPromise, /app shell could not be cached completely/);
 
   assert.equal(worker.records.has(markerUrl), false);
-  assert.ok(worker.records.size > 0, "the failed update should have cached other available assets");
+  assert.equal(worker.records.size, 0, "the incomplete new cache must be removed after a failed update");
   assert.equal(worker.calls.skipWaiting, 0);
-  assert.deepEqual(worker.calls.cacheDelete, []);
+  assert.deepEqual(worker.calls.cacheDelete, [activeCacheName]);
 
   // Defensive check: even an unexpected activate event must not delete the previous cache.
   let activationPromise;
@@ -411,7 +413,7 @@ test("a partial app-shell update is rejected before activation and preserves the
   });
   await activationPromise;
 
-  assert.deepEqual(worker.calls.cacheDelete, []);
+  assert.deepEqual(worker.calls.cacheDelete, [activeCacheName]);
   assert.equal(worker.calls.claimed, 1);
 });
 
@@ -463,6 +465,7 @@ test("a malformed first-install snapshot rejects the worker without blocking the
   const snapshotUrl = scopeUrl + "data/snapshot.json";
   assert.equal(worker.calls.cachePut.includes(snapshotUrl), false);
   assert.equal(worker.records.has(snapshotUrl), false);
+  assert.deepEqual(worker.calls.cacheDelete, [activeCacheName]);
   assert.equal(worker.calls.skipWaiting, 0);
 });
 
