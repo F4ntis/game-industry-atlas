@@ -164,6 +164,120 @@ test("keeps the most recently filed annual amendment for a fiscal period", () =>
   assert.equal(revenue?.observations[0].form, "10-K/A");
 });
 
+test("returns an explicit conflict for duplicate exact ticker matches", async () => {
+  const ambiguousIndex = {
+    ...tickerIndex,
+    "2": { cik_str: 1000045, ticker: "AAPL", title: "Another Apple issuer" },
+  };
+  let requests = 0;
+  const fetcher = async () => {
+    requests += 1;
+    return new Response(JSON.stringify(ambiguousIndex), { status: 200 });
+  };
+
+  await assert.rejects(
+    () => lookupSecFinancials("AAPL", userAgent, fetcher),
+    (error) => error instanceof SecEdgarError &&
+      error.code === "sec_ticker_ambiguous" && error.status === 409,
+  );
+  assert.equal(requests, 1, "an ambiguous ticker must not trigger Company Facts lookup");
+});
+
+test("rejects forbidden upstream HTTP responses without exposing provider bodies", async () => {
+  const fetcher = async () => new Response("private upstream diagnostic", { status: 403 });
+
+  await assert.rejects(
+    () => lookupSecFinancials("AAPL", userAgent, fetcher),
+    (error) => error instanceof SecEdgarError &&
+      error.code === "sec_edgar_rejected" &&
+      error.status === 502 &&
+      !error.message.includes("private upstream diagnostic"),
+  );
+});
+
+test("rejects malformed JSON and invalid UTF-8 without retrying the upstream response", async () => {
+  for (const response of [
+    new Response("{not-json", { status: 200 }),
+    new Response(new Uint8Array([0xff, 0xfe, 0xfd]), { status: 200 }),
+  ]) {
+    let requests = 0;
+    const fetcher = async () => {
+      requests += 1;
+      return response;
+    };
+
+    await assert.rejects(
+      () => lookupSecFinancials("AAPL", userAgent, fetcher),
+      (error) => error instanceof SecEdgarError &&
+        error.code === "sec_edgar_invalid_response" &&
+        error.status === 502,
+    );
+    assert.equal(requests, 1, "malformed payloads must not be retried");
+  }
+});
+
+test("retries a transient SEC 503 response and succeeds with bounded attempts", async () => {
+  let indexRequests = 0;
+  const fetcher = async (url) => {
+    if (url === "https://www.sec.gov/files/company_tickers.json") {
+      indexRequests += 1;
+      if (indexRequests === 1) {
+        return new Response("temporarily unavailable", {
+          status: 503,
+          headers: { "retry-after": "0" },
+        });
+      }
+      return new Response(JSON.stringify(tickerIndex), { status: 200 });
+    }
+    return new Response(JSON.stringify(companyFacts), { status: 200 });
+  };
+
+  const result = await lookupSecFinancials("AAPL", userAgent, fetcher);
+  assert.equal(result.company.ticker, "AAPL");
+  assert.equal(indexRequests, 2);
+});
+
+test("returns a bounded 429 error and Retry-After after the final SEC rate-limit retry", async () => {
+  let requests = 0;
+  const fetcher = async () => {
+    requests += 1;
+    return new Response("rate limit diagnostic", {
+      status: 429,
+      headers: { "retry-after": "0" },
+    });
+  };
+
+  await assert.rejects(
+    () => lookupSecFinancials("AAPL", userAgent, fetcher),
+    (error) => error instanceof SecEdgarError &&
+      error.code === "sec_edgar_rate_limited" &&
+      error.status === 429 &&
+      error.retryAfterSeconds === 1 &&
+      !error.message.includes("rate limit diagnostic"),
+  );
+  assert.equal(requests, 3, "the adapter must stop after three attempts");
+});
+
+test("returns a bounded unavailable error after the final SEC 5xx retry", async () => {
+  let requests = 0;
+  const fetcher = async () => {
+    requests += 1;
+    return new Response("provider diagnostic", {
+      status: 503,
+      headers: { "retry-after": "0" },
+    });
+  };
+
+  await assert.rejects(
+    () => lookupSecFinancials("AAPL", userAgent, fetcher),
+    (error) => error instanceof SecEdgarError &&
+      error.code === "sec_edgar_unavailable" &&
+      error.status === 502 &&
+      !error.message.includes("provider diagnostic"),
+  );
+  assert.equal(requests, 3, "the adapter must stop after three attempts");
+});
+
 test("uses one preferred GAAP revenue concept rather than summing alternatives", () => {
   const payload = { facts: { "us-gaap": {
     RevenueFromContractWithCustomerExcludingAssessedTax: { units: { USD: [fact(10, "2024-01-01", "2024-12-31")] } },
