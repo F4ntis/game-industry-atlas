@@ -322,7 +322,7 @@ function savedView() {
   const content=rows
     ? '<section class="saved-record-list">'+rows+'</section>'
     : '<section class="panel">'+emptyState("No saved records yet","Save a game, developer or publisher from its profile. Your list stays on this device and is not sent to the backend.")+'</section>';
-  return heading("PERSONAL WORKSPACE","Saved records","A private, device-local shortlist of games, developers and publishers")+
+  return heading("PERSONAL WORKSPACE","Saved records","A personal, device-local shortlist of games, developers and publishers")+
     '<div class="saved-record-summary"><strong>'+state.savedRecords.length+' saved '+(state.savedRecords.length===1?"record":"records")+'</strong><span>Stored locally on this device · not synchronized to the backend</span></div>'+
     content+'<div id="profile-result" aria-live="polite"></div>';
 }
