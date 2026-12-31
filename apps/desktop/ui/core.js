@@ -155,3 +155,18 @@ export function toggleSavedRecord(records, record) {
   current.push(candidate);
   return {records: current, saved: true, changed: true};
 }
+
+
+export function normalizePagination(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const toSafeInteger=(input,fallback)=>{
+    const number=typeof input==="number"?input:Number(input);
+    return Number.isSafeInteger(number)?number:fallback;
+  };
+  const total=Math.max(0,Math.min(1_000_000_000,toSafeInteger(value.total,0)));
+  const pageSize=Math.max(1,Math.min(1000,toSafeInteger(value.pageSize,25)));
+  const totalPages=Math.ceil(total/pageSize);
+  const requestedPage=toSafeInteger(value.page,1);
+  const page=Math.max(1,Math.min(requestedPage,Math.max(1,totalPages)));
+  return {page,pageSize,total,totalPages};
+}
