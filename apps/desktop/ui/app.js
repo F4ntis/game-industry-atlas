@@ -1,6 +1,7 @@
-import { buildBackendDiagnostics, buildCatalogueParams, buildCsv, buildPriceLookupParams, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, safeExternalUrl, safeGgDealsUrl } from "./core.js";
+import { buildBackendDiagnostics, buildCatalogueParams, buildCsv, buildPriceLookupParams, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, normalizeSavedRecords, safeExternalUrl, safeGgDealsUrl, toggleSavedRecord } from "./core.js";
 
 const STORAGE_KEY = "gia.desktop.backendUrl";
+const SAVED_RECORDS_KEY = "gia.desktop.savedRecords.v1";
 const PRICE_REGIONS = [
   ["au","Australia"],["be","Belgium"],["br","Brazil"],["ca","Canada"],["ch","Switzerland"],
   ["de","Germany"],["dk","Denmark"],["es","Spain"],["eu","Europe"],["fi","Finland"],
@@ -17,7 +18,7 @@ const requestGates = {
 const main = document.getElementById("app-main");
 const navButtons = [...document.querySelectorAll("[data-view]")];
 const state = {
-  view:"overview", backendUrl:readStoredUrl(), health:null, connectionError:null,
+  view:"overview", backendUrl:readStoredUrl(), savedRecords:readSavedRecords(), health:null, connectionError:null,
   healthCheckedAt:null, healthLatencyMs:null, healthStatusCode:null, healthChecking:false,
   games:{items:[],pagination:null}, developers:{items:[],pagination:null}, publishers:{items:[],pagination:null},
   platforms:[], selectedPriceGames:[], priceComparison:null, priceRegion:"pl", query:"", page:1, filters:{status:"",country:"",platform:""}
@@ -25,6 +26,28 @@ const state = {
 
 function readStoredUrl() {
   try { return localStorage.getItem(STORAGE_KEY) || ""; } catch { return ""; }
+}
+
+function readSavedRecords() {
+  try {
+    const stored=localStorage.getItem(SAVED_RECORDS_KEY);
+    return normalizeSavedRecords(stored?JSON.parse(stored):[]);
+  } catch { return []; }
+}
+function persistSavedRecords(records) {
+  try { localStorage.setItem(SAVED_RECORDS_KEY,JSON.stringify(records)); return true; }
+  catch { return false; }
+}
+function updateSavedRecord(record) {
+  const candidate={...record,savedAt:record.savedAt||new Date().toISOString()};
+  const result=toggleSavedRecord(state.savedRecords,candidate);
+  if (!result.changed || !persistSavedRecords(result.records)) return null;
+  state.savedRecords=result.records;
+  return result.saved;
+}
+function showSavedStorageError() {
+  const target=document.getElementById("profile-result");
+  if (target) target.insertAdjacentHTML("afterbegin", '<div class="notice error">The saved-record list could not be written to this device. Check the available application storage.</div>');
 }
 function apiUrl(path) { return state.backendUrl.replace(/\/+$/,"") + path; }
 
@@ -287,6 +310,21 @@ function pricesView() {
     '<div class="price-selection-toolbar"><div><strong id="price-selection-count">0 of 10 games selected</strong><span>Select several games to compare official-retail prices in one request.</span></div><div class="price-selection-actions"><button class="button subtle" id="clear-price-selection" data-action="clear-price-selection" type="button" disabled>Clear selection</button><button class="button primary" id="compare-selected-prices" type="button" disabled>Compare selected prices</button></div></div>'+
     '<section class="panel" id="directory-panel"><div class="loading-state"><span class="loader"></span><p>Loading games</p></div></section>'+
     '<div id="profile-result" aria-live="polite"></div><div id="price-result" aria-live="polite"></div><div class="price-attribution"><span>Price data provided by GG.deals. Values are refreshed by the provider; check the linked source for the current offer.</span><a class="inline-link" href="https://gg.deals/" target="_blank" rel="noopener noreferrer">GG.deals — data source ↗</a></div>';
+}
+
+
+function savedView() {
+  const rows=state.savedRecords.map(record=>{
+    const kindLabel=record.kind==="games"?"GAME":record.kind==="developers"?"DEVELOPER":"PUBLISHER";
+    const savedAt=record.savedAt?new Date(record.savedAt).toLocaleDateString("en-GB"):"Date unavailable";
+    return '<article class="saved-record"><div class="saved-record-copy"><span>'+kindLabel+'</span><strong>'+escapeHtml(record.label)+'</strong><small>Saved '+escapeHtml(savedAt)+'</small></div><div class="saved-record-actions"><button class="button subtle" type="button" data-profile-kind="'+escapeHtml(record.kind)+'" data-profile-id="'+escapeHtml(record.identifier)+'">Open profile</button><button class="button subtle" type="button" data-action="remove-saved-record" data-saved-kind="'+escapeHtml(record.kind)+'" data-saved-id="'+escapeHtml(record.identifier)+'">Remove</button></div></article>';
+  }).join("");
+  const content=rows
+    ? '<section class="saved-record-list">'+rows+'</section>'
+    : '<section class="panel">'+emptyState("No saved records yet","Save a game, developer or publisher from its profile. Your list stays on this device and is not sent to the backend.")+'</section>';
+  return heading("PERSONAL WORKSPACE","Saved records","A private, device-local shortlist of games, developers and publishers")+
+    '<div class="saved-record-summary"><strong>'+state.savedRecords.length+' saved '+(state.savedRecords.length===1?"record":"records")+'</strong><span>Stored locally on this device · not synchronized to the backend</span></div>'+
+    content+'<div id="profile-result" aria-live="polite"></div>';
 }
 
 function settingsItem(title,detail) {
