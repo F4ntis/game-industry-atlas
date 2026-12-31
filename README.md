@@ -41,7 +41,7 @@ The product is organised around four connected areas:
 | --- | --- |
 | **Industry discovery** | Developers, publishers, countries, cities and a world map of public industry locations. |
 | **Games database** | Games, releases, updates, awards, franchises and relationships between titles. |
-| **Industry intelligence** | Financial observations, public companies, storefronts, newsroom updates and research reports. |
+| **Industry intelligence** | Financial observations, public companies, SEC EDGAR annual filing research, storefronts, newsroom updates and research reports. |
 | **Data operations** | Source registry, discovery connectors, evidence review, publication controls and ingestion activity. |
 
 The public workspace provides the navigation and interactive interface for these modules. The exact records shown depend on the verified data that has been published to the public snapshot.
@@ -87,7 +87,7 @@ These rules are part of the product architecture, not just presentation guidelin
 3. The application installs for the current Windows user by default; administrator privileges are not normally required.
 4. Launch **GAME INDUSTRY ATLAS** from the Windows Start menu.
 
-The installer includes the dedicated desktop interface and uses the Microsoft Edge WebView2 runtime. On first launch, enter the HTTPS address of the separately hosted GIA backend in Connection settings. Live catalogue and price data require that backend and an internet connection; the desktop app does not bundle the GitHub Pages snapshot or provider credentials.
+The installer includes the dedicated desktop interface and uses the Microsoft Edge WebView2 runtime. On first launch, enter the HTTPS address of the separately hosted GIA backend in Connection settings. Live catalogue, price and SEC financial research data require that backend and an internet connection; the desktop app does not bundle the GitHub Pages snapshot or provider credentials.
 
 **Windows security notice:** this release is not signed with a commercial code-signing certificate. Windows may display a SmartScreen or unknown-publisher warning. Download the installer only from the official repository release linked above.
 
@@ -213,6 +213,7 @@ scripts/                  Validation scripts
 - [Database foundation](docs/engineering/DATABASE_FOUNDATION.md)
 - [Windows desktop application](docs/engineering/WINDOWS_DESKTOP_APP.md)
 - [GG.deals price integration](docs/engineering/GG_DEALS_PRICING.md)
+- [SEC EDGAR financial lookup](docs/engineering/SEC_EDGAR.md)
 - [GitHub Pages deployment](docs/engineering/GITHUB_PAGES.md)
 - [Authentication and application roles](docs/engineering/AUTHENTICATION_AND_ACCESS.md)
 - [Source governance](docs/engineering/SOURCE_GOVERNANCE.md)
