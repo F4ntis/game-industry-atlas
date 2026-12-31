@@ -172,6 +172,7 @@ Każdy endpoint powinien określać metodę, parametry, limity, schemat odpowied
 | --- | --- | --- |
 | Brak internetu / DNS | UI pozostaje responsywny; komunikat offline; zapisane lokalne rekordy dostępne | Odłącz sieć podczas zapytania i na starcie |
 | TLS / certyfikat błędny | Połączenie odrzucone; żadnego fallbacku do HTTP dla zdalnego hosta | Serwer z nieprawidłowym certyfikatem |
+| Backend zwraca redirect | Nie podążaj za przekierowaniem do innego originu; pokaż jawny komunikat blokady | Lokalny backend zwracający 301/302 na osobny listener; potwierdź brak drugiego połączenia |
 | Timeout / backend 5xx | Anuluj/spraw, zachowaj ostatni poprawny widok i zaoferuj Retry | Mock 504 i 503 |
 | 401 / 403 | Czytelny brak autoryzacji/uprawnień, bez nieskończonych ponowień | Kontrakt API z mockiem |
 | 404 / usunięty rekord | Stan „rekord nie istnieje”; usuń martwy link po odświeżeniu | Otwórz rekord usunięty z API |
@@ -303,6 +304,7 @@ Health endpoint nie jest zamiennikiem monitoringu: odpowiada na ograniczone pyta
 | Desktop UI E2E | Nawigacja, request cancellation, save/import, settings | Testy jednostkowe Rust; UI/E2E do dodania |
 | Accessibility | Keyboard, screen reader, contrast, zoom, reduced motion | Brak pełnego audytu automatycznego i ręcznego |
 | PWA fault injection | Offline, cache quota, stale cache, invalid snapshot, CDN fail | Dodany test runtime; rozszerzać o real browser harness |
+| Browser snapshot reader | Nagłówek Content-Length, streaming cap 10 MiB, fatal UTF-8, arrayBuffer fallback | Testy wykonawcze helpera loadera dodane; pozostają testy na rzeczywistej przeglądarce |
 | Install acceptance | Clean install, upgrade, downgrade policy, uninstall, retained user data | Brak testów Windows VM |
 | Load/performance | API throughput, DB pool, memory, CPU, first render, startup | Brak wartości bazowych i pomiarów porównawczych |
 | Security | Dependency scan, secret scan, authz regression, SSRF, XSS, CSRF | Trzeba włączyć/udokumentować jako release gate |
@@ -439,6 +441,7 @@ Ta sekcja rozdziela trzy stany: **implemented** (kod istnieje), **tested** (konk
 | Windows CI | Diagnostyczny formatter modyfikował checkout po cargo fmt --check, a Clippy był uruchamiany powtórnie | Usunięto mutujące kroki diagnostyczne; pozostał jeden formatter check i jedno Clippy z -D warnings | Workflow uproszczony w c286649; wymagany nowy Windows run |
 | Pages/PWA | Service Worker zapisywał dowolny HTTP 200 snapshot do cache bez sprawdzenia schematu i rozmiaru | Walidacja JSON, schematu, kompletności tablic, trybu publikacji i limitu 10 MiB przed cache; niepoprawna odpowiedź wraca do last-known-good | Kod w 862e475; pierwszy run ujawnił brak TextDecoder w testowym VM, dodano go w 994899c; nowy Pages run jest bramką akceptacji |
 | Native Rust icon | Natywny shell używał domyślnej ikony egui i tekstowego znaku G/A | Wspólny generator RGBA z pinem i mapą, wielorozdzielcze ICO oraz zasób Windows osadzany przez build.rs; ten sam RGBA jest używany w eframe i sidebarze | Implemented w fcaacf / 4ed5; Windows CI musi potwierdzić resource compilation i release EXE |
+| Native API redirects | Automatyczne przekierowania mogły wyprowadzić klienta poza skonfigurowany origin; test nie rozróżniał redirect od awarii sieci | Policy::none(), jawny komunikat przez error.is_redirect() i test z drugim lokalnym listenerem potwierdzającym brak połączenia | Kod w 10c8; wymagany zielony Windows cargo test na aktualnym HEAD |
 
 ### Stan testów — nie mieszać SHA
 
@@ -507,6 +510,7 @@ Ta sekcja rozdziela trzy stany: **implemented** (kod istnieje), **tested** (konk
 ### Windows desktop
 - [ ] cargo fmt --check, cargo test --locked, cargo clippy --all-targets --locked -- -D warnings, cargo build --release --locked przechodzą na najnowszym SHA Windows.
 - [ ] Tauri installer przechodzi build obok binarki Rust; artefakty mają SHA-256 i wersję.
+- [ ] Inspekcja zasobu PE potwierdza wielorozdzielczą ikonę aplikacji, a test na czystym Windows potwierdza ikonę paska zadań, skrótu, instalatora i deinstalatora.
 - [ ] Clean install, upgrade z Tauri, import zapisów, rollback, uninstall/reinstall są wykonane na czystej VM Windows 10/11 x64.
 - [ ] Testy błędów: DNS, offline, timeout, 401/403/404/409/429/5xx, uszkodzony JSON, zbyt duży body, zmiana backendu podczas requestu, uszkodzony config/store, brak miejsca na dysku.
 - [ ] HiDPI 100/125/150/200%, różne rozdzielczości, klawiatura, czytnik ekranu, focus i zmiana wielkości okna.
