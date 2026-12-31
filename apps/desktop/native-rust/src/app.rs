@@ -1,6 +1,7 @@
 use crate::api::{
     ApiClient, CataloguePage, GameDirectoryItem, GameProfile, HealthResponse,
     OrganizationDirectoryItem, OrganizationKind, OrganizationProfile, Pagination,
+    PlatformDirectoryItem,
     PriceComparisonResponse, ProfileSource, normalize_backend_url,
 };
 use crate::config::AppConfig;
@@ -21,6 +22,10 @@ enum UiMessage {
     Games {
         request_id: u64,
         result: Result<CataloguePage<GameDirectoryItem>, String>,
+    },
+    Platforms {
+        request_id: u64,
+        result: Result<Vec<PlatformDirectoryItem>, String>,
     },
     Organizations {
         request_id: u64,
@@ -60,6 +65,17 @@ struct SelectedPriceGame {
     id: String,
     title: String,
 }
+
+const GAME_STATUS_FILTERS: [(&str, &str); 8] = [
+    ("", "All statuses"),
+    ("rumoured", "Rumoured"),
+    ("announced", "Announced"),
+    ("in_development", "In development"),
+    ("early_access", "Early access"),
+    ("released", "Released"),
+    ("cancelled", "Cancelled"),
+    ("unknown", "Unknown"),
+];
 
 const PRICE_REGIONS: [(&str, &str); 19] = [
     ("au", "Australia"),
@@ -237,7 +253,14 @@ pub struct AtlasApp {
     checking: bool,
     games: Vec<GameDirectoryItem>,
     games_pagination: Option<Pagination>,
+    platforms: Vec<PlatformDirectoryItem>,
+    platforms_request_id: u64,
+    platforms_abort: Option<tokio::task::AbortHandle>,
+    platforms_loading: bool,
+    platforms_error: Option<String>,
     games_query: String,
+    games_status: String,
+    games_platform: String,
     games_query_draft: String,
     games_request_id: u64,
     games_abort: Option<tokio::task::AbortHandle>,
@@ -322,7 +345,14 @@ impl AtlasApp {
             checking: false,
             games: Vec::new(),
             games_pagination: None,
+            platforms: Vec::new(),
+            platforms_request_id: 0,
+            platforms_abort: None,
+            platforms_loading: false,
+            platforms_error: None,
             games_query: String::new(),
+            games_status: String::new(),
+            games_platform: String::new(),
             games_query_draft: String::new(),
             games_request_id: 0,
             games_abort: None,
@@ -409,6 +439,22 @@ impl AtlasApp {
                         }
                     }
                 }
+                UiMessage::Platforms { request_id, result }
+                    if request_id == self.platforms_request_id =>
+                {
+                    self.platforms_abort = None;
+                    self.platforms_loading = false;
+                    match result {
+                        Ok(platforms) => {
+                            self.platforms = platforms;
+                            self.platforms_error = None;
+                        }
+                        Err(message) => {
+                            self.platforms.clear();
+                            self.platforms_error = Some(message);
+                        }
+                    }
+                }
                 UiMessage::Organizations { request_id, result }
                     if request_id == self.organizations_request_id =>
                 {
@@ -461,6 +507,7 @@ impl AtlasApp {
                 }
                 UiMessage::Health { .. }
                 | UiMessage::Games { .. }
+                | UiMessage::Platforms { .. }
                 | UiMessage::Organizations { .. }
                 | UiMessage::Profile { .. }
                 | UiMessage::Prices { .. } => {}
@@ -500,6 +547,38 @@ impl AtlasApp {
         self.notice = Some("Checking the configured backend...".to_owned());
     }
 
+    fn start_platforms_load(&mut self) {
+        if let Some(task) = self.platforms_abort.take() {
+            task.abort();
+        }
+
+        let Some(api_client) = self.api_client.clone() else {
+            self.platforms_error =
+                Some("Configure the GIA backend to load available platforms.".to_owned());
+            self.platforms_loading = false;
+            return;
+        };
+
+        let Some(runtime) = self.runtime.as_ref() else {
+            self.platforms_error =
+                Some("The background network runtime is unavailable.".to_owned());
+            self.platforms_loading = false;
+            return;
+        };
+
+        let request_id = self.platforms_request_id.wrapping_add(1);
+        self.platforms_request_id = request_id;
+        let sender = self.ui_sender.clone();
+        let task = runtime.spawn(async move {
+            let result = api_client.fetch_platforms().await;
+            let _ = sender.send(UiMessage::Platforms { request_id, result });
+        });
+
+        self.platforms_abort = Some(task.abort_handle());
+        self.platforms_loading = true;
+        self.platforms_error = None;
+    }
+
     fn start_games_load(&mut self, page: u32) {
         if let Some(task) = self.games_abort.take() {
             task.abort();
@@ -521,9 +600,13 @@ impl AtlasApp {
         let request_id = self.games_request_id.wrapping_add(1);
         self.games_request_id = request_id;
         let query = self.games_query.clone();
+        let status = (!self.games_status.is_empty()).then(|| self.games_status.clone());
+        let platform = (!self.games_platform.is_empty()).then(|| self.games_platform.clone());
         let sender = self.ui_sender.clone();
         let task = runtime.spawn(async move {
-            let result = api_client.fetch_games(&query, page, 25).await;
+            let result = api_client
+                .fetch_games(&query, status.as_deref(), platform.as_deref(), page, 25)
+                .await;
             let _ = sender.send(UiMessage::Games { request_id, result });
         });
 
@@ -1200,6 +1283,87 @@ impl AtlasApp {
         });
     }
 
+    fn render_game_filters(&mut self, ui: &mut Ui) -> bool {
+        if self.platforms.is_empty()
+            && !self.platforms_loading
+            && self.platforms_error.is_none()
+            && self.api_client.is_some()
+        {
+            self.start_platforms_load();
+        }
+
+        let mut selected_status = self.games_status.clone();
+        let mut selected_platform = self.games_platform.clone();
+        let platform_options = self.platforms.clone();
+
+        ui.horizontal_wrapped(|ui| {
+            let status_label = GAME_STATUS_FILTERS
+                .iter()
+                .find(|(value, _)| *value == selected_status.as_str())
+                .map(|(_, label)| *label)
+                .unwrap_or("All statuses");
+            egui::ComboBox::from_id_salt("gia_game_status_filter")
+                .selected_text(status_label)
+                .show_ui(ui, |ui| {
+                    for (value, label) in GAME_STATUS_FILTERS {
+                        ui.selectable_value(&mut selected_status, value.to_owned(), label);
+                    }
+                });
+
+            let platform_label = platform_options
+                .iter()
+                .find(|platform| platform.platform_key == selected_platform)
+                .map(|platform| platform.display_name.as_str())
+                .unwrap_or("All platforms");
+            egui::ComboBox::from_id_salt("gia_game_platform_filter")
+                .selected_text(platform_label)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(
+                        &mut selected_platform,
+                        String::new(),
+                        "All platforms",
+                    );
+                    for platform in &platform_options {
+                        ui.selectable_value(
+                            &mut selected_platform,
+                            platform.platform_key.clone(),
+                            platform.display_name.as_str(),
+                        );
+                    }
+                });
+        });
+
+        if self.platforms_loading {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(RichText::new("Loading platform directory…").size(10.0).color(MUTED));
+            });
+        }
+        if let Some(message) = self.platforms_error.clone() {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new(format!("Platform list unavailable: {message}"))
+                        .size(10.0)
+                        .color(AMBER),
+                );
+                if ui.small_button("Retry platform list").clicked() {
+                    self.start_platforms_load();
+                }
+            });
+        }
+
+        let filters_changed =
+            selected_status != self.games_status || selected_platform != self.games_platform;
+        if filters_changed {
+            self.games_status = selected_status;
+            self.games_platform = selected_platform;
+            self.invalidate_price_comparison();
+            self.price_notice =
+                Some("Catalogue filters changed. Compare selected games again.".to_owned());
+        }
+        filters_changed
+    }
+
     fn render_games(&mut self, ui: &mut Ui) {
         Self::page_heading(
             ui,
@@ -1243,6 +1407,10 @@ impl AtlasApp {
                 should_search = true;
             }
         });
+
+        if self.render_game_filters(ui) {
+            should_search = true;
+        }
 
         if should_search {
             self.games_query = self.games_query_draft.trim().chars().take(100).collect();
@@ -2425,6 +2593,10 @@ impl AtlasApp {
                 Some("Market changed. Compare the selected games again.".to_owned());
         }
 
+        if self.render_game_filters(ui) {
+            should_search = true;
+        }
+
         if should_search {
             self.games_query = self.games_query_draft.trim().chars().take(100).collect();
             self.games_query_draft = self.games_query.clone();
@@ -2844,6 +3016,9 @@ impl AtlasApp {
                                 if let Some(task) = self.games_abort.take() {
                                     task.abort();
                                 }
+                                if let Some(task) = self.platforms_abort.take() {
+                                    task.abort();
+                                }
                                 if let Some(task) = self.organizations_abort.take() {
                                     task.abort();
                                 }
@@ -2855,6 +3030,8 @@ impl AtlasApp {
                                 }
 
                                 self.health_request_id = self.health_request_id.wrapping_add(1);
+                                self.platforms_request_id =
+                                    self.platforms_request_id.wrapping_add(1);
                                 self.profile_request_id = self.profile_request_id.wrapping_add(1);
                                 self.price_request_id = self.price_request_id.wrapping_add(1);
                                 self.games_request_id = self.games_request_id.wrapping_add(1);
@@ -2862,9 +3039,15 @@ impl AtlasApp {
                                     self.organizations_request_id.wrapping_add(1);
                                 self.health_abort = None;
                                 self.games_abort = None;
+                                self.platforms_abort = None;
                                 self.organizations_abort = None;
                                 self.checking = false;
                                 self.games_loading = false;
+                                self.platforms_loading = false;
+                                self.platforms.clear();
+                                self.platforms_error = None;
+                                self.games_status.clear();
+                                self.games_platform.clear();
                                 self.organizations_loading = false;
                                 self.profile_loading = false;
                                 self.profile_content = None;

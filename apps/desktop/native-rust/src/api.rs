@@ -10,6 +10,7 @@ use url::Url;
 const HEALTH_PATH: &str = "/api/desktop/health";
 const CATALOGUE_PATH: &str = "/api/desktop/catalogue";
 const PROFILE_PATH: &str = "/api/desktop/profile";
+const PLATFORMS_PATH: &str = "/api/desktop/platforms";
 const PRICES_PATH: &str = "/api/desktop/prices";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(12);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -74,6 +75,22 @@ pub struct Pagination {
     pub page_size: u32,
     pub total: u64,
     pub total_pages: u32,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlatformDirectoryResponse {
+    #[serde(default)]
+    pub data: Vec<PlatformDirectoryItem>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlatformDirectoryItem {
+    pub platform_key: String,
+    pub display_name: String,
+    pub platform_family: String,
+    pub manufacturer: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -428,6 +445,25 @@ impl ApiClient {
         self.get_json(endpoint, true).await
     }
 
+    pub async fn fetch_platforms(&self) -> Result<Vec<PlatformDirectoryItem>, String> {
+        let endpoint = self.endpoint(PLATFORMS_PATH)?;
+        let response: PlatformDirectoryResponse = self.get_json(endpoint, false).await?;
+
+        if response.data.len() > 500 {
+            return Err("The backend returned more than 500 platform records.".to_owned());
+        }
+
+        let mut seen = HashSet::with_capacity(response.data.len());
+        for platform in &response.data {
+            let (_, normalized_key) = normalize_game_filters(None, Some(&platform.platform_key))?;
+            if !seen.insert(normalized_key) {
+                return Err("The backend returned duplicate platform identifiers.".to_owned());
+            }
+        }
+
+        Ok(response.data)
+    }
+
     async fn fetch_profile<T: DeserializeOwned>(
         &self,
         kind: &str,
@@ -519,12 +555,16 @@ impl ApiClient {
     pub async fn fetch_games(
         &self,
         query: &str,
+        status: Option<&str>,
+        platform: Option<&str>,
         page: u32,
         page_size: u32,
     ) -> Result<CataloguePage<GameDirectoryItem>, String> {
         if !(1..=10_000).contains(&page) || !(1..=50).contains(&page_size) {
             return Err("The requested catalogue page is outside the supported range.".to_owned());
         }
+        let (normalized_status, normalized_platform) =
+            normalize_game_filters(status, platform)?;
 
         let mut endpoint = self.endpoint(CATALOGUE_PATH)?;
         {
@@ -538,6 +578,12 @@ impl ApiClient {
             if !normalized_query.is_empty() {
                 query_pairs
                     .append_pair("q", &normalized_query.chars().take(100).collect::<String>());
+            }
+            if let Some(status) = normalized_status.as_deref() {
+                query_pairs.append_pair("status", status);
+            }
+            if let Some(platform) = normalized_platform.as_deref() {
+                query_pairs.append_pair("platform", platform);
             }
         }
 
@@ -601,6 +647,52 @@ fn normalize_price_request(
     }
 
     Ok((normalized_ids, normalized_region))
+}
+
+const GAME_DEVELOPMENT_STATUSES: &[&str] = &[
+    "rumoured",
+    "announced",
+    "in_development",
+    "early_access",
+    "released",
+    "cancelled",
+    "unknown",
+];
+
+fn normalize_game_filters(
+    status: Option<&str>,
+    platform: Option<&str>,
+) -> Result<(Option<String>, Option<String>), String> {
+    let normalized_status = status
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_ascii_lowercase);
+    if normalized_status
+        .as_deref()
+        .is_some_and(|value| !GAME_DEVELOPMENT_STATUSES.contains(&value))
+    {
+        return Err("The selected game development status is not supported.".to_owned());
+    }
+
+    let normalized_platform = platform
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_ascii_lowercase);
+    if let Some(value) = normalized_platform.as_deref() {
+        let bytes = value.as_bytes();
+        if !(2..=80).contains(&bytes.len())
+            || !bytes[0].is_ascii_lowercase() && !bytes[0].is_ascii_digit()
+            || !bytes.iter().all(|byte| {
+                byte.is_ascii_lowercase()
+                    || byte.is_ascii_digit()
+                    || matches!(*byte, b'.' | b'_' | b'-')
+            })
+        {
+            return Err("The selected game platform key is invalid.".to_owned());
+        }
+    }
+
+    Ok((normalized_status, normalized_platform))
 }
 
 fn valid_profile_identifier(identifier: &str) -> Result<&str, String> {
@@ -686,6 +778,52 @@ mod tests {
         ApiClient, CataloguePage, GameDirectoryItem, GameProfile, HealthResponse,
         OrganizationDirectoryItem, OrganizationProfile, ProfileEnvelope, normalize_backend_url,
     };
+
+    #[test]
+    fn normalizes_supported_game_status_and_platform_filters() {
+        use super::normalize_game_filters;
+
+        let (status, platform) =
+            normalize_game_filters(Some(" RELEASED "), Some(" Steam-PC ")).expect("valid filters");
+        assert_eq!(status.as_deref(), Some("released"));
+        assert_eq!(platform.as_deref(), Some("steam-pc"));
+
+        let (status, platform) = normalize_game_filters(None, None).expect("empty filters");
+        assert_eq!(status, None);
+        assert_eq!(platform, None);
+    }
+
+    #[test]
+    fn rejects_unknown_status_and_malformed_platform_filters() {
+        use super::normalize_game_filters;
+
+        assert!(normalize_game_filters(Some("in beta"), None).is_err());
+        assert!(normalize_game_filters(None, Some("!steam")).is_err());
+        assert!(normalize_game_filters(None, Some("x")).is_err());
+        assert!(normalize_game_filters(None, Some("platform/../../secret")).is_err());
+    }
+
+    #[test]
+    fn parses_the_platform_directory_contract() {
+        use super::PlatformDirectoryResponse;
+
+        let response: PlatformDirectoryResponse = serde_json::from_str(
+            r#"{
+                "data": [{
+                    "platformKey": "steam-pc",
+                    "displayName": "Steam",
+                    "platformFamily": "pc",
+                    "manufacturer": "Valve"
+                }]
+            }"#,
+        )
+        .expect("platform directory response should parse");
+
+        assert_eq!(response.data.len(), 1);
+        assert_eq!(response.data[0].platform_key, "steam-pc");
+        assert_eq!(response.data[0].display_name, "Steam");
+        assert_eq!(response.data[0].manufacturer.as_deref(), Some("Valve"));
+    }
 
     #[test]
     fn only_a_degraded_health_payload_is_accepted_with_http_503() {
