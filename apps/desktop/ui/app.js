@@ -385,15 +385,16 @@ function settingsView() {
 }
 
 function pageContent() {
-  if (!state.backendUrl && state.view!=="settings") return overviewView();
+  if (!state.backendUrl && !["settings","saved"].includes(state.view)) return overviewView();
   if (state.view==="overview") return overviewView();
+  if (state.view==="saved") return savedView();
   if (["games","developers","publishers"].includes(state.view)) return directoryView(state.view);
   if (state.view==="prices") return pricesView();
   if (state.view==="settings") return settingsView();
   return overviewView();
 }
 function render() {
-  const names={overview:"Overview",games:"Games",developers:"Developers",publishers:"Publishers",prices:"Price intelligence",settings:"Connection settings"};
+  const names={overview:"Overview",games:"Games",developers:"Developers",publishers:"Publishers",saved:"Saved records",prices:"Price intelligence",settings:"Connection settings"};
   document.getElementById("current-section").textContent=names[state.view]||"Overview";
   navButtons.forEach(button=>button.classList.toggle("active",button.dataset.view===state.view));
   main.innerHTML=pageContent();
@@ -669,7 +670,7 @@ async function showPrice(gameId,title,button) {
 }
 
 function setView(view) {
-  if (!["overview","games","developers","publishers","prices","settings"].includes(view)) return;
+  if (!["overview","games","developers","publishers","saved","prices","settings"].includes(view)) return;
   state.selectedPriceGames=[];
   state.priceComparison=null;
   requestGates.directory.invalidate();
@@ -701,12 +702,29 @@ document.addEventListener("click",async event=>{
     }
     return;
   }
+  const saveAction=event.target.closest('[data-action="toggle-saved-record"]');
+  if (saveAction) {
+    const saved=updateSavedRecord({kind:saveAction.dataset.profileKind,identifier:saveAction.dataset.profileId,label:saveAction.dataset.profileLabel});
+    if (saved===null) { showSavedStorageError(); return; }
+    saveAction.textContent=saved?"Saved":"Save record";
+    saveAction.setAttribute("aria-pressed",saved?"true":"false");
+    saveAction.classList.toggle("is-saved",saved);
+    return;
+  }
   const profileButton=event.target.closest("[data-profile-id]");
   if (profileButton) {
     showProfile(profileButton.dataset.profileKind,profileButton.dataset.profileId,profileButton);
     return;
   }
   const action=event.target.closest("[data-action]");
+  if (action && action.dataset.action==="remove-saved-record") {
+    const record=state.savedRecords.find(item=>item.kind===action.dataset.savedKind&&item.identifier===action.dataset.savedId);
+    if (!record) return;
+    const saved=updateSavedRecord(record);
+    if (saved===null) { showSavedStorageError(); return; }
+    render();
+    return;
+  }
   if (action && action.dataset.action==="close-profile") {
     const target=document.getElementById("profile-result");
     if (target) target.innerHTML="";
