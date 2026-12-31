@@ -1,12 +1,14 @@
 use crate::api::{
-    ApiClient, CataloguePage, GameDirectoryItem, HealthResponse, OrganizationDirectoryItem,
-    OrganizationKind, Pagination, normalize_backend_url,
+    ApiClient, CataloguePage, GameDirectoryItem, GameProfile, HealthResponse,
+    OrganizationDirectoryItem, OrganizationKind, OrganizationProfile, Pagination, ProfileSource,
+    normalize_backend_url,
 };
 use crate::config::AppConfig;
 use eframe::egui::{self, Align, Color32, RichText, Stroke, Ui};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 use tokio::runtime::{Builder, Runtime};
+use url::Url;
 
 enum UiMessage {
     Health {
@@ -21,6 +23,66 @@ enum UiMessage {
         request_id: u64,
         result: Result<CataloguePage<OrganizationDirectoryItem>, String>,
     },
+    Profile {
+        request_id: u64,
+        result: Result<ProfileContent, String>,
+    },
+}
+
+#[derive(Clone, Debug)]
+enum ProfileTarget {
+    Game {
+        identifier: String,
+        label: String,
+    },
+    Organization {
+        identifier: String,
+        label: String,
+        kind: OrganizationKind,
+    },
+}
+
+#[derive(Clone, Debug)]
+enum ProfileContent {
+    Game(GameProfile),
+    Organization(OrganizationProfile),
+}
+
+fn safe_external_url(raw: &str) -> Option<Url> {
+    let url = Url::parse(raw.trim()).ok()?;
+    if !matches!(url.scheme(), "http" | "https")
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return None;
+    }
+    Some(url)
+}
+
+fn render_profile_source(ui: &mut Ui, source: &ProfileSource) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label(
+            RichText::new(format!("Source: {}", source.source_name))
+                .size(10.0)
+                .color(MUTED),
+        );
+        if let Some(url) = safe_external_url(&source.evidence_url) {
+            ui.hyperlink_to("Open evidence", url.as_str());
+        } else {
+            ui.label(RichText::new("Evidence link unavailable").size(10.0).color(MUTED));
+        }
+    });
+}
+
+fn render_external_website(ui: &mut Ui, label: &str, raw: &str) {
+    if let Some(url) = safe_external_url(raw) {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(label).size(11.0).color(MUTED));
+            ui.hyperlink_to(url.as_str(), url.as_str());
+        });
+    }
+}
 }
 
 const BACKGROUND: Color32 = Color32::from_rgb(15, 16, 18);
@@ -44,6 +106,7 @@ enum View {
     Prices,
     Financials,
     Settings,
+    Profile,
 }
 
 const NAVIGATION: [(View, &str, &str); 8] = [
@@ -88,6 +151,13 @@ pub struct AtlasApp {
     organizations_abort: Option<tokio::task::AbortHandle>,
     organizations_loading: bool,
     organizations_error: Option<String>,
+    active_profile_target: Option<ProfileTarget>,
+    profile_return_view: View,
+    profile_content: Option<ProfileContent>,
+    profile_request_id: u64,
+    profile_abort: Option<tokio::task::AbortHandle>,
+    profile_loading: bool,
+    profile_error: Option<String>,
     error: Option<String>,
     notice: Option<String>,
 }
@@ -150,6 +220,13 @@ impl AtlasApp {
             organizations_abort: None,
             organizations_loading: false,
             organizations_error: None,
+            active_profile_target: None,
+            profile_return_view: View::Games,
+            profile_content: None,
+            profile_request_id: 0,
+            profile_abort: None,
+            profile_loading: false,
+            profile_error: None,
             error: None,
             notice: None,
         };
@@ -220,9 +297,26 @@ impl AtlasApp {
                         }
                     }
                 }
+                UiMessage::Profile { request_id, result }
+                    if request_id == self.profile_request_id =>
+                {
+                    self.profile_abort = None;
+                    self.profile_loading = false;
+                    match result {
+                        Ok(profile) => {
+                            self.profile_content = Some(profile);
+                            self.profile_error = None;
+                        }
+                        Err(message) => {
+                            self.profile_content = None;
+                            self.profile_error = Some(message);
+                        }
+                    }
+                }
                 UiMessage::Health { .. }
                 | UiMessage::Games { .. }
-                | UiMessage::Organizations { .. } => {}
+                | UiMessage::Organizations { .. }
+                | UiMessage::Profile { .. } => {}
             }
         }
     }
@@ -334,6 +428,77 @@ impl AtlasApp {
         self.organizations_error = None;
     }
 
+    fn open_profile(&mut self, target: ProfileTarget, return_view: View) {
+        if let Some(task) = self.profile_abort.take() {
+            task.abort();
+        }
+        self.profile_request_id = self.profile_request_id.wrapping_add(1);
+        self.profile_return_view = return_view;
+        self.active_profile_target = Some(target.clone());
+        self.active_view = View::Profile;
+        self.profile_content = None;
+        self.profile_error = None;
+        self.profile_loading = false;
+        self.start_profile_load(target);
+    }
+
+    fn start_profile_load(&mut self, target: ProfileTarget) {
+        if let Some(task) = self.profile_abort.take() {
+            task.abort();
+        }
+
+        let Some(api_client) = self.api_client.clone() else {
+            self.profile_error =
+                Some("Configure the GIA backend to open live record profiles.".to_owned());
+            self.profile_loading = false;
+            return;
+        };
+
+        let Some(runtime) = self.runtime.as_ref() else {
+            self.profile_error =
+                Some("The background network runtime is unavailable.".to_owned());
+            self.profile_loading = false;
+            return;
+        };
+
+        let request_id = self.profile_request_id.wrapping_add(1);
+        self.profile_request_id = request_id;
+        self.profile_loading = true;
+        self.profile_error = None;
+        self.profile_content = None;
+
+        let sender = self.ui_sender.clone();
+        let task = runtime.spawn(async move {
+            let result = match target {
+                ProfileTarget::Game { identifier, .. } => api_client
+                    .fetch_game_profile(&identifier)
+                    .await
+                    .map(ProfileContent::Game),
+                ProfileTarget::Organization {
+                    identifier, kind, ..
+                } => api_client
+                    .fetch_organization_profile(&identifier, kind)
+                    .await
+                    .map(ProfileContent::Organization),
+            };
+            let _ = sender.send(UiMessage::Profile { request_id, result });
+        });
+
+        self.profile_abort = Some(task.abort_handle());
+    }
+
+    fn leave_profile(&mut self) {
+        if let Some(task) = self.profile_abort.take() {
+            task.abort();
+        }
+        self.profile_request_id = self.profile_request_id.wrapping_add(1);
+        self.profile_loading = false;
+        self.profile_content = None;
+        self.profile_error = None;
+        self.active_profile_target = None;
+        self.active_view = self.profile_return_view;
+    }
+
     fn connection_label(&self) -> (&'static str, Color32) {
         if self.checking {
             return ("CHECKING", AMBER);
@@ -430,6 +595,14 @@ impl AtlasApp {
         .stroke(Stroke::new(1.0, if active { RED } else { SIDEBAR }));
 
         if ui.add_sized([208.0, 38.0], button).clicked() {
+            if let Some(task) = self.profile_abort.take() {
+                task.abort();
+            }
+            self.profile_request_id = self.profile_request_id.wrapping_add(1);
+            self.profile_loading = false;
+            self.profile_content = None;
+            self.profile_error = None;
+            self.active_profile_target = None;
             self.active_view = view;
             self.error = None;
             self.notice = None;
@@ -491,6 +664,7 @@ impl AtlasApp {
                         View::Prices => "Price intelligence",
                         View::Financials => "Financial data",
                         View::Settings => "Connection settings",
+                        View::Profile => "Record profile",
                     };
                     ui.label(RichText::new("GIA").strong().color(MUTED));
                     ui.label(RichText::new("/").color(MUTED));
@@ -739,6 +913,7 @@ impl AtlasApp {
         }
 
         let pagination = self.games_pagination.clone().unwrap_or_default();
+        let mut open_game: Option<(String, String)> = None;
         Self::section_card(ui, "Published games", |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("GAME").size(9.0).strong().color(MUTED));
@@ -784,12 +959,19 @@ impl AtlasApp {
                         let first_release = game.first_release_date.as_deref().unwrap_or("—");
 
                         ui.horizontal(|ui| {
-                            ui.add_sized(
-                                [220.0, 34.0],
-                                egui::Label::new(
-                                    RichText::new(title).size(12.0).strong().color(TEXT),
-                                ),
-                            );
+                            if ui
+                                .add_sized(
+                                    [220.0, 34.0],
+                                    egui::Button::new(
+                                        RichText::new(title).size(12.0).strong().color(TEXT),
+                                    )
+                                    .fill(SURFACE)
+                                    .stroke(Stroke::new(1.0, BORDER)),
+                                )
+                                .clicked()
+                            {
+                                open_game = Some((game.id.clone(), game.title.clone()));
+                            }
                             ui.add_sized(
                                 [120.0, 34.0],
                                 egui::Label::new(RichText::new(status).size(11.0).color(MUTED)),
@@ -829,6 +1011,14 @@ impl AtlasApp {
                     }
                 });
         });
+
+        if let Some((identifier, label)) = open_game {
+            self.open_profile(
+                ProfileTarget::Game { identifier, label },
+                View::Games,
+            );
+            return;
+        }
 
         ui.add_space(10.0);
         let current_page = pagination.page.max(1);
@@ -933,10 +1123,8 @@ impl AtlasApp {
                 .take(100)
                 .collect();
             self.organizations_query_draft = self.organizations_query.clone();
-            self.organizations_country = self
-                .organizations_country_draft
-                .trim()
-                .to_ascii_uppercase();
+            self.organizations_country =
+                self.organizations_country_draft.trim().to_ascii_uppercase();
             self.organizations_country_draft = self.organizations_country.clone();
             self.start_organizations_load(kind, 1);
         }
@@ -983,9 +1171,15 @@ impl AtlasApp {
         }
 
         let pagination = self.organizations_pagination.clone().unwrap_or_default();
+        let mut open_organization: Option<(String, String)> = None;
         Self::section_card(ui, "Published organizations", |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("ORGANIZATION").size(9.0).strong().color(MUTED));
+                ui.label(
+                    RichText::new("ORGANIZATION")
+                        .size(9.0)
+                        .strong()
+                        .color(MUTED),
+                );
                 ui.add_space(196.0);
                 ui.label(RichText::new("TYPE").size(9.0).strong().color(MUTED));
                 ui.add_space(90.0);
@@ -1008,7 +1202,10 @@ impl AtlasApp {
                         let status = organization.operating_status.replace('_', " ");
                         let location = match (
                             organization.city_name.as_deref(),
-                            organization.country_name.as_deref().or(organization.country_code.as_deref()),
+                            organization
+                                .country_name
+                                .as_deref()
+                                .or(organization.country_code.as_deref()),
                         ) {
                             (Some(city), Some(country)) => format!("{city}, {country}"),
                             (Some(city), None) => city.to_owned(),
@@ -1018,44 +1215,61 @@ impl AtlasApp {
                         let founded = organization.founded_on.as_deref().unwrap_or("—");
 
                         ui.horizontal(|ui| {
-                            ui.add_sized(
-                                [210.0, 34.0],
-                                egui::Label::new(
-                                    RichText::new(organization.display_name.as_str())
-                                        .size(12.0)
-                                        .strong()
-                                        .color(TEXT),
-                                ),
-                            );
+                            if ui
+                                .add_sized(
+                                    [210.0, 34.0],
+                                    egui::Button::new(
+                                        RichText::new(organization.display_name.as_str())
+                                            .size(12.0)
+                                            .strong()
+                                            .color(TEXT),
+                                    )
+                                    .fill(SURFACE)
+                                    .stroke(Stroke::new(1.0, BORDER)),
+                                )
+                                .clicked()
+                            {
+                                open_organization = Some((
+                                    organization.id.clone(),
+                                    organization.display_name.clone(),
+                                ));
+                            }
                             ui.add_sized(
                                 [118.0, 34.0],
-                                egui::Label::new(
-                                    RichText::new(unit_type).size(11.0).color(MUTED),
-                                ),
+                                egui::Label::new(RichText::new(unit_type).size(11.0).color(MUTED)),
                             );
                             ui.add_sized(
                                 [110.0, 34.0],
-                                egui::Label::new(
-                                    RichText::new(status).size(11.0).color(MUTED),
-                                ),
+                                egui::Label::new(RichText::new(status).size(11.0).color(MUTED)),
                             );
                             ui.add_sized(
                                 [180.0, 34.0],
-                                egui::Label::new(
-                                    RichText::new(location).size(11.0).color(MUTED),
-                                ),
+                                egui::Label::new(RichText::new(location).size(11.0).color(MUTED)),
                             );
                             ui.add_sized(
                                 [100.0, 34.0],
-                                egui::Label::new(
-                                    RichText::new(founded).size(11.0).color(MUTED),
-                                ),
+                                egui::Label::new(RichText::new(founded).size(11.0).color(MUTED)),
                             );
                         });
                         ui.separator();
                     }
                 });
         });
+
+        if let Some((identifier, label)) = open_organization {
+            self.open_profile(
+                ProfileTarget::Organization {
+                    identifier,
+                    label,
+                    kind,
+                },
+                match kind {
+                    OrganizationKind::Developer => View::Developers,
+                    OrganizationKind::Publisher => View::Publishers,
+                },
+            );
+            return;
+        }
 
         ui.add_space(10.0);
         let current_page = pagination.page.max(1);
@@ -1096,6 +1310,377 @@ impl AtlasApp {
                 }
             });
         });
+    }
+
+    fn render_profile_overview(
+        ui: &mut Ui,
+        heading: &str,
+        status: &str,
+        secondary: &str,
+        description: Option<&str>,
+    ) {
+        Self::section_card(ui, heading, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(status.replace('_', " ")).size(12.0).strong().color(TEXT));
+                if !secondary.is_empty() {
+                    ui.label(RichText::new(" / ").size(12.0).color(RED));
+                    ui.label(RichText::new(secondary).size(12.0).color(MUTED));
+                }
+            });
+            if let Some(description) = description.filter(|value| !value.trim().is_empty()) {
+                ui.add_space(8.0);
+                ui.label(RichText::new(description).size(13.0).color(TEXT));
+            }
+        });
+    }
+
+    fn render_game_profile(&self, ui: &mut Ui, profile: &GameProfile) {
+        Self::page_heading(
+            ui,
+            "VERIFIED GAME RECORD / LIVE API",
+            &profile.title,
+            profile.slug.as_deref().unwrap_or("Canonical game profile"),
+        );
+
+        Self::render_profile_overview(
+            ui,
+            "Game overview",
+            &profile.development_status,
+            &profile.game_type.replace('_', " "),
+            profile.description.as_deref(),
+        );
+
+        ui.add_space(12.0);
+        Self::section_card(ui, "Identity and classification", |ui| {
+            ui.horizontal_wrapped(|ui| {
+                if let Some(date) = profile.first_announced_on.as_deref() {
+                    ui.label(RichText::new(format!("Announced: {date}")).size(11.0).color(TEXT));
+                }
+                ui.label(
+                    RichText::new(format!("Date precision: {}", profile.announcement_date_precision))
+                        .size(11.0)
+                        .color(MUTED),
+                );
+                if let Some(verified) = profile.identity_verified_at.as_deref() {
+                    ui.label(RichText::new(format!("Identity verified: {verified}")).size(11.0).color(GREEN));
+                }
+            });
+            if let Some(website) = profile.official_website_url.as_deref() {
+                ui.add_space(8.0);
+                render_external_website(ui, "Official website", website);
+            }
+            if !profile.aliases.is_empty() {
+                ui.add_space(10.0);
+                ui.label(RichText::new("Aliases").size(11.0).strong().color(TEXT));
+                for alias in profile.aliases.iter().take(30) {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(RichText::new(&alias.alias).size(12.0).color(TEXT));
+                        ui.label(
+                            RichText::new(format!("{} · {}", alias.alias_kind, alias.language_tag.as_deref().unwrap_or("language unspecified")))
+                                .size(10.0)
+                                .color(MUTED),
+                        );
+                    });
+                    render_profile_source(ui, &alias.source);
+                }
+            }
+            if !profile.genres.is_empty() {
+                ui.add_space(10.0);
+                ui.label(RichText::new("Genres").size(11.0).strong().color(TEXT));
+                for genre in profile.genres.iter().take(30) {
+                    ui.label(RichText::new(&genre.name).size(12.0).color(TEXT));
+                    render_profile_source(ui, &genre.source);
+                }
+            }
+        });
+
+        ui.add_space(12.0);
+        Self::section_card(ui, "Developers and publishers", |ui| {
+            if profile.developers_and_publishers.is_empty() {
+                ui.label(RichText::new("No public organization credits are currently available.").size(11.0).color(MUTED));
+            }
+            for credit in profile.developers_and_publishers.iter().take(100) {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new(&credit.organization_name).size(12.0).strong().color(TEXT));
+                    ui.label(RichText::new(credit.role.replace('_', " ")).size(11.0).color(MUTED));
+                    if let Some(slug) = credit.organization_slug.as_deref() {
+                        ui.label(RichText::new(format!("/{slug}")).size(10.0).color(MUTED));
+                    }
+                });
+                render_profile_source(ui, &credit.source);
+                ui.separator();
+            }
+        });
+
+        ui.add_space(12.0);
+        Self::section_card(ui, "Release history", |ui| {
+            if profile.releases.is_empty() {
+                ui.label(RichText::new("No public release records are currently available.").size(11.0).color(MUTED));
+            }
+            for release in profile.releases.iter().take(100) {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new(&release.platform_name).size(12.0).strong().color(TEXT));
+                    ui.label(RichText::new(release.release_status.replace('_', " ")).size(11.0).color(MUTED));
+                    if let Some(date) = release.release_date.as_deref() {
+                        ui.label(RichText::new(date).size(11.0).color(TEXT));
+                    }
+                    if let Some(country) = release.country_name.as_deref() {
+                        ui.label(RichText::new(country).size(10.0).color(MUTED));
+                    }
+                });
+                ui.label(
+                    RichText::new(format!(
+                        "{} · {}{}",
+                        release.platform_family,
+                        release.date_precision,
+                        release.edition_name.as_deref().map(|value| format!(" · {value}")).unwrap_or_default()
+                    ))
+                    .size(10.0)
+                    .color(MUTED),
+                );
+                render_profile_source(ui, &release.source);
+                ui.separator();
+            }
+        });
+
+        if !profile.franchises.is_empty() {
+            ui.add_space(12.0);
+            Self::section_card(ui, "Franchise connections", |ui| {
+                for franchise in profile.franchises.iter().take(100) {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(RichText::new(&franchise.franchise_name).size(12.0).strong().color(TEXT));
+                        ui.label(
+                            RichText::new(format!(
+                                "{} · {}{}",
+                                franchise.franchise_kind.replace('_', " "),
+                                franchise.relation_kind.replace('_', " "),
+                                franchise.sequence_order.map(|order| format!(" · #{order}")).unwrap_or_default()
+                            ))
+                            .size(11.0)
+                            .color(MUTED),
+                        );
+                    });
+                    render_profile_source(ui, &franchise.source);
+                }
+            });
+        }
+
+        if !profile.lineage.is_empty() {
+            ui.add_space(12.0);
+            Self::section_card(ui, "Game lineage", |ui| {
+                for relation in profile.lineage.iter().take(100) {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(RichText::new(&relation.related_game_title).size(12.0).strong().color(TEXT));
+                        ui.label(
+                            RichText::new(format!(
+                                "{} · {}",
+                                relation.direction,
+                                relation.relation_kind.replace('_', " ")
+                            ))
+                            .size(11.0)
+                            .color(MUTED),
+                        );
+                    });
+                    render_profile_source(ui, &relation.source);
+                }
+            });
+        }
+    }
+
+    fn render_organization_profile(&self, ui: &mut Ui, profile: &OrganizationProfile) {
+        Self::page_heading(
+            ui,
+            "VERIFIED ORGANIZATION RECORD / LIVE API",
+            &profile.display_name,
+            profile.slug.as_deref().unwrap_or("Canonical organization profile"),
+        );
+
+        Self::render_profile_overview(
+            ui,
+            "Organization overview",
+            &profile.operating_status,
+            &profile.unit_type.replace('_', " "),
+            profile.description.as_deref(),
+        );
+
+        ui.add_space(12.0);
+        Self::section_card(ui, "Organization identity", |ui| {
+            ui.horizontal_wrapped(|ui| {
+                if let Some(date) = profile.founded_on.as_deref() {
+                    ui.label(RichText::new(format!("Founded: {date}")).size(11.0).color(TEXT));
+                }
+                if let Some(date) = profile.closed_on.as_deref() {
+                    ui.label(RichText::new(format!("Closed: {date}")).size(11.0).color(MUTED));
+                }
+                if !profile.roles.is_empty() {
+                    ui.label(RichText::new(format!("Roles: {}", profile.roles.join(", "))).size(11.0).color(MUTED));
+                }
+                if let Some(country) = profile.jurisdiction_country.as_deref() {
+                    ui.label(RichText::new(format!("Jurisdiction: {country}")).size(11.0).color(MUTED));
+                }
+                if let Some(verified) = profile.last_verified_at.as_deref() {
+                    ui.label(RichText::new(format!("Last verified: {verified}")).size(10.0).color(GREEN));
+                }
+            });
+            if let Some(website) = profile.website_url.as_deref() {
+                ui.add_space(8.0);
+                render_external_website(ui, "Official website", website);
+            }
+            if let Some(parent) = profile.parent_organization.as_ref() {
+                ui.add_space(8.0);
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new("Parent organization").size(11.0).color(MUTED));
+                    ui.label(RichText::new(&parent.name).size(12.0).strong().color(TEXT));
+                    if let Some(slug) = parent.slug.as_deref() {
+                        ui.label(RichText::new(format!("/{slug}")).size(10.0).color(MUTED));
+                    }
+                });
+            }
+            if profile.legal_name.is_some()
+                || profile.legal_entity_type.is_some()
+                || profile.legal_entity_status.is_some()
+            {
+                ui.add_space(10.0);
+                ui.label(RichText::new("Legal entity").size(11.0).strong().color(TEXT));
+                for (label, value) in [
+                    ("Legal name", profile.legal_name.as_deref()),
+                    ("Entity type", profile.legal_entity_type.as_deref()),
+                    ("Entity status", profile.legal_entity_status.as_deref()),
+                ] {
+                    if let Some(value) = value {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(RichText::new(label).size(10.0).color(MUTED));
+                            ui.label(RichText::new(value).size(11.0).color(TEXT));
+                        });
+                    }
+                }
+            }
+        });
+
+        ui.add_space(12.0);
+        Self::section_card(ui, "Public locations", |ui| {
+            if profile.locations.is_empty() {
+                ui.label(RichText::new("No public, sufficiently precise locations with approved redistribution evidence are available.").size(11.0).color(MUTED));
+            }
+            for location in profile.locations.iter().take(30) {
+                let place = [
+                    location.city_name.as_deref(),
+                    location.country_name.as_deref(),
+                ]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(", ");
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new(if place.is_empty() { "Location record" } else { &place }).size(12.0).strong().color(TEXT));
+                    ui.label(RichText::new(location.location_kind.replace('_', " ")).size(11.0).color(MUTED));
+                    ui.label(RichText::new(format!("{} precision", location.coordinate_precision)).size(10.0).color(MUTED));
+                    if location.is_primary {
+                        ui.label(RichText::new("PRIMARY").size(9.0).strong().color(RED));
+                    }
+                });
+                render_profile_source(ui, &location.source);
+            }
+        });
+
+        ui.add_space(12.0);
+        Self::section_card(ui, "Game credits", |ui| {
+            if profile.game_credits.is_empty() {
+                ui.label(RichText::new("No public game credits are currently available.").size(11.0).color(MUTED));
+            }
+            for credit in profile.game_credits.iter().take(100) {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new(&credit.game_title).size(12.0).strong().color(TEXT));
+                    ui.label(RichText::new(credit.role.replace('_', " ")).size(11.0).color(MUTED));
+                    if let Some(slug) = credit.game_slug.as_deref() {
+                        ui.label(RichText::new(format!("/{slug}")).size(10.0).color(MUTED));
+                    }
+                });
+                render_profile_source(ui, &credit.source);
+                ui.separator();
+            }
+        });
+
+        ui.add_space(12.0);
+        Self::section_card(ui, "Organization relationships", |ui| {
+            if profile.relationships.is_empty() {
+                ui.label(RichText::new("No public organization relationships are currently available.").size(11.0).color(MUTED));
+            }
+            for relation in profile.relationships.iter().take(100) {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new(&relation.organization_name).size(12.0).strong().color(TEXT));
+                    ui.label(RichText::new(relation.direction.as_str()).size(10.0).color(MUTED));
+                    ui.label(RichText::new(relation.relationship_type.replace('_', " ")).size(11.0).color(TEXT));
+                    if let Some(slug) = relation.organization_slug.as_deref() {
+                        ui.label(RichText::new(format!("/{slug}")).size(10.0).color(MUTED));
+                    }
+                });
+                render_profile_source(ui, &relation.source);
+            }
+        });
+    }
+
+    fn render_profile(&mut self, ui: &mut Ui) {
+        let back_label = match self.profile_return_view {
+            View::Games => "Back to games",
+            View::Developers => "Back to developers",
+            View::Publishers => "Back to publishers",
+            _ => "Back",
+        };
+        if ui.button(back_label).clicked() {
+            self.leave_profile();
+            return;
+        }
+        ui.add_space(8.0);
+
+        if self.profile_loading {
+            Self::section_card(ui, "Loading verified profile", |ui| {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(RichText::new("Fetching public record and evidence links…").size(12.0).color(MUTED));
+                });
+            });
+            return;
+        }
+
+        if let Some(message) = self.profile_error.clone() {
+            Self::section_card(ui, "Profile request failed", |ui| {
+                ui.label(RichText::new(message.as_str()).size(12.0).color(RED));
+                ui.add_space(8.0);
+                if ui.button("Retry profile request").clicked() {
+                    if let Some(target) = self.active_profile_target.clone() {
+                        self.start_profile_load(target);
+                    }
+                }
+            });
+            return;
+        }
+
+        match self.profile_content.as_ref() {
+            Some(ProfileContent::Game(profile)) => self.render_game_profile(ui, profile),
+            Some(ProfileContent::Organization(profile)) => {
+                self.render_organization_profile(ui, profile)
+            }
+            None => {
+                let title = self
+                    .active_profile_target
+                    .as_ref()
+                    .map(|target| match target {
+                        ProfileTarget::Game { label, .. }
+                        | ProfileTarget::Organization { label, .. } => label.as_str(),
+                    })
+                    .unwrap_or("Record profile");
+                Self::page_heading(
+                    ui,
+                    "PUBLIC RECORD / LIVE API",
+                    title,
+                    "No profile data has been received yet.",
+                );
+                Self::section_card(ui, "Profile unavailable", |ui| {
+                    ui.label(RichText::new("Connect to the backend and retry this record.").size(12.0).color(MUTED));
+                });
+            }
+        }
     }
 
     fn render_settings(&mut self, ui: &mut Ui) {
@@ -1166,8 +1751,12 @@ impl AtlasApp {
                                 if let Some(task) = self.organizations_abort.take() {
                                     task.abort();
                                 }
+                                if let Some(task) = self.profile_abort.take() {
+                                    task.abort();
+                                }
 
                                 self.health_request_id = self.health_request_id.wrapping_add(1);
+                                self.profile_request_id = self.profile_request_id.wrapping_add(1);
                                 self.games_request_id = self.games_request_id.wrapping_add(1);
                                 self.organizations_request_id =
                                     self.organizations_request_id.wrapping_add(1);
@@ -1177,6 +1766,10 @@ impl AtlasApp {
                                 self.checking = false;
                                 self.games_loading = false;
                                 self.organizations_loading = false;
+                                self.profile_loading = false;
+                                self.profile_content = None;
+                                self.profile_error = None;
+                                self.active_profile_target = None;
                                 self.api_client = Some(api_client);
                                 self.backend_draft = normalized;
                                 self.health = None;
@@ -1340,7 +1933,9 @@ impl AtlasApp {
                 "Financial data",
                 "Annual public-company financial facts with direct source filings.",
             ),
-            View::Overview | View::Settings => ("DESKTOP", "Workspace", "Native desktop module."),
+            View::Overview | View::Settings | View::Profile => {
+                ("DESKTOP", "Workspace", "Native desktop module.")
+            },
         };
 
         Self::page_heading(ui, eyebrow, title, description);
@@ -1381,13 +1976,33 @@ impl eframe::App for AtlasApp {
                         View::Publishers => {
                             self.render_organizations(ui, OrganizationKind::Publisher)
                         }
+                        View::Profile => self.render_profile(ui),
                         View::Settings => self.render_settings(ui),
                         other => self.render_migration_placeholder(ui, other),
                     });
             });
 
-        if self.checking || self.games_loading || self.organizations_loading {
+        if self.checking
+            || self.games_loading
+            || self.organizations_loading
+            || self.profile_loading
+        {
             ui.ctx().request_repaint_after(Duration::from_millis(100));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::safe_external_url;
+
+    #[test]
+    fn only_http_and_https_external_links_are_openable() {
+        assert!(safe_external_url("https://example.org/source").is_some());
+        assert!(safe_external_url("http://example.org/source").is_some());
+        assert!(safe_external_url("javascript:alert(1)").is_none());
+        assert!(safe_external_url("file:///C:/Windows/win.ini").is_none());
+        assert!(safe_external_url("ftp://example.org/file").is_none());
+        assert!(safe_external_url("https://user:pass@example.org/").is_none());
     }
 }

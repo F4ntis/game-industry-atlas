@@ -45,7 +45,9 @@ The toolkit choice is therefore provisional until the catalogue and profile modu
 
 ### Stage 3 — records and research tools
 
-- Port evidence-backed game and organisation profiles.
+- [x] Port evidence-backed game and organization profiles using the existing read-only profile API.
+- [x] Display public source attribution and validate external evidence URLs before opening them.
+- [x] Cancel profile requests on selection changes, navigation and backend changes; ignore stale results.
 - Port device-local saved records with versioned, bounded storage and migration tests.
 - Port official-retail price lookup and comparison, preserving provider attribution and server-side secret handling.
 - Port SEC EDGAR annual financial research and official filing links.

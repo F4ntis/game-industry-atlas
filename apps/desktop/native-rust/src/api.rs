@@ -8,6 +8,7 @@ use url::Url;
 
 const HEALTH_PATH: &str = "/api/desktop/health";
 const CATALOGUE_PATH: &str = "/api/desktop/catalogue";
+const PROFILE_PATH: &str = "/api/desktop/profile";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(12);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
@@ -104,6 +105,185 @@ pub struct OrganizationDirectoryItem {
     pub country_code: Option<String>,
     pub country_name: Option<String>,
     pub last_verified_at: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileEnvelope<T> {
+    pub data: T,
+    pub kind: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileSource {
+    pub source_name: String,
+    pub evidence_url: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OrganizationPublicLocation {
+    pub location_kind: String,
+    pub city_name: Option<String>,
+    pub country_name: Option<String>,
+    pub country_code: Option<String>,
+    pub coordinate_precision: String,
+    pub is_primary: bool,
+    pub source: ProfileSource,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OrganizationGameCredit {
+    pub game_id: String,
+    pub game_title: String,
+    pub game_slug: Option<String>,
+    pub role: String,
+    pub valid_from: Option<String>,
+    pub valid_until: Option<String>,
+    pub source: ProfileSource,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OrganizationRelationship {
+    pub organization_id: String,
+    pub organization_name: String,
+    pub organization_slug: Option<String>,
+    pub relationship_type: String,
+    pub direction: String,
+    pub valid_from: Option<String>,
+    pub valid_until: Option<String>,
+    pub source: ProfileSource,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OrganizationParent {
+    pub id: String,
+    pub name: String,
+    pub slug: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OrganizationProfile {
+    pub id: String,
+    pub slug: Option<String>,
+    pub display_name: String,
+    pub unit_type: String,
+    pub operating_status: String,
+    pub founded_on: Option<String>,
+    pub closed_on: Option<String>,
+    pub description: Option<String>,
+    pub website_url: Option<String>,
+    pub legal_name: Option<String>,
+    pub legal_entity_type: Option<String>,
+    pub legal_entity_status: Option<String>,
+    pub jurisdiction_country: Option<String>,
+    pub parent_organization: Option<OrganizationParent>,
+    #[serde(default)]
+    pub roles: Vec<String>,
+    pub last_verified_at: Option<String>,
+    #[serde(default)]
+    pub locations: Vec<OrganizationPublicLocation>,
+    #[serde(default)]
+    pub game_credits: Vec<OrganizationGameCredit>,
+    #[serde(default)]
+    pub relationships: Vec<OrganizationRelationship>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GameReleaseProfileItem {
+    pub platform_name: String,
+    pub platform_family: String,
+    pub country_name: Option<String>,
+    pub release_date: Option<String>,
+    pub date_precision: String,
+    pub release_status: String,
+    pub edition_name: Option<String>,
+    pub version_label: Option<String>,
+    pub source: ProfileSource,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GameCreditProfileItem {
+    pub organization_id: String,
+    pub organization_name: String,
+    pub organization_slug: Option<String>,
+    pub role: String,
+    pub valid_from: Option<String>,
+    pub valid_until: Option<String>,
+    pub source: ProfileSource,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GameFranchiseProfileItem {
+    pub franchise_id: String,
+    pub franchise_name: String,
+    pub franchise_slug: String,
+    pub franchise_kind: String,
+    pub relation_kind: String,
+    pub sequence_order: Option<i32>,
+    pub source: ProfileSource,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GameLineageProfileItem {
+    pub relation_id: String,
+    pub related_game_id: String,
+    pub related_game_slug: Option<String>,
+    pub related_game_title: String,
+    pub relation_kind: String,
+    pub direction: String,
+    pub source: ProfileSource,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GameProfileAlias {
+    pub alias: String,
+    pub language_tag: Option<String>,
+    pub alias_kind: String,
+    pub source: ProfileSource,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+pub struct GameProfileGenre {
+    pub name: String,
+    pub source: ProfileSource,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GameProfile {
+    pub id: String,
+    pub slug: Option<String>,
+    pub title: String,
+    pub game_type: String,
+    pub development_status: String,
+    pub first_announced_on: Option<String>,
+    pub announcement_date_precision: String,
+    pub description: Option<String>,
+    pub official_website_url: Option<String>,
+    pub identity_verified_at: Option<String>,
+    #[serde(default)]
+    pub aliases: Vec<GameProfileAlias>,
+    #[serde(default)]
+    pub genres: Vec<GameProfileGenre>,
+    #[serde(default)]
+    pub developers_and_publishers: Vec<GameCreditProfileItem>,
+    #[serde(default)]
+    pub releases: Vec<GameReleaseProfileItem>,
+    #[serde(default)]
+    pub franchises: Vec<GameFranchiseProfileItem>,
+    #[serde(default)]
+    pub lineage: Vec<GameLineageProfileItem>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -215,6 +395,37 @@ impl ApiClient {
         self.get_json(endpoint, true).await
     }
 
+    async fn fetch_profile<T: DeserializeOwned>(
+        &self,
+        kind: &str,
+        identifier: &str,
+    ) -> Result<T, String> {
+        let normalized_identifier = valid_profile_identifier(identifier)?;
+
+        let mut endpoint = self.endpoint(PROFILE_PATH)?;
+        endpoint
+            .query_pairs_mut()
+            .append_pair("kind", kind)
+            .append_pair("id", normalized_identifier);
+
+        let response = self
+            .get_json::<ProfileEnvelope<T>>(endpoint, false)
+            .await?;
+        Ok(response.data)
+    }
+
+    pub async fn fetch_game_profile(&self, identifier: &str) -> Result<GameProfile, String> {
+        self.fetch_profile("games", identifier).await
+    }
+
+    pub async fn fetch_organization_profile(
+        &self,
+        identifier: &str,
+        kind: OrganizationKind,
+    ) -> Result<OrganizationProfile, String> {
+        self.fetch_profile(kind.as_query_value(), identifier).await
+    }
+
     pub async fn fetch_organizations(
         &self,
         kind: OrganizationKind,
@@ -230,7 +441,9 @@ impl ApiClient {
         let normalized_country = country.unwrap_or_default().trim().to_ascii_uppercase();
         if !normalized_country.is_empty()
             && (normalized_country.len() != 2
-                || !normalized_country.bytes().all(|byte| byte.is_ascii_uppercase()))
+                || !normalized_country
+                    .bytes()
+                    .all(|byte| byte.is_ascii_uppercase()))
         {
             return Err("Country must be a two-letter ISO 3166-1 alpha-2 code.".to_owned());
         }
@@ -284,6 +497,17 @@ impl ApiClient {
 
         self.get_json(endpoint, false).await
     }
+}
+
+fn valid_profile_identifier(identifier: &str) -> Result<&str, String> {
+    let normalized = identifier.trim();
+    if normalized.is_empty()
+        || normalized.len() > 200
+        || normalized.chars().any(char::is_control)
+    {
+        return Err("The profile identifier is invalid.".to_owned());
+    }
+    Ok(normalized)
 }
 
 fn is_degraded_health_response(status: StatusCode, body: &[u8], allow_degraded: bool) -> bool {
@@ -358,7 +582,8 @@ pub fn normalize_backend_url(raw: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        ApiClient, CataloguePage, GameDirectoryItem, HealthResponse, normalize_backend_url,
+        ApiClient, CataloguePage, GameDirectoryItem, GameProfile, HealthResponse,
+        OrganizationProfile, ProfileEnvelope, normalize_backend_url,
     };
 
     #[test]
@@ -489,6 +714,136 @@ mod tests {
         assert_eq!(response.data[0].operating_status, "active");
         assert_eq!(response.data[0].country_code.as_deref(), Some("PL"));
         assert_eq!(response.pagination.total, 1);
+    }
+
+    #[test]
+    fn parses_a_game_profile_with_credits_releases_and_evidence() {
+        let response: ProfileEnvelope<GameProfile> = serde_json::from_str(
+            r#"{
+                "kind": "games",
+                "data": {
+                    "id": "game-001",
+                    "slug": "example-game",
+                    "title": "Example Game",
+                    "gameType": "video_game",
+                    "developmentStatus": "released",
+                    "firstAnnouncedOn": null,
+                    "announcementDatePrecision": "unknown",
+                    "description": "A verified public description.",
+                    "officialWebsiteUrl": "https://example.org",
+                    "identityVerifiedAt": "2026-01-01T00:00:00.000Z",
+                    "aliases": [{
+                        "alias": "Example",
+                        "languageTag": "en",
+                        "aliasKind": "short",
+                        "source": {"sourceName": "Official site", "evidenceUrl": "https://example.org/about"}
+                    }],
+                    "genres": [{
+                        "name": "Adventure",
+                        "source": {"sourceName": "Studio", "evidenceUrl": "https://example.org/game"}
+                    }],
+                    "developersAndPublishers": [{
+                        "organizationId": "studio-001",
+                        "organizationName": "Example Studio",
+                        "organizationSlug": "example-studio",
+                        "role": "developer",
+                        "validFrom": null,
+                        "validUntil": null,
+                        "source": {"sourceName": "Credits", "evidenceUrl": "https://example.org/credits"}
+                    }],
+                    "releases": [{
+                        "platformName": "PC",
+                        "platformFamily": "PC",
+                        "countryName": null,
+                        "releaseDate": "2024-01-01",
+                        "datePrecision": "day",
+                        "releaseStatus": "released",
+                        "editionName": null,
+                        "versionLabel": null,
+                        "source": {"sourceName": "Store", "evidenceUrl": "https://example.org/store"}
+                    }],
+                    "franchises": [],
+                    "lineage": []
+                }
+            }"#,
+        )
+        .expect("game profile envelope should parse");
+
+        assert_eq!(response.kind, "games");
+        assert_eq!(response.data.title, "Example Game");
+        assert_eq!(response.data.developers_and_publishers[0].organization_name, "Example Studio");
+        assert_eq!(response.data.releases[0].platform_name, "PC");
+        assert_eq!(response.data.aliases[0].source.source_name, "Official site");
+    }
+
+    #[test]
+    fn parses_an_organization_profile_with_public_evidence() {
+        let response: ProfileEnvelope<OrganizationProfile> = serde_json::from_str(
+            r#"{
+                "kind": "developers",
+                "data": {
+                    "id": "studio-001",
+                    "slug": "example-studio",
+                    "displayName": "Example Studio",
+                    "unitType": "studio",
+                    "operatingStatus": "active",
+                    "foundedOn": "2010-01-01",
+                    "closedOn": null,
+                    "description": null,
+                    "websiteUrl": "https://example.org",
+                    "legalName": null,
+                    "legalEntityType": null,
+                    "legalEntityStatus": null,
+                    "jurisdictionCountry": "Poland",
+                    "parentOrganization": {"id": "parent-001", "name": "Parent", "slug": "parent"},
+                    "roles": ["developer"],
+                    "lastVerifiedAt": null,
+                    "locations": [{
+                        "locationKind": "headquarters",
+                        "cityName": "Warsaw",
+                        "countryName": "Poland",
+                        "countryCode": "PL",
+                        "coordinatePrecision": "city",
+                        "isPrimary": true,
+                        "source": {"sourceName": "Official site", "evidenceUrl": "https://example.org/contact"}
+                    }],
+                    "gameCredits": [{
+                        "gameId": "game-001",
+                        "gameTitle": "Example Game",
+                        "gameSlug": "example-game",
+                        "role": "developer",
+                        "validFrom": null,
+                        "validUntil": null,
+                        "source": {"sourceName": "Credits", "evidenceUrl": "https://example.org/game"}
+                    }],
+                    "relationships": [{
+                        "organizationId": "partner-001",
+                        "organizationName": "Partner",
+                        "organizationSlug": "partner",
+                        "relationshipType": "subsidiary",
+                        "direction": "outgoing",
+                        "validFrom": null,
+                        "validUntil": null,
+                        "source": {"sourceName": "Registry", "evidenceUrl": "https://example.org/registry"}
+                    }]
+                }
+            }"#,
+        )
+        .expect("organization profile envelope should parse");
+
+        assert_eq!(response.kind, "developers");
+        assert_eq!(response.data.display_name, "Example Studio");
+        assert_eq!(response.data.locations[0].country_code.as_deref(), Some("PL"));
+        assert_eq!(response.data.game_credits[0].game_title, "Example Game");
+        assert_eq!(response.data.relationships[0].direction, "outgoing");
+    }
+
+    #[test]
+    fn rejects_empty_or_unsafe_profile_identifiers_before_requesting() {
+        assert!(super::valid_profile_identifier("").is_err());
+        assert!(super::valid_profile_identifier("bad\nslug").is_err());
+        assert!(super::valid_profile_identifier("x".repeat(201).as_str()).is_err());
+        assert!(super::valid_profile_identifier("good-profile").is_ok());
     }
 
     #[test]

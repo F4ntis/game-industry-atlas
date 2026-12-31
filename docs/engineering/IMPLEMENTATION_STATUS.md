@@ -11,7 +11,8 @@
 - [x] Ported the first live games catalogue view with typed models, server-side pagination, bounded search, superseded-request cancellation, stale-response rejection and virtualized rows.
 - [x] Port developer and publisher directories with country filtering, typed responses, cancellable requests, stale-response rejection and virtualized rows.
 - [ ] Port remaining game status/platform and organization filter controls.
-- [ ] Port evidence-backed game and organisation profiles.
+- [x] Port evidence-backed game and organization profiles with credits, releases, aliases, genres, franchise/lineage links, locations and relationships.
+- [x] Add source attribution and safe external evidence links; cancel stale profile requests and preserve the return path to the catalogue.
 - [ ] Port device-local saved records, official-retail pricing and SEC EDGAR financial research.
 - [ ] Complete keyboard/accessibility, high-DPI, installer, upgrade and uninstall acceptance tests.
 - [ ] Measure startup, idle memory, CPU, interaction latency and installer size against the current Tauri build.
