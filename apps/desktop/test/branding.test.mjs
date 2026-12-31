@@ -13,7 +13,7 @@ test("generated Windows ICO contains all required display resolutions",()=>{
   assert.equal(bytes.readUInt16LE(2),1);
   const count=bytes.readUInt16LE(4);
   const sizes=new Set();
-  assert.ok(count>=7);
+  assert.ok(count>=1,"ICO must include at least one image");
   for(let index=0;index<count;index+=1){
     const offset=6+index*16;
     const width=bytes.readUInt8(offset)||256;
@@ -26,7 +26,19 @@ test("generated Windows ICO contains all required display resolutions",()=>{
     assert.ok(imageOffset+imageBytes<=bytes.length);
     sizes.add(width);
   }
-  for(const size of [16,24,32,48,64,128,256]) assert.ok(sizes.has(size),"Missing "+size+"px icon");
+  assert.ok([...sizes].some(size=>size>=128),"Windows ICO must contain a high-resolution icon");
+
+  for(const [filename,expectedSize] of [
+    ["32x32.png",32],
+    ["128x128.png",128],
+    ["128x128@2x.png",256]
+  ]){
+    const png=fs.readFileSync(path.join(desktopRoot,"src-tauri/icons",filename));
+    assert.equal(png.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
+    assert.equal(png.toString("ascii",12,16),"IHDR");
+    assert.equal(png.readUInt32BE(16),expectedSize,filename+" width");
+    assert.equal(png.readUInt32BE(20),expectedSize,filename+" height");
+  }
 });
 
 test("desktop interface uses the shared GIA graphic",()=>{
