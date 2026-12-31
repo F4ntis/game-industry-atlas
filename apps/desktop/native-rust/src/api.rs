@@ -1052,15 +1052,18 @@ mod tests {
 
         let backend_url = normalize_backend_url(&format!("http://{address}"))
             .expect("localhost backend should be accepted");
-        let http = backend_http_client_builder()
-            .no_proxy()
-            .build()
-            .expect("the direct test HTTP client should build");
-        let client = ApiClient { backend_url, http };
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .expect("test runtime should build");
+        let http = {
+            let _runtime_guard = runtime.enter();
+            backend_http_client_builder()
+                .no_proxy()
+                .build()
+                .expect("the direct test HTTP client should build")
+        };
+        let client = ApiClient { backend_url, http };
         let endpoint = client
             .endpoint(HEALTH_PATH)
             .expect("health endpoint should be valid");
