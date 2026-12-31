@@ -85,9 +85,7 @@ const PRICE_REGIONS: [(&str, &str); 19] = [
 
 fn safe_gg_deals_url(raw: &str) -> Option<Url> {
     let url = safe_external_url(raw)?;
-    if url.scheme() != "https"
-        || !matches!(url.host_str(), Some("gg.deals" | "www.gg.deals"))
-    {
+    if url.scheme() != "https" || !matches!(url.host_str(), Some("gg.deals" | "www.gg.deals")) {
         return None;
     }
     Some(url)
@@ -445,9 +443,7 @@ impl AtlasApp {
                         }
                     }
                 }
-                UiMessage::Prices { request_id, result }
-                    if request_id == self.price_request_id =>
-                {
+                UiMessage::Prices { request_id, result } if request_id == self.price_request_id => {
                     self.price_abort = None;
                     self.price_loading = false;
                     match result {
@@ -599,13 +595,15 @@ impl AtlasApp {
         self.invalidate_price_comparison();
 
         if self.price_selected_games.is_empty() || self.price_selected_games.len() > 10 {
-            self.price_error = Some("Select between 1 and 10 games before comparing prices.".to_owned());
+            self.price_error =
+                Some("Select between 1 and 10 games before comparing prices.".to_owned());
             self.price_loading = false;
             return;
         }
 
         let Some(api_client) = self.api_client.clone() else {
-            self.price_error = Some("Configure the GIA backend to check official-retail prices.".to_owned());
+            self.price_error =
+                Some("Configure the GIA backend to check official-retail prices.".to_owned());
             self.price_loading = false;
             return;
         };
@@ -646,7 +644,8 @@ impl AtlasApp {
                 return;
             }
             if self.price_selected_games.len() >= 10 {
-                self.price_notice = Some("The comparison is limited to 10 games per request.".to_owned());
+                self.price_notice =
+                    Some("The comparison is limited to 10 games per request.".to_owned());
                 return;
             }
             self.price_selected_games.push(SelectedPriceGame {
@@ -662,7 +661,8 @@ impl AtlasApp {
     }
 
     fn remove_price_selection(&mut self, identifier: &str) {
-        self.price_selected_games.retain(|item| item.id != identifier);
+        self.price_selected_games
+            .retain(|item| item.id != identifier);
         self.invalidate_price_comparison();
     }
 
@@ -720,9 +720,13 @@ impl AtlasApp {
             }
         }
 
-        rows
-            .into_iter()
-            .map(|row| row.iter().map(|cell| csv_cell(cell)).collect::<Vec<_>>().join(","))
+        rows.into_iter()
+            .map(|row| {
+                row.iter()
+                    .map(|cell| csv_cell(cell))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            })
             .collect::<Vec<_>>()
             .join("\r\n")
     }
@@ -2359,7 +2363,12 @@ impl AtlasApp {
                 ui.label(RichText::new("PROVIDER").size(9.0).strong().color(MUTED));
                 ui.label(RichText::new("GG.deals").size(11.0).strong().color(TEXT));
                 ui.label(RichText::new("SCOPE").size(9.0).strong().color(MUTED));
-                ui.label(RichText::new("Official retail only").size(11.0).strong().color(TEXT));
+                ui.label(
+                    RichText::new("Official retail only")
+                        .size(11.0)
+                        .strong()
+                        .color(TEXT),
+                );
                 ui.label(RichText::new("SELECTION").size(9.0).strong().color(MUTED));
                 ui.label(RichText::new("1–10 games").size(11.0).strong().color(TEXT));
             });
@@ -2412,7 +2421,8 @@ impl AtlasApp {
         if selected_region != self.price_region {
             self.invalidate_price_comparison();
             self.price_region = selected_region;
-            self.price_notice = Some("Market changed. Compare the selected games again.".to_owned());
+            self.price_notice =
+                Some("Market changed. Compare the selected games again.".to_owned());
         }
 
         if should_search {
@@ -2478,7 +2488,11 @@ impl AtlasApp {
         if self.games_loading {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(RichText::new("Loading game catalogue…").size(11.0).color(MUTED));
+                ui.label(
+                    RichText::new("Loading game catalogue…")
+                        .size(11.0)
+                        .color(MUTED),
+                );
             });
         }
 
@@ -2492,7 +2506,11 @@ impl AtlasApp {
         } else if self.games.is_empty() {
             if !self.games_loading {
                 Self::section_card(ui, "No published game records", |ui| {
-                    ui.label(RichText::new("The API returned no published games.").size(12.0).color(MUTED));
+                    ui.label(
+                        RichText::new("The API returned no published games.")
+                            .size(12.0)
+                            .color(MUTED),
+                    );
                     if ui.button("Load games").clicked() {
                         self.start_games_load(1);
                     }
@@ -2602,7 +2620,11 @@ impl AtlasApp {
             Self::section_card(ui, "Comparing official retail prices", |ui| {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(RichText::new("Requesting price data through the GIA backend…").size(12.0).color(MUTED));
+                    ui.label(
+                        RichText::new("Requesting price data through the GIA backend…")
+                            .size(12.0)
+                            .color(MUTED),
+                    );
                 });
             });
         }
@@ -2658,7 +2680,8 @@ impl AtlasApp {
                     }
                     if ui.button("Copy CSV").clicked() {
                         ui.ctx().copy_text(self.price_comparison_csv());
-                        self.price_notice = Some("CSV comparison copied to the clipboard.".to_owned());
+                        self.price_notice =
+                            Some("CSV comparison copied to the clipboard.".to_owned());
                     }
                 });
                 ui.add_space(8.0);
@@ -2676,7 +2699,12 @@ impl AtlasApp {
                         .striped(true)
                         .num_columns(4)
                         .show(ui, |ui| {
-                            for heading in ["GAME", "CURRENT RETAIL LOW", "HISTORICAL RETAIL LOW", "SOURCE"] {
+                            for heading in [
+                                "GAME",
+                                "CURRENT RETAIL LOW",
+                                "HISTORICAL RETAIL LOW",
+                                "SOURCE",
+                            ] {
                                 ui.label(RichText::new(heading).size(9.0).strong().color(MUTED));
                             }
                             ui.end_row();
@@ -2706,7 +2734,9 @@ impl AtlasApp {
                                     .size(11.0)
                                     .color(MUTED),
                                 );
-                                if let Some(url) = record.gg_deals_url.as_deref().and_then(safe_gg_deals_url) {
+                                if let Some(url) =
+                                    record.gg_deals_url.as_deref().and_then(safe_gg_deals_url)
+                                {
                                     ui.hyperlink_to("GG.deals", url.as_str());
                                 } else {
                                     ui.label(RichText::new("Unavailable").size(10.0).color(MUTED));
@@ -2718,7 +2748,12 @@ impl AtlasApp {
 
                 if !unmatched.is_empty() {
                     ui.add_space(12.0);
-                    ui.label(RichText::new("No returned price record").size(11.0).strong().color(AMBER));
+                    ui.label(
+                        RichText::new("No returned price record")
+                            .size(11.0)
+                            .strong()
+                            .color(AMBER),
+                    );
                     for game in &unmatched {
                         let reason = if response.unmatched_game_ids.contains(&game.id) {
                             "No approved, redistributable Steam app ID is linked."

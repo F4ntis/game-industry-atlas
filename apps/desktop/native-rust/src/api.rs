@@ -546,14 +546,16 @@ impl ApiClient {
 }
 
 const PRICE_REGIONS: &[&str] = &[
-    "au", "be", "br", "ca", "ch", "de", "dk", "es", "eu", "fi",
-    "fr", "gb", "ie", "it", "nl", "no", "pl", "se", "us",
+    "au", "be", "br", "ca", "ch", "de", "dk", "es", "eu", "fi", "fr", "gb", "ie", "it", "nl", "no",
+    "pl", "se", "us",
 ];
 
 fn valid_game_uuid(value: &str) -> bool {
     let bytes = value.as_bytes();
     if bytes.len() != 36
-        || ![8, 13, 18, 23].into_iter().all(|index| bytes[index] == b'-')
+        || ![8, 13, 18, 23]
+            .into_iter()
+            .all(|index| bytes[index] == b'-')
     {
         return false;
     }
@@ -733,19 +735,14 @@ mod tests {
         use super::normalize_price_request;
 
         assert!(normalize_price_request(&[], "pl").is_err());
-        assert!(
-            normalize_price_request(&["not-a-uuid".to_owned()], "pl").is_err()
-        );
+        assert!(normalize_price_request(&["not-a-uuid".to_owned()], "pl").is_err());
         let ids = (0..11)
             .map(|index| format!("550e8400-e29b-41d4-a716-{index:012x}"))
             .collect::<Vec<_>>();
         assert!(normalize_price_request(&ids, "pl").is_err());
         assert!(
-            normalize_price_request(
-                &["550e8400-e29b-41d4-a716-446655440000".to_owned()],
-                "xx",
-            )
-            .is_err()
+            normalize_price_request(&["550e8400-e29b-41d4-a716-446655440000".to_owned()], "xx",)
+                .is_err()
         );
     }
 
@@ -775,10 +772,19 @@ mod tests {
         .expect("price response should parse");
 
         assert_eq!(response.data.len(), 1);
-        assert_eq!(response.data[0].current_retail_price.as_deref(), Some("19.99"));
-        assert_eq!(response.data[0].historical_retail_price.as_deref(), Some("9.99"));
+        assert_eq!(
+            response.data[0].current_retail_price.as_deref(),
+            Some("19.99")
+        );
+        assert_eq!(
+            response.data[0].historical_retail_price.as_deref(),
+            Some("9.99")
+        );
         assert_eq!(response.data[0].currency, "PLN");
-        assert_eq!(response.price_scope.as_deref(), Some("lowest_official_retail_only"));
+        assert_eq!(
+            response.price_scope.as_deref(),
+            Some("lowest_official_retail_only")
+        );
     }
 
     #[test]
