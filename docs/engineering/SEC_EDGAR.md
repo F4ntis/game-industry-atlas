@@ -2,7 +2,7 @@
 
 ## Purpose and product boundary
 
-The Windows desktop application's **Financial data** workspace provides a read-only research lookup for companies listed in the SEC's public company index. The lookup is served by the GIA backend because the SEC data APIs are not intended to be called directly from a browser client.
+The native Rust Windows desktop prototype's **Financial data** workspace provides a read-only research lookup for companies listed in the SEC's public company index. The currently distributed Tauri installer does not include this prototype workspace. The lookup is served by the GIA backend because the SEC data APIs are not intended to be called directly from a browser client.
 
 This is not a canonical GIA financial record. The lookup does not create, update or publish a database observation. It is an on-demand view of annual facts reported by the issuer. Before a value is added to the canonical GIA database, a reviewer must check the linked filing, company identity, fiscal period, metric definition and accounting context.
 
@@ -34,7 +34,7 @@ The first version deliberately exposes four annual US-GAAP measures:
 - Net income;
 - Total assets.
 
-The connector prefers listed standard US-GAAP concepts and uses one matching concept per measure, rather than adding alternative tags together. It accepts annual 10-K, 20-F and 40-F facts marked as fiscal-year data. Duration facts are accepted only when the reported period is approximately one year; quarterly and shorter year-to-date observations are excluded. The lookup returns up to five periods per measure and preserves each fact's reported unit, fiscal period, filing date, form and SEC filing link.
+The connector prefers listed standard US-GAAP concepts and uses one matching concept per measure, rather than adding alternative tags together. It accepts annual 10-K, 10-K/A, 20-F, 20-F/A, 40-F and 40-F/A facts marked as fiscal-year data. Duration facts are accepted only when the reported period is approximately one year; quarterly and shorter year-to-date observations are excluded. When multiple filings report the same period, the latest filed observation is selected. The lookup returns up to five periods per measure and preserves each fact's reported unit, fiscal period, filing date, form and SEC filing link.
 
 This is not a complete income statement, a realtime market feed, an analyst forecast or an estimate of game sales. Company Facts may use different accounting presentations across issuers; values can be absent, restated or reported in different currencies. The UI shows missing facts as unavailable rather than filling gaps or inferring values.
 
@@ -62,6 +62,8 @@ This lookup is available from the next desktop installer release. The already pu
 - [SEC Webmaster FAQ: declaring a User-Agent](https://www.sec.gov/about/webmaster-frequently-asked-questions)
 
 
-## Upstream response limits
+## Upstream request and response safety
+
+SEC requests use manual redirect handling. Any 3xx response is rejected; the backend does not forward its User-Agent/contact identity to another host through an upstream redirect. Transient 429 and 5xx response bodies are cancelled before bounded retry delays.
 
 The backend enforces a 12 MiB hard limit on SEC JSON response bodies. It checks a valid Content-Length before reading and enforces the same limit while streaming when the header is absent or inaccurate. Invalid UTF-8/JSON and oversized responses fail closed and are never partially normalized or returned to the desktop client.
