@@ -368,7 +368,6 @@ fn safe_external_url(raw: &str) -> Option<Url> {
     Some(url)
 }
 
-
 fn safe_diagnostic_backend_origin(raw: &str) -> Option<String> {
     let mut url = Url::parse(raw.trim()).ok()?;
     if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
@@ -398,7 +397,9 @@ fn format_utc_timestamp(unix_seconds: u64) -> String {
     let month_prime = (5 * day_of_year + 2) / 153;
     let day = day_of_year - (153 * month_prime + 2) / 5 + 1;
     let month = month_prime + if month_prime < 10 { 3 } else { -9 };
-    year += i64::from(month <= 2);
+    if month <= 2 {
+        year += 1;
+    }
 
     let hour = seconds_of_day / 3_600;
     let minute = (seconds_of_day % 3_600) / 60;
@@ -842,9 +843,13 @@ impl AtlasApp {
         };
 
         if app.runtime.is_none() {
-            app.error = Some("Could not initialize the background network runtime.".to_owned());
+            let message = "Could not initialize the background network runtime.".to_owned();
+            app.health_error = Some(message.clone());
+            app.error = Some(message);
         } else if saved_backend_url && app.api_client.is_none() {
-            app.error = Some("The saved backend address is invalid.".to_owned());
+            let message = "The saved backend address is invalid.".to_owned();
+            app.health_error = Some(message.clone());
+            app.error = Some(message);
         } else if saved_backend_url {
             app.start_health_check();
         }
