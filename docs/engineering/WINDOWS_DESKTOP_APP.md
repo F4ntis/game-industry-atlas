@@ -22,7 +22,7 @@ The official Windows installer is published as a GitHub Release asset:
 
 To update the application, download and run the installer from the latest release again. The desktop release line is not configured for automatic in-app updates.
 
-The installer targets 64-bit Windows. It uses the Microsoft Edge WebView2 runtime. If that runtime is missing, the installer silently downloads and installs its bootstrapper; an internet connection is therefore required for that first-time setup.
+The installer targets 64-bit Windows. Application, installer and uninstaller icons are generated from `apps/desktop/ui/app-icon.svg` by the pinned Tauri CLI before builds and tests. The 0.4.1 installer hook creates a desktop shortcut on a fresh install and on the first upgrade from versions before 0.4.1; later updates preserve a user's choice to remove it. It uses the Microsoft Edge WebView2 runtime. If that runtime is missing, the installer silently downloads and installs its bootstrapper; an internet connection is therefore required for that first-time setup.
 
 ## Current desktop features
 
@@ -31,7 +31,7 @@ The installer targets 64-bit Windows. It uses the Microsoft Edge WebView2 runtim
 - Clickable game and organisation profiles with evidence-filtered descriptions, releases, genres, credits, locations, relationships and source links.
 - Platform filters are populated from active `gia.platforms` reference records rather than a hard-coded list.
 - Price lookup for games with evidence-reviewed Steam app identifiers.
-- Native Rust migration target: read-only annual SEC EDGAR facts lookup by exact company ticker, with official filing links; this is not yet part of the published Tauri installer.
+- Read-only SEC EDGAR Financial data view in the upcoming Tauri 0.4.1 source build and the native Rust prototype, with exact-ticker lookup and official filing links. The already published Tauri 0.4.0 installer does not include it.
 - Official-retail prices only; keyshop values are excluded.
 - Backend address settings stored locally on the device.
 - Provider credentials remain on the server and are not shipped in the installer.
@@ -49,7 +49,7 @@ The desktop API endpoints are:
 - `GET /api/desktop/profile?kind=games|developers|publishers&id=<slug-or-uuid>` — public evidence-filtered profiles.
 - `GET /api/desktop/platforms` — active platform reference list for catalogue filters.
 - `GET /api/desktop/prices?gameIds=<uuid,...>&region=pl`
-- `GET /api/desktop/sec-financials?ticker=EA` — native Rust read-only SEC EDGAR annual facts; backend User-Agent configuration required, no API key.
+- `GET /api/desktop/sec-financials?ticker=EA` — read-only SEC EDGAR annual facts for the Tauri 0.4.1 client and native Rust prototype; backend User-Agent configuration required, no API key.
 
 Tauri origins are allowlisted by default. For a custom origin, add it to `DESKTOP_ALLOWED_ORIGINS` on the backend. The API exposes only read-only public catalogue and price operations; protected review and publication remain server-side.
 

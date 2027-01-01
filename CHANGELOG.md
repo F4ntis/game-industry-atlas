@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- Added a read-only SEC EDGAR Financial data view to the Tauri client source for the upcoming 0.4.1 build, including backend-only User-Agent diagnostics and official filing links; the published 0.4.0 installer remains unchanged.
+- Replaced text-only desktop branding with the shared GIA map-and-pin icon, generated Windows application/installer/uninstaller assets from the SVG, and added first-install/upgrade desktop shortcut handling.
 - Bounded IGDB connector response reads to 2 MiB during streaming, rejected invalid UTF-8, and cancelled discarded response bodies on 4xx, 429 and 5xx paths.
 - Added IGDB regression tests for declared/streamed size overflow, malformed encoding, transient retry recovery, and cancellation of all bounded retry response bodies.
 - Added automated Windows PE architecture, embedded icon and product-version checks after building the native executable and NSIS installer; retain a SHA-256 build manifest as a CI artifact.

@@ -2,7 +2,7 @@
 
 ## 1. Status and product boundary
 
-The read-only **Financial data** workspace is implemented in the native Rust desktop prototype under `apps/desktop/native-rust/`. The feature is not part of the currently distributed Tauri installer. The native prototype is developed alongside Tauri and must not replace the shipping application until its feature parity, Windows installer, upgrade/uninstall, accessibility and performance acceptance checks pass.
+The read-only **Financial data** workspace is implemented in the Tauri client source for the upcoming 0.4.1 build and in the native Rust desktop prototype under `apps/desktop/native-rust/`. The already published Tauri 0.4.0 installer is unchanged and does not include the view. The native Rust prototype remains a parallel migration target and must not replace the shipping Tauri application until feature parity, Windows installer, upgrade/uninstall, accessibility and performance acceptance checks pass.
 
 The integration is a research view, not a canonical GIA financial-data connector:
 
@@ -16,7 +16,7 @@ The integration is a research view, not a canonical GIA financial-data connector
 ## 2. Request architecture
 
 ```text
-Native Rust desktop UI
+Tauri desktop UI / native Rust prototype
   -> GET /api/desktop/sec-financials?ticker=EA
     -> validate ticker and server-side SEC_EDGAR_USER_AGENT
     -> SEC adapter (apps/web/lib/sec-edgar.ts)
@@ -40,6 +40,7 @@ The implementation is split across:
 | `apps/web/lib/bounded-json.ts` | Streaming JSON size limit, UTF-8 validation and JSON parsing |
 | `apps/web/app/api/desktop/sec-financials/route.ts` | Read-only GET endpoint, error translation, cache headers and desktop CORS |
 | `apps/web/app/api/desktop/health/route.ts` | Reports whether the server-side SEC User-Agent is valid |
+| `apps/desktop/ui/app.js` and `apps/desktop/ui/core.js` | Tauri Financial data view, exact-ticker input validation, safe filing links and request states |
 | `apps/desktop/native-rust/src/api.rs` | Typed response models, backend request, client-side limits and safe error handling |
 | `apps/desktop/native-rust/src/app.rs` | Asynchronous ticker lookup, loading/error states, results table and filing links |
 | `apps/web/test/sec-edgar.test.mjs` | SEC adapter and normalization regression tests |
@@ -261,7 +262,9 @@ Unexpected exceptions are translated to a generic `sec_edgar_unavailable` respon
 
 For HTTP 429, the route sets the `Retry-After` header and disables caching. Do not strip this header in a reverse proxy.
 
-## 10. Native desktop behaviour
+## 10. Desktop client behaviour
+
+The Tauri Financial data view validates and normalizes the ticker before calling the same read-only backend endpoint. It displays the selected annual measures, fiscal periods, reported currency, filing form and filed date, and opens only validated SEC issuer/filing links. Loading, invalid ticker, backend configuration, provider failure and empty-data states are shown explicitly. This view is part of the upcoming 0.4.1 source build; the published 0.4.0 installer remains unchanged.
 
 The native Rust client:
 
@@ -319,7 +322,7 @@ The CI workflow also builds the existing Tauri installer. A successful native co
 3. **Comparability:** values retain reported units and currencies. The UI does not normalize or compare different currencies.
 4. **Limited history:** the response is capped at five observations per metric and does not expose a full amendment/restatement history.
 5. **Issuer lookup:** the SEC ticker index is an association file and may be incomplete or ambiguous. The app deliberately refuses to guess.
-6. **Production desktop release:** the SEC workspace exists in the native Rust prototype. The Tauri installer remains the distributed application until native parity and Windows acceptance are complete.
+6. **Production desktop release:** the SEC workspace is included in the Tauri 0.4.1 development source and the native Rust prototype. The published Tauri 0.4.0 release remains unchanged; native Rust must not replace Tauri until parity and Windows acceptance are complete.
 7. **Acceptance testing:** keyboard navigation, accessibility, high-DPI rendering, clean install, upgrade, uninstall, crash recovery and real-device performance measurements remain release gates.
 
 Do not mark the desktop migration complete, remove Tauri, or claim a native performance improvement until the remaining release gates have passing evidence.

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildBackendDiagnostics,buildCatalogueParams,buildCsv,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,normalizePagination,normalizeSavedRecords,buildSavedRecordsExport,safeExternalUrl,safeGgDealsUrl,toggleSavedRecord} from "../ui/core.js";
+import {buildBackendDiagnostics,buildCatalogueParams,buildCsv,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,normalizePagination,normalizeSavedRecords,buildSavedRecordsExport,safeExternalUrl,safeGgDealsUrl,safeSecFilingUrl,buildSecLookupParams,normalizeSecTicker,toggleSavedRecord} from "../ui/core.js";
 
 test("normalizes secure backend URLs and removes trailing slashes",()=>{
   assert.equal(normalizeBackendUrl(" https://api.example.com/ "),"https://api.example.com");
@@ -278,4 +278,18 @@ test("pagination follows the desktop API maximum page and page-size limits",()=>
     page:10000,pageSize:25,total:1_000_000,totalPages:10000
   });
   assert.equal(normalizePagination({page:2,pageSize:100,total:200}).pageSize,50);
+});
+
+
+test("builds safe SEC ticker lookups and normalizes user input",()=>{
+  assert.equal(normalizeSecTicker(" ea "),"EA");
+  assert.equal(buildSecLookupParams("msft").get("ticker"),"MSFT");
+  assert.throws(()=>buildSecLookupParams("MSFT/../../"),/valid SEC-listed ticker/);
+});
+test("opens only HTTPS SEC filing links",()=>{
+  assert.equal(safeSecFilingUrl("https://www.sec.gov/Archives/edgar/data/example"),"https://www.sec.gov/Archives/edgar/data/example");
+  assert.equal(safeSecFilingUrl("https://example.com/filing"),null);
+  assert.equal(safeSecFilingUrl("http://www.sec.gov/filing"),null);
+  assert.equal(safeSecFilingUrl("https://sec.gov.evil.example/filing"),null);
+  assert.equal(safeSecFilingUrl("https://user:pass@sec.gov/filing"),null);
 });

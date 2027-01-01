@@ -1,4 +1,4 @@
-import { buildBackendDiagnostics, buildCatalogueParams, buildCsv, buildPriceLookupParams, buildSavedRecordsExport, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, normalizePagination, normalizeSavedRecords, safeExternalUrl, safeGgDealsUrl, toggleSavedRecord } from "./core.js";
+import { buildBackendDiagnostics, buildCatalogueParams, buildCsv, buildPriceLookupParams, buildSavedRecordsExport, buildSecLookupParams, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, normalizePagination, normalizeSavedRecords, safeExternalUrl, safeGgDealsUrl, safeSecFilingUrl, toggleSavedRecord } from "./core.js";
 
 const STORAGE_KEY = "gia.desktop.backendUrl";
 const SAVED_RECORDS_KEY = "gia.desktop.savedRecords.v1";
@@ -13,7 +13,7 @@ function priceRegionLabel(code) {
 }
 const requestGates = {
   connection:createRequestGate(), overview:createRequestGate(), directory:createRequestGate(),
-  profile:createRequestGate(), price:createRequestGate()
+  profile:createRequestGate(), price:createRequestGate(), sec:createRequestGate()
 };
 const main = document.getElementById("app-main");
 const navButtons = [...document.querySelectorAll("[data-view]")];
@@ -22,7 +22,7 @@ const state = {
   view:"overview", backendUrl:initialBackendUrl, backendUrlDraft:initialBackendUrl, savedRecords:readSavedRecords(), health:null, connectionError:null,
   healthCheckedAt:null, healthLatencyMs:null, healthStatusCode:null, healthChecking:false,
   games:{items:[],pagination:null}, developers:{items:[],pagination:null}, publishers:{items:[],pagination:null},
-  platforms:[], selectedPriceGames:[], priceComparison:null, priceRegion:"pl", query:"", page:1, filters:{status:"",country:"",platform:""}
+  platforms:[], selectedPriceGames:[], priceComparison:null, priceRegion:"pl", secTicker:"", secResult:null, secError:null, query:"", page:1, filters:{status:"",country:"",platform:""}
 };
 
 function readStoredUrl() {
@@ -89,7 +89,9 @@ async function apiRequest(path) {
     if (!response.ok) {
       const message=response.status===503 && payload?.error==="gg_deals_not_configured"
         ? "GG.deals is not configured on the backend yet."
-        : payload?.message || payload?.error || "The backend returned HTTP " + response.status + ".";
+        : response.status===503 && payload?.error==="sec_edgar_not_configured"
+          ? "SEC EDGAR is not configured. Set SEC_EDGAR_USER_AGENT on the GIA backend."
+          : payload?.message || payload?.error || "The backend returned HTTP " + response.status + ".";
       const error=new Error(message);
       error.status=response.status;
       error.payload=payload;
@@ -124,7 +126,7 @@ function emptyState(title,description,button="") {
 function connectionPrompt() {
   return '<section class="panel">'+emptyState(
     "Connect your GIA backend",
-    "The desktop client is a separate application. It reads current catalogue and price data from your hosted GIA API; it does not use the GitHub Pages snapshot. Configure the HTTPS backend address to continue.",
+    "The desktop client is a separate application. It reads current catalogue, price and SEC research data from your hosted GIA API; it does not use the GitHub Pages snapshot. Configure the HTTPS backend address to continue.",
     '<button class="button primary" type="button" data-action="settings">Open connection settings</button>'
   )+'</section>';
 }
@@ -159,6 +161,7 @@ function overviewView() {
         moduleRow("Developer directory","Browse game studios and development teams.","developers")+
         moduleRow("Publisher directory","Explore publishers and their verified company records.","publishers")+
         moduleRow("Price intelligence","Check the lowest available official-store price.","prices")+
+        moduleRow("Financial data","Review annual public-company facts and source filings.","financials")+
       '</div></section><section class="panel"><div class="panel-header"><h2>System status</h2><span>CONNECTION</span></div><div class="panel-body connection-summary">'+
         summaryLine("API endpoint",state.backendUrl)+
         summaryLine("Database",database==="connected"?"Connected":database.replaceAll("_"," "))+
@@ -338,6 +341,74 @@ function pricesView() {
 }
 
 
+function formatSecValue(value,unit) {
+  const number=Number(value);
+  if (!Number.isFinite(number)) return "Not available";
+  try {
+    if (/^[A-Z]{3}$/.test(String(unit||""))) {
+      return new Intl.NumberFormat("en-US",{style:"currency",currency:unit,maximumFractionDigits:0}).format(number);
+    }
+  } catch {}
+  return new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(number)+" "+String(unit||"");
+}
+
+function renderSecFinancials(data) {
+  if (!data || !data.company) return '<div class="notice">SEC returned no company data.</div>';
+  const metrics=Array.isArray(data.metrics)?data.metrics:[];
+  const rows=metrics.flatMap(metric=>(Array.isArray(metric.observations)?metric.observations:[]).map(item=>({
+    label:metric.label,periodStart:item.periodStart,periodEnd:item.periodEnd,
+    value:item.value,unit:item.unit,form:item.form,filedAt:item.filedAt,filingUrl:item.filingUrl
+  })));
+  const tableRows=rows.map(item=>{
+    const filing=safeSecFilingUrl(item.filingUrl);
+    const link=filing?'<a class="inline-link" href="'+escapeHtml(filing)+'" target="_blank" rel="noopener noreferrer">Open filing ↗</a>':'—';
+    const period=item.periodStart?item.periodStart+" — "+item.periodEnd:item.periodEnd;
+    return '<tr><td>'+escapeHtml(item.label)+'</td><td>'+escapeHtml(period)+'</td><td class="sec-value">'+escapeHtml(formatSecValue(item.value,item.unit))+'</td><td>'+escapeHtml(item.form)+'</td><td>'+escapeHtml(item.filedAt)+'</td><td>'+link+'</td></tr>';
+  }).join("");
+  const companyUrl=safeSecFilingUrl(data.company.url);
+  const companyLink=companyUrl?'<a class="inline-link" href="'+escapeHtml(companyUrl)+'" target="_blank" rel="noopener noreferrer">SEC issuer page ↗</a>':"";
+  return '<section class="sec-result-card"><div class="sec-result-heading"><div><p class="eyebrow">SEC EDGAR / ISSUER</p><h2>'+escapeHtml(data.company.name)+'</h2><p>'+escapeHtml(data.company.ticker)+' · CIK '+escapeHtml(data.company.cik)+'</p></div><span class="tag">RESEARCH PREVIEW</span></div>'+
+    (rows.length?'<div class="table-wrap"><table class="data-table sec-data-table"><thead><tr><th>Metric</th><th>Fiscal period</th><th>Reported value</th><th>Form</th><th>Filed</th><th>Source</th></tr></thead><tbody>'+tableRows+'</tbody></table></div>':'<div class="notice">No supported annual US-GAAP facts were found for this issuer. This does not mean the company reported zero values.</div>')+
+    '<div class="sec-result-footer">'+companyLink+'<span>Retrieved '+escapeHtml(new Date(data.observedAt).toLocaleString("en-GB"))+'</span></div></section>';
+}
+
+function secFinancialsView() {
+  const existing=state.secResult?renderSecFinancials(state.secResult):state.secError?'<div class="notice error">'+escapeHtml(state.secError)+'</div>':"";
+  return heading("INDUSTRY INTELLIGENCE","Financial data","Read annual public-company facts from SEC EDGAR filings. This research view does not publish records into the GIA catalogue.")+
+    '<div class="notice">SEC data is available without an API key. The backend must declare a contact email in SEC_EDGAR_USER_AGENT. Values are annual US-GAAP facts only; check each filing for accounting context. Non-US-GAAP and private-company data are not included.</div>'+
+    '<form class="search-form sec-lookup-form" id="sec-lookup-form"><input class="input" id="sec-ticker" name="ticker" value="'+escapeHtml(state.secTicker)+'" maxlength="10" autocomplete="off" autocapitalize="characters" placeholder="Company ticker (e.g. EA, MSFT, TTWO)" aria-label="SEC-listed company ticker" required><button class="button primary" type="submit">Load filing data</button></form>'+
+    '<div id="sec-result" aria-live="polite">'+existing+'</div>'+
+    '<div class="sec-attribution"><span>Financial facts supplied by the U.S. Securities and Exchange Commission (SEC) EDGAR. Figures retain their reported currency and fiscal period.</span><a class="inline-link" href="https://www.sec.gov/edgar" target="_blank" rel="noopener noreferrer">SEC EDGAR ↗</a></div>';
+}
+
+async function lookupSecFinancials(ticker) {
+  const target=document.getElementById("sec-result");
+  if (!target) return;
+  let params;
+  try { params=buildSecLookupParams(ticker); }
+  catch(error) {
+    state.secError=error.message||"Enter a valid ticker.";
+    target.innerHTML='<div class="notice error">'+escapeHtml(state.secError)+'</div>';
+    return;
+  }
+  state.secTicker=params.get("ticker")||"";
+  state.secResult=null;
+  state.secError=null;
+  const requestId=requestGates.sec.next();
+  const requestedView=state.view;
+  target.innerHTML='<div class="loading-state"><span class="loader"></span><p>Retrieving annual SEC filing facts…</p></div>';
+  try {
+    const response=await apiRequest("/api/desktop/sec-financials?"+params.toString());
+    if (!requestGates.sec.isCurrent(requestId)||state.view!==requestedView||!target.isConnected) return;
+    state.secResult=response.data||null;
+    target.innerHTML=renderSecFinancials(state.secResult);
+  } catch(error) {
+    if (!requestGates.sec.isCurrent(requestId)||state.view!==requestedView||!target.isConnected) return;
+    state.secError=error.message||"SEC financial data could not be loaded.";
+    target.innerHTML='<div class="notice error">'+escapeHtml(state.secError)+' <button class="button subtle" type="button" data-action="retry-sec-lookup">Retry lookup</button></div>';
+  }
+}
+
 function savedView() {
   const rows=state.savedRecords.map(record=>{
     const kindLabel=record.kind==="games"?"GAME":record.kind==="developers"?"DEVELOPER":"PUBLISHER";
@@ -395,6 +466,12 @@ function settingsView() {
       ? "GG_DEALS_API_KEY is missing from the backend environment."
       : "Provider status is unknown until the backend health endpoint responds.";
   const checkedAt=state.healthCheckedAt
+  const secEdgarStatus=state.health?.providers?.secEdgar?.configured===true?"configured":state.health?.providers?.secEdgar?.configured===false?"not_configured":"unknown";
+  const secEdgarDetail=secEdgarStatus==="configured"
+    ? "SEC EDGAR User-Agent is configured on the backend; the contact email is not shared with this client."
+    : secEdgarStatus==="not_configured"
+      ? "SEC_EDGAR_USER_AGENT is missing or does not include a valid contact email."
+      : "SEC EDGAR readiness is unknown until the backend health endpoint responds.";
     ? new Date(state.healthCheckedAt).toLocaleString()
     : "Never";
   const latency=state.healthLatencyMs===null?"Not measured":state.healthLatencyMs+" ms";
@@ -412,12 +489,14 @@ function settingsView() {
         diagnosticItem("GIA API",apiStatus,apiDetail)+
         diagnosticItem("PostgreSQL / PostGIS",diagnostics.databaseStatus,databaseDetail)+
         diagnosticItem("GG.deals provider",diagnostics.ggDealsStatus,providerDetail)+
+         diagnosticItem("SEC EDGAR",secEdgarStatus,secEdgarDetail)+
       '</div><div class="diagnostics-meta"><div><span>Last checked</span><strong>'+escapeHtml(checkedAt)+'</strong></div><div><span>Response time</span><strong>'+escapeHtml(latency)+'</strong></div></div>'+
       (state.connectionError?'<div class="notice error diagnostics-error">'+escapeHtml(state.connectionError)+'</div>':'')+
     '</section><section class="settings-card requirements-card"><h2>Connection requirements</h2><div class="settings-list">'+
       settingsItem("Separate backend","The desktop product does not read the GitHub Pages snapshot or ship a private database.")+
       settingsItem("HTTPS and CORS","The backend must allow the Tauri desktop origins. Configure DESKTOP_ALLOWED_ORIGINS if your deployment uses a custom origin.")+
       settingsItem("Provider credentials","GG_DEALS_API_KEY must be configured on the server. It is never included in the desktop bundle or browser storage.")+
+      settingsItem("SEC EDGAR","No API key is needed. The backend must set SEC_EDGAR_USER_AGENT with a monitored contact email.")+
       settingsItem("Public catalogue","The client reads only published records. Protected review and publishing actions remain server-side.")+
     '</div></section></div>';
 }
@@ -428,11 +507,12 @@ function pageContent() {
   if (state.view==="saved") return savedView();
   if (["games","developers","publishers"].includes(state.view)) return directoryView(state.view);
   if (state.view==="prices") return pricesView();
+  if (state.view==="financials") return secFinancialsView();
   if (state.view==="settings") return settingsView();
   return overviewView();
 }
 function render() {
-  const names={overview:"Overview",games:"Games",developers:"Developers",publishers:"Publishers",saved:"Saved records",prices:"Price intelligence",settings:"Connection settings"};
+  const names={overview:"Overview",games:"Games",developers:"Developers",publishers:"Publishers",saved:"Saved records",prices:"Price intelligence",financials:"Financial data",settings:"Connection settings"};
   document.getElementById("current-section").textContent=names[state.view]||"Overview";
   navButtons.forEach(button=>button.classList.toggle("active",button.dataset.view===state.view));
   main.innerHTML=pageContent();
@@ -721,12 +801,13 @@ async function showPrice(gameId,title,button) {
 }
 
 function setView(view) {
-  if (!["overview","games","developers","publishers","saved","prices","settings"].includes(view)) return;
+  if (!["overview","games","developers","publishers","saved","prices","financials","settings"].includes(view)) return;
   state.selectedPriceGames=[];
   state.priceComparison=null;
   requestGates.directory.invalidate();
   requestGates.profile.invalidate();
   requestGates.price.invalidate();
+  requestGates.sec.invalidate();
   state.view=view; state.query=""; state.page=1; state.filters={status:"",country:"",platform:""};
   render(); main.focus({preventScroll:true});
 }
@@ -801,6 +882,7 @@ document.addEventListener("click",async event=>{
     if (action.dataset.action==="settings") setView("settings");
     if (action.dataset.action==="retry-directory") loadDirectory(state.view==="prices"?"prices":state.view, state.page);
     if (action.dataset.action==="retry-price-comparison") compareSelectedPrices();
+    if (action.dataset.action==="retry-sec-lookup") lookupSecFinancials(state.secTicker);
     if (action.dataset.action==="export-price-comparison") exportPriceComparison();
     if (action.dataset.action==="clear-price-selection") {
       state.selectedPriceGames=[];
@@ -868,6 +950,7 @@ document.addEventListener("click",async event=>{
 
 document.addEventListener("input",event=>{
   if (event.target.id==="backend-url") state.backendUrlDraft=event.target.value;
+  if (event.target.id==="sec-ticker") state.secTicker=event.target.value;
 });
 
 document.addEventListener("change",event=>{
@@ -906,6 +989,11 @@ document.addEventListener("change",event=>{
 });
 
 document.addEventListener("submit",event=>{
+  if (event.target.id==="sec-lookup-form") {
+    event.preventDefault();
+    const formData=new FormData(event.target);
+    lookupSecFinancials(String(formData.get("ticker")||""));
+  }
   if (event.target.id==="settings-form") { event.preventDefault(); connectFromSettings(); }
   if (event.target.id==="directory-search") {
     event.preventDefault();

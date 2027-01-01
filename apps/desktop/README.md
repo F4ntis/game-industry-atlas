@@ -11,6 +11,10 @@ The desktop client includes live games, developer and publisher directories with
 
 The client never embeds the GG.deals API key. Live price requests go through the server-side `/api/desktop/prices` route and show official retail prices only. In the Price intelligence view, select up to 10 games across catalogue pages and compare their current and historical retail lows in a single API request, with a selectable GG.deals market; results can be exported to a spreadsheet-safe CSV, and individual lookups remain available.
 
+## Tauri Financial data view
+
+The Tauri UI in this source tree includes a read-only SEC EDGAR research view for the upcoming desktop 0.4.1 build. It resolves an exact SEC-listed ticker and shows selected annual US-GAAP metrics with fiscal periods and official filing links. The backend must set `SEC_EDGAR_USER_AGENT` with an application name and monitored contact email; no SEC API key is required. The published 0.4.0 installer is unchanged and does not include this view until a 0.4.1 release is published. SEC facts are not written automatically to the canonical GIA financial dataset.
+
 
 
 ## Native Rust migration prototype
