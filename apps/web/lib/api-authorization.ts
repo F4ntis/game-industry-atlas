@@ -1,4 +1,4 @@
-import { hasAppPermission, type ApiPermission } from "./api-permissions";
+import { hasAppPermission, type ApiPermission } from "./api-permissions.ts";
 
 export type ApiAuthorizationSession = {
   user?: {
