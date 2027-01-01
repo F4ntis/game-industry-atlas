@@ -5383,7 +5383,7 @@ mod tests {
         ProviderHealth, ProviderStatus,
     };
     use crate::config::AppConfig;
-    use egui_kittest::Harness;
+    use egui_kittest::{Harness, kittest::Queryable};
     use std::time::{Duration, Instant};
 
     #[test]
@@ -5790,6 +5790,31 @@ mod tests {
         assert_eq!(app.active_view, View::Games);
         assert!(app.active_profile_target.is_none());
         assert_eq!(app.profile_return_view, View::Games);
+    }
+
+    #[test]
+    fn rendered_profile_back_button_returns_to_the_originating_directory() {
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+        {
+            let app = harness.state_mut();
+            app.active_view = View::Profile;
+            app.profile_return_view = View::Games;
+            app.active_profile_target = Some(ProfileTarget::Game {
+                identifier: "game-one".to_owned(),
+                label: "Game One".to_owned(),
+            });
+        }
+
+        harness.run();
+        harness.get_by_label("Back to games").click();
+        harness.run();
+
+        let app = harness.state_mut();
+        assert_eq!(app.active_view, View::Games);
+        assert!(app.active_profile_target.is_none());
+        assert!(app.profile_history.is_empty());
     }
 
     #[test]
