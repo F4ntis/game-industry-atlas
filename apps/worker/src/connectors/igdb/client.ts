@@ -31,19 +31,84 @@ function retryDelayMs(response: Response, attempt: number): number {
 const pause = (milliseconds: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 
-async function readJson(response: Response): Promise<unknown> {
-  const declaredLength = Number(response.headers.get("content-length") ?? "0");
-  if (declaredLength > MAX_RESPONSE_BYTES) {
-    throw new IgdbApiError("IGDB response exceeded the configured size limit", "response_too_large");
-  }
-  const raw = await response.text();
-  if (Buffer.byteLength(raw, "utf8") > MAX_RESPONSE_BYTES) {
-    throw new IgdbApiError("IGDB response exceeded the configured size limit", "response_too_large");
-  }
+async function cancelResponseBody(response: Response): Promise<void> {
   try {
-    return JSON.parse(raw) as unknown;
+    await response.body?.cancel();
   } catch {
-    throw new IgdbApiError("IGDB returned invalid JSON", "invalid_json");
+    // Cleanup failures must not hide the original HTTP or parsing error.
+  }
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  try {
+    const declaredLength = response.headers.get("content-length");
+    if (declaredLength !== null) {
+      const normalizedLength = declaredLength.trim();
+      if (!/^[0-9]+$/.test(normalizedLength)) {
+        throw new IgdbApiError("IGDB returned an invalid Content-Length header", "invalid_response");
+      }
+      const parsedLength = Number(normalizedLength);
+      if (!Number.isSafeInteger(parsedLength) || parsedLength > MAX_RESPONSE_BYTES) {
+        throw new IgdbApiError("IGDB response exceeded the configured size limit", "response_too_large");
+      }
+    }
+
+    if (!response.body) {
+      throw new IgdbApiError("IGDB returned an empty response body", "invalid_json");
+    }
+
+    reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_RESPONSE_BYTES) {
+        throw new IgdbApiError("IGDB response exceeded the configured size limit", "response_too_large");
+      }
+      // Do not retain the chunk that crossed the limit.
+      chunks.push(value);
+    }
+
+    const bytes = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+
+    let raw: string;
+    try {
+      raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      throw new IgdbApiError("IGDB returned invalid UTF-8", "invalid_encoding");
+    }
+
+    try {
+      return JSON.parse(raw) as unknown;
+    } catch {
+      throw new IgdbApiError("IGDB returned invalid JSON", "invalid_json");
+    }
+  } catch (error) {
+    if (reader) {
+      try {
+        await reader.cancel();
+      } catch {
+        // Preserve the original read, encoding, size or JSON error.
+      }
+    } else {
+      await cancelResponseBody(response);
+    }
+    if (error instanceof IgdbApiError) throw error;
+    throw new IgdbApiError("IGDB response could not be read", "response_read_failed");
+  } finally {
+    try {
+      reader?.releaseLock();
+    } catch {
+      // A stream that failed during cancellation may already have released its lock.
+    }
   }
 }
 
@@ -96,8 +161,10 @@ async function requestWithRetry(
     }
 
     if (response.status === 429 || response.status >= 500) {
+      const delay = retryDelayMs(response, attempt);
+      await cancelResponseBody(response);
       if (attempt < MAX_RETRIES) {
-        await pause(retryDelayMs(response, attempt));
+        await pause(delay);
         continue;
       }
       throw new IgdbApiError(
@@ -106,6 +173,7 @@ async function requestWithRetry(
       );
     }
     if (!response.ok) {
+      await cancelResponseBody(response);
       throw new IgdbApiError(providerName + " rejected the request", "http_error");
     }
     return response;
