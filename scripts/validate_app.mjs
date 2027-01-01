@@ -333,8 +333,8 @@ const escapedLogicLibMacro = /\\\$\{(?:If|ElseIf|Else|EndIf|UNINSTKEY)\}/.test(i
 if (escapedNsisDirective || escapedLogicLibMacro) {
   errors.push("NSIS hook directives and LogicLib macros must not be prefixed with a backslash; this creates invalid makensis commands");
 }
-if (!/^\\s*!macroend\\s*$/m.test(installerHook) ||
-    !/^\\s*!undef MUI_FINISHPAGE_SHOWREADME\\s*$/m.test(installerHook)) {
+if (!/^\s*!macroend\s*$/m.test(installerHook) ||
+    !/^\s*!undef MUI_FINISHPAGE_SHOWREADME\s*$/m.test(installerHook)) {
   errors.push("NSIS installer hook macro boundaries or finish-page override are invalid");
 }
 if (!packageJson.scripts?.["db:migrate"] || !packageJson.scripts?.["db:test"]) {

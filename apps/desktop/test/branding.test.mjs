@@ -43,4 +43,3 @@ test("NSIS shortcut hook keeps the user's later shortcut preference",()=>{
   assert.doesNotMatch(hook,/^\s*\\!(?:macro|macroend|insertmacro|undef)\b/m);
   assert.doesNotMatch(hook,/\\\$\{(?:If|ElseIf|Else|EndIf|UNINSTKEY)\}/);
 });
-});
