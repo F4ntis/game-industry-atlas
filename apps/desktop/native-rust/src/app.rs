@@ -325,12 +325,58 @@ fn profile_target_label(target: &ProfileTarget) -> &str {
     }
 }
 
+fn same_profile_target(left: &ProfileTarget, right: &ProfileTarget) -> bool {
+    match (left, right) {
+        (
+            ProfileTarget::Game {
+                identifier: left, ..
+            },
+            ProfileTarget::Game {
+                identifier: right, ..
+            },
+        ) => left.trim().eq_ignore_ascii_case(right.trim()),
+        (
+            ProfileTarget::Organization {
+                identifier: left, ..
+            },
+            ProfileTarget::Organization {
+                identifier: right, ..
+            },
+        )
+        | (
+            ProfileTarget::Organization {
+                identifier: left, ..
+            },
+            ProfileTarget::OrganizationAny {
+                identifier: right, ..
+            },
+        )
+        | (
+            ProfileTarget::OrganizationAny {
+                identifier: left, ..
+            },
+            ProfileTarget::Organization {
+                identifier: right, ..
+            },
+        )
+        | (
+            ProfileTarget::OrganizationAny {
+                identifier: left, ..
+            },
+            ProfileTarget::OrganizationAny {
+                identifier: right, ..
+            },
+        ) => left.trim().eq_ignore_ascii_case(right.trim()),
+        _ => false,
+    }
+}
+
 fn push_profile_history(
     history: &mut Vec<ProfileTarget>,
     current: &ProfileTarget,
     next: &ProfileTarget,
 ) {
-    if current == next {
+    if same_profile_target(current, next) {
         return;
     }
     if history.len() >= MAX_PROFILE_HISTORY {
@@ -1820,7 +1866,7 @@ impl AtlasApp {
     fn open_profile(&mut self, target: ProfileTarget, return_view: View) {
         if self.active_view == View::Profile {
             if let Some(current) = self.active_profile_target.as_ref() {
-                if current == &target {
+                if same_profile_target(current, &target) {
                     return;
                 }
                 push_profile_history(&mut self.profile_history, current, &target);
@@ -5665,9 +5711,19 @@ mod tests {
             label: "Publisher One".to_owned(),
             kind: OrganizationKind::Publisher,
         };
+        let organization = ProfileTarget::Organization {
+            identifier: "studio-one".to_owned(),
+            label: "Studio One".to_owned(),
+            kind: OrganizationKind::Developer,
+        };
+        let organization_link = ProfileTarget::OrganizationAny {
+            identifier: "STUDIO-ONE".to_owned(),
+            label: "Studio One from related record".to_owned(),
+        };
         let mut history = Vec::new();
 
         push_profile_history(&mut history, &game, &game);
+        push_profile_history(&mut history, &organization, &organization_link);
         assert!(history.is_empty());
 
         push_profile_history(&mut history, &game, &publisher);
@@ -5711,6 +5767,17 @@ mod tests {
         assert!(app.profile_history.is_empty());
 
         app.open_profile(organization.clone(), View::Games);
+        assert_eq!(app.active_profile_target, Some(organization.clone()));
+        assert_eq!(app.profile_history, vec![game.clone()]);
+
+        app.open_profile(
+            ProfileTarget::Organization {
+                identifier: "STUDIO-ONE".to_owned(),
+                label: "A different organization label".to_owned(),
+                kind: OrganizationKind::Publisher,
+            },
+            View::Games,
+        );
         assert_eq!(app.active_profile_target, Some(organization));
         assert_eq!(app.profile_history, vec![game.clone()]);
 
