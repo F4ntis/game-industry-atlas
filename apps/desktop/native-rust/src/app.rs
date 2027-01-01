@@ -5717,7 +5717,7 @@ mod tests {
         assert_eq!(profile_target_label(&history[0]), "Game 5");
         assert_eq!(
             history.last().map(profile_target_label),
-            Some("Game 23")
+            Some("Game 24")
         );
     }
 
