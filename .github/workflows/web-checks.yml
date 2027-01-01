@@ -46,6 +46,25 @@ jobs:
           npm run official-sites:test
           npm run web:test
           npm run unit-test --workspace @gia/database
+      - name: Prepare the same static artifact inputs used by GitHub Pages
+        env:
+          GIA_BUILD_ID: ${{ github.sha }}
+        run: |
+          mkdir -p site/assets
+          cp docs/product/assets/game-industry-atlas-logo.webp site/assets/logo.webp
+          touch site/.nojekyll
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path("site/service-worker.js")
+          source = path.read_text(encoding="utf-8")
+          token = "__GIA_BUILD_ID__"
+          build_id = os.environ["GIA_BUILD_ID"]
+          if source.count(token) != 1 or len(build_id) != 40:
+              raise SystemExit("Service-worker cache version could not be stamped safely.")
+          path.write_text(source.replace(token, build_id, 1), encoding="utf-8")
+          PY
       - name: Run static GitHub Pages browser tests
         run: npm run test:e2e --workspace @gia/web
       - name: Upload browser test report
