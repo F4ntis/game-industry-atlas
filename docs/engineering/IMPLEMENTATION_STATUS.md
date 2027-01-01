@@ -22,7 +22,7 @@
 - [x] Port SEC EDGAR financial research through the separate backend route, with asynchronous native lookup, ticker validation, annual facts and official SEC filing links.
 - [ ] Complete keyboard/accessibility, high-DPI, installer, upgrade and uninstall acceptance tests.
 - [ ] Add browser E2E coverage for the Pages shell and critical server-backed workflows.
-- [x] Add rendered egui_kittest interaction tests for games search submission, the missing-backend retry path, remote-HTTP settings rejection and the unconfigured connection check; live-backend retry, pagination, cancellation and manual Windows acceptance remain separate work.
+- [x] Add rendered egui_kittest interaction tests for games search submission using Tab/Enter, the missing-backend retry path, remote-HTTP settings rejection and the unconfigured connection check; live-backend retry, pagination, cancellation and manual Windows acceptance remain separate work.
 - [ ] Add desktop UI automation for navigation, retry states, cancellation and settings.
 - [ ] Measure startup, idle memory, CPU, interaction latency and installer size against the current Tauri build.
 - [ ] Cut over the production release only after feature parity and successful Windows acceptance.
