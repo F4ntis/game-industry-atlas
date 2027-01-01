@@ -155,6 +155,12 @@ export async function syncGitHubUser(
   const avatarUrl = normalizeAvatar(profile.avatarUrl);
 
   return withTransaction(async (client) => {
+    // Bootstrap and all administrator role/status changes share the same lock,
+    // acquired before touching the user row to keep lock ordering consistent.
+    if (bootstrapAdministrator) {
+      await lockActiveAdministratorAssignments(client);
+    }
+
     const result = await client.query<{
       id: string; github_user_id: string; github_login: string; account_status: AppAccountStatus;
       created: boolean; previous_status: AppAccountStatus;
@@ -189,11 +195,14 @@ export async function syncGitHubUser(
       };
     }
 
-    if (bootstrapAdministrator) {
+    let finalStatus = user.account_status;
+    if (bootstrapAdministrator && await activeAdministratorCount(client) === 0) {
       await client.query(
         "UPDATE gia.app_users SET account_status = 'active', updated_at = now() WHERE id = $1::uuid AND account_status = 'pending'",
         [user.id],
       );
+      finalStatus = "active";
+
       const existing = await client.query(
         "SELECT id FROM gia.app_user_roles WHERE user_id = $1::uuid AND role_key = 'administrator' AND revoked_at IS NULL",
         [user.id],
@@ -203,19 +212,18 @@ export async function syncGitHubUser(
           "INSERT INTO gia.app_user_roles (user_id, role_key, granted_by_user_id) VALUES ($1::uuid, 'administrator', NULL)",
           [user.id],
         );
-        await appendRoleEvent(client, {
-          targetUserId: user.id,
-          actorUserId: null,
-          action: "bootstrap_administrator",
-          roleKey: "administrator",
-          previousStatus: user.account_status,
-          nextStatus: "active",
-          rationale: "Initial administrator assigned from the server-side GitHub numeric-ID bootstrap allowlist.",
-        });
       }
-    }
 
-    const finalStatus = bootstrapAdministrator && user.account_status === "pending" ? "active" : user.account_status;
+      await appendRoleEvent(client, {
+        targetUserId: user.id,
+        actorUserId: null,
+        action: "bootstrap_administrator",
+        roleKey: "administrator",
+        previousStatus: user.account_status,
+        nextStatus: "active",
+        rationale: "First active administrator activated under the server-side GitHub numeric-ID bootstrap allowlist; bootstrap is disabled once an active administrator exists.",
+      });
+    }
     return {
       id: user.id,
       githubUserId: user.github_user_id,
@@ -314,6 +322,13 @@ export async function listAppUsers(
 }
 
 async function lockActiveAdministratorAssignments(client: PoolClient) {
+  const administratorRole = await client.query(
+    "SELECT role_key FROM gia.app_roles WHERE role_key = 'administrator' FOR UPDATE",
+  );
+  if (administratorRole.rowCount !== 1) {
+    fail("administrator_role_missing", "The administrator role catalog entry is missing.");
+  }
+
   await client.query(
     "SELECT assignment.id FROM gia.app_user_roles assignment " +
     "JOIN gia.app_users user_record ON user_record.id = assignment.user_id " +
