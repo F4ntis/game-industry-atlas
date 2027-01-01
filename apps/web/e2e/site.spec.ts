@@ -48,6 +48,9 @@ test("loads the overview, identifies preview data and degrades cleanly without M
 
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Industry overview" })).toBeVisible();
+  const projectLogo = page.locator("#sidebar .brand img");
+  await expect(projectLogo).toBeVisible();
+  await expect(projectLogo).toHaveJSProperty("naturalWidth", 128);
   await expect(page.getByText("Static preview · no published timestamp")).toBeVisible();
   await expect(page.getByText("No live API")).toBeVisible();
   await expect(page.locator("#overview-map-error"))
