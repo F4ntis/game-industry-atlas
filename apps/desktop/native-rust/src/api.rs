@@ -1049,10 +1049,15 @@ mod tests {
                     .read(&mut buffer)
                     .expect("the client request headers should be readable");
                 if read == 0 {
-                    panic!("the client closed the connection before completing its request headers");
+                    panic!(
+                        "the client closed the connection before completing its request headers"
+                    );
                 }
                 request_headers.extend_from_slice(&buffer[..read]);
-                if request_headers.windows(4).any(|window| window == b"\r\n\r\n") {
+                if request_headers
+                    .windows(4)
+                    .any(|window| window == b"\r\n\r\n")
+                {
                     break;
                 }
                 assert!(
