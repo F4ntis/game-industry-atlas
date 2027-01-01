@@ -180,7 +180,7 @@ fn financial_observations_csv(records: &[FinancialObservationItem]) -> String {
         "source_url",
     ];
     let mut csv = String::from("\u{feff}");
-    csv.push_str(&csv_line(headers));
+    csv.push_str(&headers.join(","));
     csv.push_str("\r\n");
 
     for item in records {
@@ -228,7 +228,7 @@ fn market_securities_csv(records: &[MarketSecurityItem]) -> String {
         "observation_source_url",
     ];
     let mut csv = String::from("\u{feff}");
-    csv.push_str(&csv_line(headers));
+    csv.push_str(&headers.join(","));
     csv.push_str("\r\n");
 
     for item in records {
