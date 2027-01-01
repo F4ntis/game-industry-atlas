@@ -123,6 +123,40 @@ test("module search supports keyboard navigation and Escape dismissal", async ({
   await expect(page.locator("#search-results")).not.toHaveClass(/is-open/);
 });
 
+test("global search finds published records and opens the filtered directory", async ({ page }) => {
+  await page.route("**/data/snapshot.json", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(previewSnapshot({
+        organizations: [{
+          id: "org-alpha",
+          displayName: "Alpha Studio",
+          roles: ["developer"],
+          countryName: "Poland",
+          cityName: "Krakow",
+          operatingStatus: "active",
+          lastVerifiedAt: "2026-12-31",
+        }],
+      })),
+    }),
+  );
+
+  await page.goto("/");
+  const search = page.getByRole("searchbox", { name: "Search atlas modules" });
+  await search.fill("Alpha Studio");
+
+  const result = page.getByRole("option").filter({ hasText: "Alpha Studio" });
+  await expect(result).toHaveCount(1);
+  await expect(result).toContainText("DEV");
+  await result.click();
+
+  await expect(page).toHaveURL(/#\/developers\?q=Alpha\+Studio$/);
+  await expect(page.locator(".page-title")).toHaveText("Developers");
+  await expect(page.locator(".data-table tbody tr")).toHaveCount(1);
+  await expect(page.locator(".data-table tbody td").first()).toHaveText("Alpha Studio");
+});
+
 test("mobile navigation opens, closes after route selection and has no horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
