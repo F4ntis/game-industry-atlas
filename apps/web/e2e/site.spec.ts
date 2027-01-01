@@ -346,6 +346,28 @@ test("the app shell and last known-good snapshot remain usable after the browser
 
   await page.reload();
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+
+  const precache = await page.evaluate(async () => {
+    const cacheName = (await caches.keys()).find((name) => name.startsWith("gia-pages-"));
+    if (!cacheName) return { found: false };
+    const cache = await caches.open(cacheName);
+    const paths = (await cache.keys()).map((request) => new URL(request.url).pathname);
+    return {
+      found: true,
+      complete: paths.some((path) => path.endsWith("/__gia_precache_complete__")),
+      logo: paths.some((path) => path.endsWith("/assets/logo.webp")),
+      snapshot: paths.some((path) => path.endsWith("/data/snapshot.json")),
+      index: paths.some((path) => path.endsWith("/index.html")),
+    };
+  });
+  expect(precache).toEqual({
+    found: true,
+    complete: true,
+    logo: true,
+    snapshot: true,
+    index: true,
+  });
+
   await context.setOffline(true);
   await page.reload({ waitUntil: "domcontentloaded" });
 
