@@ -192,9 +192,9 @@ try {
 
   const sourceId = await insertId(
     "INSERT INTO gia.data_sources (source_key, display_name, source_category, access_model, " +
-    "redistribution_status, raw_retention_mode, license_name, license_url) " +
+    "redistribution_status, raw_retention_mode, license_name, license_url, attribution_required, attribution_text) " +
     "VALUES ('ci-smoke-test', 'CI Synthetic Source', 'manual', 'manual_review', 'allowed', 'none', " +
-    "'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/') RETURNING id",
+    "'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/', true, 'CI synthetic source attribution') RETURNING id",
   );
 
   const evidenceId = await insertId(
@@ -2168,6 +2168,7 @@ try {
   assert.equal(organizationProfile.parentOrganization?.name, "Synthetic Parent Organization");
   assert.equal(organizationProfile.parentOrganization?.source.sourceName, "CI Synthetic Source");
   assert.equal(organizationProfile.parentOrganization?.source.evidenceUrl, "https://example.invalid/synthetic-source");
+  assert.equal(organizationProfile.parentOrganization?.source.attributionText, "CI synthetic source attribution");
 
   const genericParentProfile = await getOrganizationProfile("synthetic-parent-organization", undefined, client);
   assert.ok(genericParentProfile, "General organization lookup must resolve a linked organization without a directory role");

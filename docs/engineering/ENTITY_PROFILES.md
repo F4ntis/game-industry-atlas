@@ -34,7 +34,7 @@ The page keeps release date precision and statuses. It does not derive dates fro
 
 ## Evidence presentation
 
-Displayed relations and classifications include a link to the source evidence used by the query, including parent-organization links. Parent pointers without approved field evidence and allowed evidence/source redistribution rights are omitted. These are source links, not a claim that the source itself was independently verified beyond the stored evidence and rights checks. The UI distinguishes missing data from evidence-backed data and does not fill unavailable fields with estimates.
+Displayed relations and classifications include a link to the source evidence used by the query, including parent-organization links. When a source requires attribution, its stored attribution text is displayed alongside the link. Parent pointers without approved field evidence and allowed evidence/source redistribution rights are omitted. These are source links, not a claim that the source itself was independently verified beyond the stored evidence and rights checks. The UI distinguishes missing data from evidence-backed data and does not fill unavailable fields with estimates.
 
 ## Validation
 

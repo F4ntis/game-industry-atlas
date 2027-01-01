@@ -621,6 +621,17 @@ fn render_profile_source(ui: &mut Ui, source: &ProfileSource) {
             );
         }
     });
+    if let Some(attribution) = source
+        .attribution_text
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
+        ui.label(
+            RichText::new(format!("Attribution: {attribution}"))
+                .size(10.0)
+                .color(MUTED),
+        );
+    }
 }
 
 fn render_external_website(ui: &mut Ui, label: &str, raw: &str) {

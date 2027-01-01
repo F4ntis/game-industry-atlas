@@ -39,6 +39,7 @@ function timestamp(value: Date | null): string | null {
 export type ProfileSource = {
   sourceName: string;
   evidenceUrl: string;
+  attributionText?: string | null;
 };
 
 export type OrganizationPublicLocation = {
@@ -305,6 +306,7 @@ export async function getOrganizationProfile(
     parent_slug: string | null;
     parent_source_name: string | null;
     parent_evidence_url: string | null;
+    parent_attribution_text: string | null;
     roles: string[];
     last_verified_at: Date | null;
   }>(
@@ -342,6 +344,7 @@ export async function getOrganizationProfile(
     "country.name_en AS jurisdiction_country, parent.id AS parent_id, parent.display_name AS parent_name, " +
     "parent.canonical_slug AS parent_slug, parent_evidence.source_name AS parent_source_name, " +
     "parent_evidence.evidence_url AS parent_evidence_url, " +
+    "parent_evidence.attribution_text AS parent_attribution_text, " +
     "ARRAY(SELECT organization_role.role FROM gia.organization_roles organization_role " +
     "  WHERE organization_role.organization_unit_id = organization.id ORDER BY organization_role.role) AS roles, " +
     "(SELECT max(field.reviewed_at) FROM gia.field_evidence field " +
@@ -354,7 +357,7 @@ export async function getOrganizationProfile(
     "LEFT JOIN gia.legal_entities legal ON legal.id = organization.legal_entity_id " +
     "LEFT JOIN gia.countries country ON country.iso_alpha2 = legal.jurisdiction_country_code " +
     "LEFT JOIN LATERAL ( " +
-    "  SELECT source.display_name AS source_name, evidence.evidence_url " +
+    "  SELECT source.display_name AS source_name, evidence.evidence_url, source.attribution_text " +
     "  FROM gia.field_evidence field " +
     "  JOIN gia.evidence_records evidence ON evidence.id = field.evidence_record_id " +
     "  JOIN gia.data_sources source ON source.id = evidence.source_id " +
@@ -403,6 +406,7 @@ export async function getOrganizationProfile(
           source: {
             sourceName: row.parent_source_name ?? "Source",
             evidenceUrl: safeUrl(row.parent_evidence_url) ?? row.parent_evidence_url,
+            attributionText: row.parent_attribution_text,
           },
         }
       : null,

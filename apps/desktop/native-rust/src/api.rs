@@ -185,6 +185,8 @@ pub struct ProfileEnvelope<T> {
 pub struct ProfileSource {
     pub source_name: String,
     pub evidence_url: String,
+    #[serde(default)]
+    pub attribution_text: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
