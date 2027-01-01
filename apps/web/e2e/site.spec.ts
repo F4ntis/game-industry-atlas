@@ -212,6 +212,68 @@ test("directory snapshot values are rendered as text and cannot inject HTML", as
   )).toBe(false);
 });
 
+test("directory sorting and CSV export work with formula-safe cell values", async ({ page }) => {
+  const formulaCell = '=HYPERLINK("https://example.test","open")';
+  await page.route("**/data/snapshot.json", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(previewSnapshot({
+        organizations: [
+          {
+            id: "org-zeta",
+            displayName: formulaCell,
+            roles: ["developer"],
+            countryName: "Poland",
+            cityName: "Warsaw",
+            operatingStatus: "active",
+            lastVerifiedAt: "2026-12-31",
+          },
+          {
+            id: "org-alpha",
+            displayName: "Alpha Studio",
+            roles: ["developer"],
+            countryName: "Poland",
+            cityName: "Krakow",
+            operatingStatus: "active",
+            lastVerifiedAt: "2026-12-30",
+          },
+        ],
+      })),
+    }),
+  );
+
+  await page.goto("/#/developers");
+  const table = page.locator(".data-table");
+  await expect(table.locator("tbody tr")).toHaveCount(2);
+
+  const sortByName = page.getByRole("button", { name: "Sort by Studio / organization" });
+  await sortByName.click();
+  await expect(table.locator("thead th").first()).toHaveAttribute("aria-sort", "ascending");
+  await expect(table.locator("tbody tr").first().locator("td").first()).toHaveText("Alpha Studio");
+
+  await sortByName.click();
+  await expect(table.locator("thead th").first()).toHaveAttribute("aria-sort", "descending");
+  await expect(table.locator("tbody tr").first().locator("td").first()).toHaveText(formulaCell);
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Export CSV" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("game-industry-atlas-developers.csv");
+
+  const stream = await download.createReadStream();
+  if (!stream) throw new Error("The browser did not provide the CSV download stream.");
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  const csv = Buffer.concat(chunks).toString("utf8");
+
+  expect(csv.startsWith("\uFEFF")).toBe(true);
+  expect(csv).toContain("'=HYPERLINK(");
+  expect(csv).toContain('""https://example.test""');
+  expect(csv).toContain('"Alpha Studio"');
+});
+
 test("published snapshots older than 90 minutes are visibly marked stale", async ({ page }) => {
   const staleTimestamp = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
   await page.route("**/data/snapshot.json", (route) =>
