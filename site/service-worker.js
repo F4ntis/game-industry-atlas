@@ -31,6 +31,10 @@ function scopedUrl(path) {
   return new URL(path, self.registration.scope).href;
 }
 
+function isPublicAppShellRequest(url) {
+  return APP_SHELL.some((path) => scopedUrl(path) === url.href);
+}
+
 function isSnapshotRequest(request) {
   try {
     const value = typeof request === "string" ? request : request.url;
@@ -260,10 +264,14 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
 
   const isNavigation = request.mode === "navigate";
+  const isAppShellAsset = isPublicAppShellRequest(url);
 
-  // Public same-origin document navigations use credentials="include" by browser design.
-  // Cache only that static Pages shell; all other credentialed requests remain network-only.
-  if (url.pathname.includes("/api/") || (request.credentials === "include" && !isNavigation)) return;
+  // Browser navigations and public app-shell assets may use credentials="include" by default.
+  // Only these explicitly static Pages resources are cacheable; other credentialed requests remain network-only.
+  if (
+    url.pathname.includes("/api/") ||
+    (request.credentials === "include" && !isNavigation && !isAppShellAsset)
+  ) return;
 
   if (
     url.pathname.endsWith("/data/snapshot.json") ||
