@@ -44,8 +44,9 @@ test("authentication provider failures return a sanitized no-store 503", async (
     },
   );
 
+  const payloadResponse = failure.clone();
   await expectFailure(failure, 503, "authentication_unavailable");
-  const payload = await failure.json();
+  const payload = await payloadResponse.json();
   assert.equal(JSON.stringify(payload).includes("private database hostname"), false);
   assert.equal(JSON.stringify(payload).includes("session secret"), false);
   assert.equal(originCheckCalled, false);
