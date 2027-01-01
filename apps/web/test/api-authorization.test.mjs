@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getApiAuthorizationFailure } from "../lib/api-authorization.ts";
+import {
+  authorizeApiSession,
+  getApiAuthorizationFailure,
+} from "../lib/api-authorization.ts";
 
 const activeSubmitter = {
   user: {
@@ -18,6 +21,7 @@ async function expectFailure(result, status, code) {
   assert.deepEqual(await result.json(), {
     error: code,
     message: {
+      authentication_unavailable: "Authentication is temporarily unavailable. Please try again.",
       authentication_required: "Sign in with an authorized GitHub account to continue.",
       account_not_active: "This account is awaiting administrator access or has been suspended.",
       origin_not_allowed: "Cross-origin actions are not allowed.",
@@ -25,6 +29,27 @@ async function expectFailure(result, status, code) {
     }[code],
   });
 }
+
+test("authentication provider failures return a sanitized no-store 503", async () => {
+  let originCheckCalled = false;
+  const failure = await authorizeApiSession(
+    async () => {
+      throw new Error("private database hostname and session secret");
+    },
+    "read_review_queues",
+    true,
+    () => {
+      originCheckCalled = true;
+      return false;
+    },
+  );
+
+  await expectFailure(failure, 503, "authentication_unavailable");
+  const payload = await failure.json();
+  assert.equal(JSON.stringify(payload).includes("private database hostname"), false);
+  assert.equal(JSON.stringify(payload).includes("session secret"), false);
+  assert.equal(originCheckCalled, false);
+});
 
 test("unauthenticated requests fail with 401 before checking mutation origin", async () => {
   let originCheckCalled = false;
