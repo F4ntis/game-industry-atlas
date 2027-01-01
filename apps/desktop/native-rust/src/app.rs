@@ -4860,9 +4860,9 @@ impl eframe::App for AtlasApp {
 #[cfg(test)]
 mod tests {
     use super::{
-        AtlasApp, FinancialSection, View, csv_cell, format_financial_observation_value,
-        is_search_debounce_ready, safe_external_url, safe_gg_deals_url, safe_sec_url,
-        search_repaint_delay,
+        AtlasApp, FinancialSection, View, csv_cell, financial_observations_csv,
+        format_financial_observation_value, is_search_debounce_ready, market_securities_csv,
+        safe_external_url, safe_gg_deals_url, safe_sec_url, search_repaint_delay,
     };
     use crate::api::{FinancialObservationItem, MarketSecurityItem};
     use crate::config::AppConfig;
