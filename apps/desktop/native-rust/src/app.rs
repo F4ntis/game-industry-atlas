@@ -3291,6 +3291,7 @@ impl AtlasApp {
                         ui.label(RichText::new(format!("/{slug}")).size(10.0).color(MUTED));
                     }
                 });
+                render_profile_source(ui, &parent.source);
             }
             if profile.legal_name.is_some()
                 || profile.legal_entity_type.is_some()
