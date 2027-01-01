@@ -1803,6 +1803,15 @@ try {
   const bootstrapAccess = await getGitHubUserAccess("9000000018", client);
   assert.deepEqual(bootstrapAccess?.roles, ["administrator"]);
 
+  // A second allowlisted ID must not become an administrator after the first exists.
+  const secondBootstrapAttempt = await syncGitHubUser({
+    githubUserId: "9000000020",
+    githubLogin: "ci-gia-second-bootstrap",
+    displayName: "CI GIA Second Bootstrap",
+  }, true, client);
+  assert.equal(secondBootstrapAttempt.accountStatus, "pending");
+  assert.deepEqual((await getGitHubUserAccess("9000000020", client))?.roles, []);
+
   const pendingAccount = await syncGitHubUser({
     githubUserId: "9000000019",
     githubLogin: "ci-gia-reviewer",
@@ -1890,6 +1899,51 @@ try {
     "User-role audit events must reject updates.",
   );
   await client.query("ROLLBACK TO SAVEPOINT app_user_role_audit_immutable");
+
+  // Keep the bootstrap ID allowlisted deliberately: after another administrator
+  // exists, repeated OAuth sign-in must never restore a revoked administrator role.
+  await setAppUserRole({
+    targetUserId: pendingAccount.id,
+    actorUserId: bootstrapAdmin.id,
+    roleKey: "administrator",
+    enabled: true,
+    rationale: "Create a second administrator for bootstrap-regrant regression coverage.",
+  }, client);
+  await setAppUserRole({
+    targetUserId: bootstrapAdmin.id,
+    actorUserId: pendingAccount.id,
+    roleKey: "administrator",
+    enabled: false,
+    rationale: "Revoke the original bootstrap administrator while another administrator remains active.",
+  }, client);
+
+  const repeatedBootstrapLogin = await syncGitHubUser({
+    githubUserId: "9000000018",
+    githubLogin: "ci-gia-admin",
+    displayName: "CI GIA Administrator",
+  }, true, client);
+  assert.equal(repeatedBootstrapLogin.accountStatus, "active");
+  assert.deepEqual(
+    (await getGitHubUserAccess("9000000018", client))?.roles,
+    [],
+    "An allowlisted account must not regain administrator after another active administrator exists.",
+  );
+  assert.deepEqual(
+    (await getGitHubUserAccess("9000000019", client))?.roles,
+    ["administrator", "publisher", "reviewer"],
+  );
+  const bootstrapEvents = await client.query(
+    "SELECT count(*)::int AS total FROM gia.app_user_role_events " +
+    "WHERE target_user_id = $1::uuid AND action = 'bootstrap_administrator'",
+    [bootstrapAdmin.id],
+  );
+  assert.equal(bootstrapEvents.rows[0]?.total, 1, "Repeated sign-in must not create another bootstrap grant event.");
+  const secondaryBootstrapEvents = await client.query(
+    "SELECT count(*)::int AS total FROM gia.app_user_role_events " +
+    "WHERE target_user_id = $1::uuid AND action = 'bootstrap_administrator'",
+    [secondBootstrapAttempt.id],
+  );
+  assert.equal(secondaryBootstrapEvents.rows[0]?.total, 0, "A later allowlisted user must never receive a bootstrap grant.");
 
   const pendingNewsDraft = await createPendingNewsItemOnClient(client, {
     actorUserId: newsroomActorId,
