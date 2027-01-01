@@ -300,6 +300,7 @@ Health endpoint nie jest zamiennikiem monitoringu: odpowiada na ograniczone pyta
 | Static validation | Schematy snapshotu, referencje plików, dokumentacja, manifest | Skrypty istnieją; należy rozszerzać tylko o realne inwarianty |
 | Unit | Walidacja tickerów, URL, CSV, normalizacja, cache policy, limity | Część istnieje w Rust/Node; rozszerzać wraz z kodem |
 | Contract/API | Request/response statusy i schematy endpointów | Część testów SEC; brak pełnego OpenAPI/contract suite |
+| RBAC permission matrix | Każda rola dostaje wyłącznie jawnie przypisane uprawnienia; nieznana rola nie może podnieść uprawnień | Polityka wydzielona do czystego modułu; testy sprawdzają komplet 13 uprawnień dla pięciu ról, sumę ról i wartości sesji null/unknown/prototype-key | Implemented; najnowszy Web CI musi potwierdzić testy + typecheck |
 | DB integration | Migracje, indeksy, transakcje, rights gates, rollback | PostGIS smoke suite istnieje; utrzymywać na każdej zmianie DB |
 | Browser E2E — statyczny workspace Pages | Zaobserwowanie rzeczywistego DOM, routingu hash, search, mobile nav, filtrów URL, pustych danych i awarii CDN | Dodano Playwright 1.66.1 + Chromium suite (18 modułów, overview, about, generated logo, search/keyboard, skip link, reduced motion, mobile overflow, filters, sortowanie, real CSV download i formula injection, invalid snapshot, table XSS, stale timestamp, unknown routes i offline Service Worker); workflow web-checks instaluje przeglądarkę i archiwizuje report przy failure | Implemented; najnowszy commit musi przejść Chromium CI; backend login/roles, API profile i real map tile interactions pozostają poza statycznym E2E |
 | Desktop UI E2E | Nawigacja, request cancellation, save/import, settings | Testy jednostkowe Rust; UI/E2E do dodania |
@@ -548,5 +549,5 @@ Szczegółowy kontrakt 18 modułów, mapowanie do read-modeli, bramki rights/att
 3. **P1 — real-browser snapshot reader:** dodać stream abort test dla 10 MiB, malformed UTF-8, network failure i LKG fallback w Chromium.
 4. **P1 — dostępność:** axe/WCAG scan, screen reader, focus order, contrast i przegląd ręczny na 200% zoom oraz mobile. Podstawowe skip-link i reduced-motion są już pokryte w Chromium.
 5. **P1 — eksport statycznych danych:** dopiero po zamknięciu praw, atrybucji, schema v2, LKG endpointu i testów wszystkich 18 modułów.
-6. **P1 — API/authz i worker:** pełne contract tests, rights regression, retry/idempotency oraz testy uprawnień użytkowników.
+6. **P1 — API/authz i worker:** pełne contract tests, rights regression, retry/idempotency, guard tests dla 401/403/CSRF i integration tests zmian ról w PostgreSQL. Sama macierz RBAC jest już testowana jednostkowo.
 7. **Cutover:** oddzielny release tylko po akceptacji maintainerów; Tauri pozostaje rollbackiem do czasu zaakceptowania natywnego klienta.
