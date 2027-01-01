@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Enabled the native eframe AccessKit accessibility tree, linked visible labels to text inputs, filters, market selection and game-selection checkboxes, and added an egui_kittest regression test for accessible widget names across all native screens.
 - Extracted the server-side application role/permission matrix into a pure module and added regression tests for all five roles, the union of multiple role assignments and fail-closed malformed/unknown roles.
 - Made the GitHub-ID bootstrap administrator grant one-time: it is allowed only when no active administrator exists, shares a row lock with administrator role/status changes, and cannot restore a revoked administrator role on a later OAuth login.
 - Expanded PostgreSQL smoke coverage for a second allowlisted account and repeated sign-in after the original bootstrap administrator is revoked.
