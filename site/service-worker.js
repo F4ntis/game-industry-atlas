@@ -259,18 +259,21 @@ self.addEventListener("fetch", (event) => {
   const scope = new URL(self.registration.scope);
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
 
-  // API/auth responses are network-only. Never cache credentialed or cross-origin content.
-  if (url.pathname.includes("/api/") || request.credentials === "include") return;
+  const isNavigation = request.mode === "navigate";
+
+  // Public same-origin document navigations use credentials="include" by browser design.
+  // Cache only that static Pages shell; all other credentialed requests remain network-only.
+  if (url.pathname.includes("/api/") || (request.credentials === "include" && !isNavigation)) return;
 
   if (
     url.pathname.endsWith("/data/snapshot.json") ||
-    request.mode === "navigate" ||
+    isNavigation ||
     request.destination === "script" ||
     request.destination === "style"
   ) {
     event.respondWith(networkFirst(
       request,
-      request.mode === "navigate" ? "./index.html" : null
+      isNavigation ? "./index.html" : null
     ));
     return;
   }
