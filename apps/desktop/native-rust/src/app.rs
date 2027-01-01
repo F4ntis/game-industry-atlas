@@ -5395,6 +5395,7 @@ mod tests {
         ProviderHealth, ProviderStatus,
     };
     use crate::config::AppConfig;
+    use eframe::egui::accesskit::Role;
     use egui_kittest::{Harness, kittest::Queryable};
     use std::time::{Duration, Instant};
 
@@ -5827,6 +5828,104 @@ mod tests {
         assert_eq!(app.active_view, View::Games);
         assert!(app.active_profile_target.is_none());
         assert!(app.profile_history.is_empty());
+    }
+
+    #[test]
+    fn rendered_games_search_submits_trimmed_query_without_backend() {
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+        // Match the native app's documented minimum viewport so the search controls remain clickable.
+        harness.set_size(eframe::egui::vec2(1120.0, 720.0));
+        {
+            let app = harness.state_mut();
+            app.active_view = View::Games;
+            app.games_query_draft = "  Stellar Frontier  ".to_owned();
+        }
+
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::Button, "Search")
+            .click();
+        harness.run();
+
+        let app = harness.state_mut();
+        assert_eq!(app.games_query, "Stellar Frontier");
+        assert_eq!(app.games_query_draft, "Stellar Frontier");
+        assert_eq!(
+            app.games_error.as_deref(),
+            Some("Configure the GIA backend to load the live games catalogue.")
+        );
+        assert!(!app.games_loading);
+        assert!(app.games_search_due.is_none());
+    }
+
+    #[test]
+    fn rendered_games_retry_action_recovers_to_missing_backend_guidance() {
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+        {
+            let app = harness.state_mut();
+            app.active_view = View::Games;
+            app.games_error = Some("The previous network request timed out.".to_owned());
+        }
+
+        harness.run();
+        harness.get_by_label("Retry request").click();
+        harness.run();
+
+        let app = harness.state_mut();
+        assert_eq!(
+            app.games_error.as_deref(),
+            Some("Configure the GIA backend to load the live games catalogue.")
+        );
+        assert!(!app.games_loading);
+        assert!(app.games_abort.is_none());
+    }
+
+    #[test]
+    fn rendered_settings_reject_remote_http_without_changing_backend_config() {
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+        {
+            let app = harness.state_mut();
+            app.active_view = View::Settings;
+            app.backend_draft = "http://example.org".to_owned();
+        }
+
+        harness.run();
+        harness.get_by_label("Save address").click();
+        harness.run();
+
+        let app = harness.state_mut();
+        assert!(app.config.backend_url.is_empty());
+        assert!(app.api_client.is_none());
+        assert_eq!(
+            app.error.as_deref(),
+            Some("Use HTTPS for remote backends. HTTP is allowed only for localhost.")
+        );
+        assert!(app.notice.is_none());
+    }
+
+    #[test]
+    fn rendered_settings_test_connection_explains_unconfigured_backend() {
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+        harness.state_mut().active_view = View::Settings;
+
+        harness.run();
+        harness.get_by_label("Test connection").click();
+        harness.run();
+
+        let app = harness.state_mut();
+        let expected = "Configure a valid backend address before testing the connection.";
+        assert_eq!(app.health_error.as_deref(), Some(expected));
+        assert_eq!(app.error.as_deref(), Some(expected));
+        assert!(!app.checking);
+        assert!(app.health_abort.is_none());
     }
 
     #[test]
