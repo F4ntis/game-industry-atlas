@@ -442,50 +442,52 @@ fn diagnostic_error_code(error: Option<&str>) -> &'static str {
     }
 }
 
-fn connection_diagnostics_report(
-    backend_url: &str,
+struct ConnectionDiagnosticsSnapshot<'a> {
+    backend_url: &'a str,
     runtime_available: bool,
     checking: bool,
-    health: Option<&HealthResponse>,
+    health: Option<&'a HealthResponse>,
     latency_ms: Option<u64>,
     checked_at_unix_seconds: Option<u64>,
-    error: Option<&str>,
+    error: Option<&'a str>,
     captured_at_unix_seconds: u64,
-) -> String {
+}
+
+fn connection_diagnostics_report(snapshot: &ConnectionDiagnosticsSnapshot<'_>) -> String {
     let backend_origin =
-        safe_diagnostic_backend_origin(backend_url).unwrap_or_else(|| "not_configured".to_owned());
-    let api_status = if checking {
+        safe_diagnostic_backend_origin(snapshot.backend_url).unwrap_or_else(|| "not_configured".to_owned());
+    let api_status = if snapshot.checking {
         "checking"
     } else {
-        match health.map(|response| response.status.as_str()) {
+        match snapshot.health.map(|response| response.status.as_str()) {
             Some("ok") => "online",
             Some("degraded") => "degraded",
             Some(_) => "responded_unknown",
-            None if error.is_some() => "offline",
+            None if snapshot.error.is_some() => "offline",
             None => "not_checked",
         }
     };
-    let database_status = health
+    let database_status = snapshot.health
         .map(|response| safe_diagnostic_version(Some(&response.database.status)))
         .unwrap_or_else(|| "unknown".to_owned());
     let postgresql_version =
-        health.and_then(|response| response.database.postgres_version.as_deref());
-    let postgis_version = health.and_then(|response| response.database.postgis_version.as_deref());
-    let gg_deals_configured = health.is_some_and(|response| response.providers.gg_deals.configured);
+        snapshot.health.and_then(|response| response.database.postgres_version.as_deref());
+    let postgis_version = snapshot.health.and_then(|response| response.database.postgis_version.as_deref());
+    let gg_deals_configured = snapshot.health.is_some_and(|response| response.providers.gg_deals.configured);
     let sec_edgar_configured =
-        health.is_some_and(|response| response.providers.sec_edgar.configured);
-    let latency = latency_ms
+        snapshot.health.is_some_and(|response| response.providers.sec_edgar.configured);
+    let latency = snapshot.latency_ms
         .map(|value| format!("{value} ms"))
         .unwrap_or_else(|| "unavailable".to_owned());
-    let checked_at = checked_at_unix_seconds
+    let checked_at = snapshot.checked_at_unix_seconds
         .map(format_utc_timestamp)
         .unwrap_or_else(|| "not_checked".to_owned());
 
     format!(
         "GAME INDUSTRY ATLAS — CONNECTION DIAGNOSTICS\n         Captured at UTC: {}\n         Backend origin: {}\n         Client runtime: {}\n         API status: {}\n         Last health-check latency: {}\n         Last health-check time (UTC): {}\n         Database status: {}\n         PostgreSQL version: {}\n         PostGIS version: {}\n         GG.deals provider configured: {}\n         SEC EDGAR provider configured: {}\n         Last error category: {}\n         Sensitive credentials, URL paths and query parameters are excluded.\n",
-        format_utc_timestamp(captured_at_unix_seconds),
+        format_utc_timestamp(snapshot.captured_at_unix_seconds),
         backend_origin,
-        if runtime_available {
+        if snapshot.runtime_available {
             "available"
         } else {
             "unavailable"
@@ -498,7 +500,7 @@ fn connection_diagnostics_report(
         safe_diagnostic_version(postgis_version),
         if gg_deals_configured { "yes" } else { "no" },
         if sec_edgar_configured { "yes" } else { "no" },
-        diagnostic_error_code(error),
+        diagnostic_error_code(snapshot.error),
     )
 }
 
@@ -4893,19 +4895,20 @@ impl AtlasApp {
         }
 
         ui.add_space(16.0);
-        let diagnostics_report = connection_diagnostics_report(
-            &self.config.backend_url,
-            self.runtime.is_some(),
-            self.checking,
-            self.health.as_ref(),
-            self.health_latency_ms,
-            self.health_checked_at_unix_seconds,
-            self.health_error.as_deref(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs(),
-        );
+        let diagnostics_report =
+            connection_diagnostics_report(&ConnectionDiagnosticsSnapshot {
+                backend_url: &self.config.backend_url,
+                runtime_available: self.runtime.is_some(),
+                checking: self.checking,
+                health: self.health.as_ref(),
+                latency_ms: self.health_latency_ms,
+                checked_at_unix_seconds: self.health_checked_at_unix_seconds,
+                error: self.health_error.as_deref(),
+                captured_at_unix_seconds: SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs(),
+            });
         let mut copy_diagnostics = false;
         Self::section_card(ui, "Connection diagnostics", |ui| {
             let (status, color) = self.connection_label();
@@ -5109,7 +5112,8 @@ impl eframe::App for AtlasApp {
 #[cfg(test)]
 mod tests {
     use super::{
-        AtlasApp, FinancialSection, View, connection_diagnostics_report, csv_cell,
+        AtlasApp, ConnectionDiagnosticsSnapshot, FinancialSection, View,
+        connection_diagnostics_report, csv_cell,
         diagnostic_error_code, financial_observations_csv, format_financial_observation_value,
         format_utc_timestamp, is_search_debounce_ready, market_securities_csv,
         safe_diagnostic_backend_origin, safe_external_url, safe_gg_deals_url, safe_sec_url,
@@ -5380,16 +5384,17 @@ mod tests {
                 sec_edgar: ProviderStatus { configured: false },
             },
         };
-        let report = connection_diagnostics_report(
-            "https://diagnostic-user:super-secret@example.org:8443/private?token=hidden",
-            true,
-            false,
-            Some(&health),
-            Some(145),
-            Some(86_400),
-            Some("request failed with opaque secret data"),
-            172_800,
-        );
+        let report = connection_diagnostics_report(&ConnectionDiagnosticsSnapshot {
+            backend_url:
+                "https://diagnostic-user:super-secret@example.org:8443/private?token=hidden",
+            runtime_available: true,
+            checking: false,
+            health: Some(&health),
+            latency_ms: Some(145),
+            checked_at_unix_seconds: Some(86_400),
+            error: Some("request failed with opaque secret data"),
+            captured_at_unix_seconds: 172_800,
+        });
 
         assert!(report.contains("Backend origin: https://example.org:8443"));
         assert!(report.contains("Client runtime: available"));
