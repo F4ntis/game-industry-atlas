@@ -70,6 +70,8 @@ test("keyboard users can skip directly to the main content", async ({ page }) =>
 
   await page.keyboard.press("Enter");
   await expect(page.locator("#main")).toBeFocused();
+  await expect(page).not.toHaveURL(/#main$/);
+  await expect(page.locator(".page-title")).toHaveText("Industry overview");
 });
 
 test("reduced-motion preference disables non-essential interface animation", async ({ page }) => {
