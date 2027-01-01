@@ -334,7 +334,8 @@ fn push_profile_history(
         return;
     }
     if history.len() >= MAX_PROFILE_HISTORY {
-        history.remove(0);
+        history.rotate_left(1);
+        history.pop();
     }
     history.push(current.clone());
 }
@@ -348,7 +349,9 @@ fn organization_kind_for_credit_role(role: &str) -> Option<OrganizationKind> {
 }
 
 fn saved_record_kind_for_organization_roles(roles: &[String]) -> Option<SavedRecordKind> {
-    if roles.iter().any(|role| role.eq_ignore_ascii_case("developer")) {
+    if roles.iter().any(|role| {
+        role.eq_ignore_ascii_case("developer") || role.eq_ignore_ascii_case("co_developer")
+    }) {
         Some(SavedRecordKind::Developer)
     } else if roles.iter().any(|role| role.eq_ignore_ascii_case("publisher")) {
         Some(SavedRecordKind::Publisher)
