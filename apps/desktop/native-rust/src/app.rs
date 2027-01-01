@@ -5397,7 +5397,7 @@ mod tests {
     use crate::config::AppConfig;
     use egui_kittest::{
         Harness,
-        kittest::{NodeT, Queryable},
+        kittest::Queryable,
     };
     use std::time::{Duration, Instant};
 
