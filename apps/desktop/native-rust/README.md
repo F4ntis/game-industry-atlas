@@ -28,7 +28,8 @@ This is the native-Rust desktop migration target. It is developed next to the cu
 - Read-only financial research directories backed by the existing GIA financial API: source-backed financial observations and listed securities, with search, measurement/listing-status filters, pagination, source links and explicit feed-timing labels.
 - CSV export for the current page of financial observations and listed securities, with UTF-8 BOM, exact decimal strings, full source/methodology columns and spreadsheet-formula neutralization.
 - Read-only SEC EDGAR annual financial research for exact company tickers, including up to five periods per selected US-GAAP metric and official filing links.
-- Health diagnostics for PostgreSQL/PostGIS and server-side providers returned by the backend.
+- Health diagnostics for PostgreSQL/PostGIS and server-side providers returned by the backend, including measured response latency and UTC timestamp of the last check.
+- A one-click copyable support report with a redacted backend origin, stable error categories and no credentials, URL paths, query parameters or raw error payloads.
 
 Games, developers, publishers, evidence-backed profiles, device-local Saved records and the official-retail price comparison are migrated into the native client. SEC EDGAR research and the GIA financial-observation/listed-security directories are read-only; they do not write research facts into the canonical database or publish them to the static website. The app does not show demo records when the API is unavailable.
 
