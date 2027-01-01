@@ -9,6 +9,7 @@ const activeSubmitter = {
   user: {
     id: "app-user-1",
     githubUserId: "12345",
+    githubLogin: "gia-submitter",
     accountStatus: "active",
     roles: ["submitter"],
   },
@@ -74,6 +75,7 @@ test("incomplete GitHub identity fails closed with 401", async () => {
     { user: {} },
     { user: { id: "app-user-1" } },
     { user: { githubUserId: "12345" } },
+    { user: { id: "app-user-1", githubUserId: "12345" } },
     { user: { id: "", githubUserId: "12345" } },
     { user: { id: "app-user-1", githubUserId: "" } },
   ]) {
