@@ -5339,6 +5339,7 @@ mod tests {
         financial_observations_csv, format_financial_observation_value, format_utc_timestamp,
         is_search_debounce_ready, market_securities_csv, organization_kind_for_credit_role,
         profile_target_label, push_profile_history, safe_diagnostic_backend_origin,
+        MAX_PROFILE_HISTORY,
         safe_external_url, safe_gg_deals_url, safe_sec_url,
         saved_record_kind_for_organization_roles, search_repaint_delay,
     };
@@ -5702,19 +5703,21 @@ mod tests {
         assert_eq!(history, vec![game.clone()]);
         assert_eq!(profile_target_label(&history[0]), "Game One");
 
-        for index in 0..MAX_PROFILE_HISTORY {
+        let mut current = publisher.clone();
+        for index in 0..(MAX_PROFILE_HISTORY + 5) {
             let next = ProfileTarget::Game {
                 identifier: format!("game-{index}"),
                 label: format!("Game {index}"),
             };
-            push_profile_history(&mut history, &publisher, &next);
+            push_profile_history(&mut history, &current, &next);
+            current = next;
         }
 
         assert_eq!(history.len(), MAX_PROFILE_HISTORY);
-        assert_ne!(history.first(), Some(&game));
+        assert_eq!(profile_target_label(&history[0]), "Game 5");
         assert_eq!(
             history.last().map(profile_target_label),
-            Some("Publisher One")
+            Some("Game 23")
         );
     }
 
