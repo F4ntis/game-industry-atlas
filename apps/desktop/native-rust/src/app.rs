@@ -1572,8 +1572,7 @@ impl AtlasApp {
                 .find(|(value, _)| *value == selected_status.as_str())
                 .map(|(_, label)| *label)
                 .unwrap_or("All statuses");
-            let status_accessible_label =
-                ui.label(RichText::new("Status").size(10.0).color(MUTED));
+            let status_accessible_label = ui.label(RichText::new("Status").size(10.0).color(MUTED));
             let status_combo = egui::ComboBox::from_id_salt("gia_game_status_filter")
                 .selected_text(status_label)
                 .show_ui(ui, |ui| {
@@ -2946,8 +2945,7 @@ impl AtlasApp {
                 should_search = true;
             }
 
-            let market_accessible_label =
-                ui.label(RichText::new("Market").size(10.0).color(MUTED));
+            let market_accessible_label = ui.label(RichText::new("Market").size(10.0).color(MUTED));
             let market_combo = egui::ComboBox::from_id_salt("gia_price_region")
                 .selected_text(
                     PRICE_REGIONS
