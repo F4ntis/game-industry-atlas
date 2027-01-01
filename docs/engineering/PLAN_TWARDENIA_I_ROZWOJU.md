@@ -299,7 +299,7 @@ Health endpoint nie jest zamiennikiem monitoringu: odpowiada na ograniczone pyta
 | --- | --- | --- |
 | Static validation | Schematy snapshotu, referencje plików, dokumentacja, manifest | Skrypty istnieją; należy rozszerzać tylko o realne inwarianty |
 | Unit | Walidacja tickerów, URL, CSV, normalizacja, cache policy, limity | Część istnieje w Rust/Node; rozszerzać wraz z kodem |
-| Contract/API | Request/response statusy i schematy endpointów | Część testów SEC; brak pełnego OpenAPI/contract suite |
+| Contract/API | Request/response statusy i schematy endpointów | SEC tests + isolated API authorization guard tests (401, inactive 403, CSRF 403, permission 403, no-store, lazy origin check); pełny OpenAPI/contract suite nadal brak |
 | RBAC permission matrix | Każda rola dostaje wyłącznie jawnie przypisane uprawnienia; nieznana rola nie może podnieść uprawnień | Polityka wydzielona do czystego modułu; testy sprawdzają komplet 13 uprawnień dla pięciu ról, sumę ról i wartości sesji null/unknown/prototype-key | Implemented; najnowszy Web CI musi potwierdzić testy + typecheck |
 | DB integration | Migracje, indeksy, transakcje, rights gates, rollback | PostGIS smoke suite istnieje; utrzymywać na każdej zmianie DB |
 | Browser E2E — statyczny workspace Pages | Zaobserwowanie rzeczywistego DOM, routingu hash, search, mobile nav, filtrów URL, pustych danych i awarii CDN | Dodano Playwright 1.66.1 + Chromium suite (18 modułów, overview, about, generated logo, search/keyboard, skip link, reduced motion, mobile overflow, filters, sortowanie, real CSV download i formula injection, invalid snapshot, table XSS, stale timestamp, unknown routes i offline Service Worker); workflow web-checks instaluje przeglądarkę i archiwizuje report przy failure | Implemented; najnowszy commit musi przejść Chromium CI; backend login/roles, API profile i real map tile interactions pozostają poza statycznym E2E |
@@ -313,7 +313,7 @@ Health endpoint nie jest zamiennikiem monitoringu: odpowiada na ograniczone pyta
 | Snapshot freshness | Kontrakt przechowywał generatedAt, ale UI nie oznaczał starych danych ani timestampu z przyszłości | Loader zachowuje generatedAt tylko w trybie published; overview oznacza snapshot jako stale po 90 minutach, przyszły czas >5 min jako clock mismatch, a status przełącza się automatycznie po upływie progu | Implemented; testy granic czasu i walidator strony dodane; CI aktualnego SHA do potwierdzenia |
 | Install acceptance | Clean install, upgrade, downgrade policy, uninstall, retained user data | Brak testów Windows VM |
 | Load/performance | API throughput, DB pool, memory, CPU, first render, startup | Brak wartości bazowych i pomiarów porównawczych |
-| Security | Dependency scan, secret scan, authz regression, SSRF, XSS, CSRF | Trzeba włączyć/udokumentować jako release gate |
+| Security | Dependency scan, secret scan, authz regression, SSRF, XSS, CSRF | Authz guard now has unit regression tests for 401/403 order and no-store; request-origin exact Origin/Sec-Fetch-Site tests exist; dependency/secret scans, SSRF route audit and full integration of DB role changes remain release work |
 
 **Gating dla PR:**
 1. formatowanie, lint i typecheck;
@@ -549,5 +549,5 @@ Szczegółowy kontrakt 18 modułów, mapowanie do read-modeli, bramki rights/att
 3. **P1 — real-browser snapshot reader:** dodać stream abort test dla 10 MiB, malformed UTF-8, network failure i LKG fallback w Chromium.
 4. **P1 — dostępność:** axe/WCAG scan, screen reader, focus order, contrast i przegląd ręczny na 200% zoom oraz mobile. Podstawowe skip-link i reduced-motion są już pokryte w Chromium.
 5. **P1 — eksport statycznych danych:** dopiero po zamknięciu praw, atrybucji, schema v2, LKG endpointu i testów wszystkich 18 modułów.
-6. **P1 — API/authz i worker:** pełne contract tests, rights regression, retry/idempotency, guard tests dla 401/403/CSRF i integration tests zmian ról w PostgreSQL. Sama macierz RBAC jest już testowana jednostkowo.
+6. **P1 — API/authz i worker:** pełne OpenAPI/contract tests, rights regression, retry/idempotency i integration tests zmian ról w PostgreSQL. Czysta macierz RBAC i guard 401/403/CSRF są już testowane jednostkowo.
 7. **Cutover:** oddzielny release tylko po akceptacji maintainerów; Tauri pozostaje rollbackiem do czasu zaakceptowania natywnego klienta.
