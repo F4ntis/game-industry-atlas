@@ -230,6 +230,8 @@ pub struct OrganizationParent {
     pub id: String,
     pub name: String,
     pub slug: Option<String>,
+    #[serde(default)]
+    pub source: ProfileSource,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
