@@ -5383,7 +5383,7 @@ mod tests {
         ProviderHealth, ProviderStatus,
     };
     use crate::config::AppConfig;
-    use egui_kittest::{Harness, kittest::Queryable};
+    use egui_kittest::{Harness, kittest::{NodeT, Queryable}};
     use std::time::{Duration, Instant};
 
     #[test]
