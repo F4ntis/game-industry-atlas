@@ -156,7 +156,6 @@ fn csv_cell(value: &str) -> String {
     format!("\"{}\"", normalized.replace('"', "\"\""))
 }
 
-
 fn csv_line<'a>(cells: impl IntoIterator<Item = &'a str>) -> String {
     cells.into_iter().map(csv_cell).collect::<Vec<_>>().join(",")
 }
@@ -1133,7 +1132,6 @@ impl AtlasApp {
         drop(task);
     }
 
-
     fn start_financial_export(&mut self, csv: String, suggested_name: String) {
         if self.financial_export_loading {
             return;
@@ -1170,7 +1168,7 @@ impl AtlasApp {
                         .file_name()
                         .map(|name| name.to_string_lossy().into_owned())
                         .unwrap_or_else(|| "financial-data.csv".to_owned());
-                    match tokio::task::spawn_blocking(move || std::fs::write(path, csv)).await {
+                    match tokio::task::spawn_blocking(move || std::fs::write(path, csv.into_bytes())).await {
                         Ok(Ok(())) => Ok(Some(file_name)),
                         Ok(Err(error)) => Err(format!(
                             "The CSV file could not be written. Check the destination and permissions ({error})."
@@ -5009,7 +5007,6 @@ mod tests {
         assert_eq!(csv_cell("Line one\nLine two"), r#""Line one Line two""#);
     }
 
-
     #[test]
     fn financial_observation_csv_preserves_exact_values_and_source_fields() {
         let records = [FinancialObservationItem {
@@ -5033,7 +5030,7 @@ mod tests {
 
         let csv = financial_observations_csv(&records);
         assert!(csv.starts_with("\u{feff}id,entity_name,entity_kind,metric_key"));
-        assert!(csv.contains("\"' =HYPERLINK"));
+        assert!(csv.contains("\"'=HYPERLINK"));
         assert!(csv.contains("\"1234567.8900\""));
         assert!(csv.contains("\"Company filing; estimate.\""));
         assert!(csv.contains("\"https://example.org/report\""));
