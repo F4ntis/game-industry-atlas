@@ -5329,8 +5329,8 @@ mod tests {
         diagnostic_error_code, financial_observations_csv, format_financial_observation_value,
         format_utc_timestamp, is_search_debounce_ready, market_securities_csv,
         profile_target_label, push_profile_history, safe_diagnostic_backend_origin,
-        safe_external_url, safe_gg_deals_url, safe_sec_url, saved_record_kind_for_organization_roles,
-        search_repaint_delay,
+        safe_external_url, safe_gg_deals_url, safe_sec_url,
+        saved_record_kind_for_organization_roles, search_repaint_delay,
     };
     use crate::api::{
         DatabaseHealth, FinancialObservationItem, HealthResponse, MarketSecurityItem,
