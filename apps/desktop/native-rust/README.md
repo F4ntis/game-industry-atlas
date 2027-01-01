@@ -24,6 +24,7 @@ This is the native-Rust desktop migration target. It is developed next to the cu
 - Official-retail price comparison for up to 10 selected games across catalogue pages, with 19 markets, current/historical retail lows, attribution and safe CSV clipboard export.
 - Price requests use only the GIA backend; GG.deals credentials remain server-side, keyshops are excluded and the result is an aggregate rather than separate store offers.
 - Virtualized rows for catalogue pages and bounded profile collections.
+- Native AccessKit accessibility-tree support with visible labels linked to search fields, filters, market selection and game-selection controls; automated egui_kittest checks cover every navigation view.
 - Read-only SEC EDGAR annual financial research for exact company tickers, including up to five periods per selected US-GAAP metric and official filing links.
 - Health diagnostics for PostgreSQL/PostGIS and server-side providers returned by the backend.
 
