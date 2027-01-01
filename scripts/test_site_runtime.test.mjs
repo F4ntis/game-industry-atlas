@@ -231,7 +231,7 @@ test("offline navigation falls back to the cached application shell", async () =
     fetchImpl: async () => { throw new Error("network offline"); },
   });
 
-  const result = await dispatchFetch(worker, request(scopeUrl, { mode: "navigate" }));
+  const result = await dispatchFetch(worker, request(scopeUrl, { mode: "navigate", credentials: "include" }));
   assert.equal(await result.text(), "<main>cached workspace</main>");
 });
 
