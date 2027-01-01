@@ -962,6 +962,16 @@
   }
 
   document.addEventListener("click", (event) => {
+    const skipLink = event.target instanceof Element ? event.target.closest(".skip-link") : null;
+    if (skipLink) {
+      const main = document.querySelector("#main");
+      if (main) {
+        event.preventDefault();
+        main.focus({ preventScroll: true });
+        main.scrollIntoView({ block: "start" });
+      }
+    }
+
     if (!event.target.closest(".search-wrap")) {
       document.querySelector("#search-results")?.classList.remove("is-open");
     }
