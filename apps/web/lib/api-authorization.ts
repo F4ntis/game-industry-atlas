@@ -19,6 +19,37 @@ function deny(status: number, error: string, message: string): Response {
 }
 
 /**
+ * Resolve a session and fail closed when the authentication provider is unavailable.
+ * Provider/database diagnostics are deliberately not returned to the caller.
+ */
+export async function authorizeApiSession<T extends ApiAuthorizationSession>(
+  loadSession: () => Promise<T | null | undefined>,
+  permission: ApiPermission,
+  mutation: boolean,
+  sameOriginMutation: SameOriginCheck,
+): Promise<T | Response> {
+  let session: T | null | undefined;
+  try {
+    session = await loadSession();
+  } catch {
+    return deny(
+      503,
+      "authentication_unavailable",
+      "Authentication is temporarily unavailable. Please try again.",
+    );
+  }
+
+  const failure = getApiAuthorizationFailure(
+    session,
+    permission,
+    mutation,
+    sameOriginMutation,
+  );
+  if (failure) return failure;
+  return session as T;
+}
+
+/**
  * Pure authorization decision shared by every protected API route.
  * The origin callback is lazy so unauthenticated/inactive sessions are rejected
  * before request-origin processing, preserving the guard's fail-closed order.
