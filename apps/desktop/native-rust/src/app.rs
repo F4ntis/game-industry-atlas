@@ -5395,7 +5395,7 @@ mod tests {
         ProviderHealth, ProviderStatus,
     };
     use crate::config::AppConfig;
-    use eframe::egui::accesskit::Role;
+    use eframe::egui::{Key, accesskit::Role};
     use egui_kittest::{Harness, kittest::Queryable};
     use std::time::{Duration, Instant};
 
@@ -5831,22 +5831,37 @@ mod tests {
     }
 
     #[test]
-    fn rendered_games_search_submits_trimmed_query_without_backend() {
+    fn rendered_games_search_submits_with_tab_and_enter() {
         let mut harness = Harness::new_eframe(|creation_context| {
             AtlasApp::new(creation_context, AppConfig::default(), None)
         });
         // Match the native app's documented minimum viewport so the search controls remain clickable.
         harness.set_size(eframe::egui::vec2(1120.0, 720.0));
-        {
-            let app = harness.state_mut();
-            app.active_view = View::Games;
-            app.games_query_draft = "  Stellar Frontier  ".to_owned();
-        }
+        harness.state_mut().active_view = View::Games;
 
         harness.run();
+        harness.get_by_role(Role::TextInput).focus();
+        harness.run();
         harness
-            .get_by_role_and_label(Role::Button, "Search")
-            .click();
+            .get_by_role(Role::TextInput)
+            .type_text("Stellar Frontier");
+        harness.run();
+
+        assert_eq!(
+            harness.get_by_role(Role::TextInput).value().as_deref(),
+            Some("Stellar Frontier")
+        );
+
+        harness.key_press(Key::Tab);
+        harness.run();
+        assert!(
+            harness
+                .get_by_role_and_label(Role::Button, "Search")
+                .is_focused(),
+            "Tab should move focus from the games search input to the Search button"
+        );
+
+        harness.key_press(Key::Enter);
         harness.run();
 
         let app = harness.state_mut();
