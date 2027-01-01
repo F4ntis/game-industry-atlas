@@ -5841,7 +5841,9 @@ mod tests {
         }
 
         harness.run();
-        harness.get_by_label("Search").click();
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::Button, "Search")
+            .click();
         harness.run();
 
         let app = harness.state_mut();
