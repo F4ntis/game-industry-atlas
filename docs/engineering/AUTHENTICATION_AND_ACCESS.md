@@ -21,9 +21,9 @@ Required server environment variables:
 1. Create the GitHub OAuth application and configure the callback URL above.
 2. Apply all SQL migrations with `npm run db:migrate`.
 3. Configure the OAuth credentials and set `GIA_BOOTSTRAP_ADMIN_GITHUB_IDS` to the numeric GitHub ID of the intended first administrator.
-4. Sign in once with that GitHub account. The sign-in callback creates the account and grants the administrator role in one database transaction.
+4. Sign in once with that GitHub account. The sign-in callback creates the account and grants the administrator role only if no active administrator exists.
 5. Verify the account appears as active with the administrator role at `/access-control`.
-6. Remove the bootstrap ID from the production environment and redeploy. Existing administrator role assignments remain in the database; the allowlist is only a bootstrap mechanism.
+6. Remove the bootstrap ID from the production environment and redeploy. Existing administrator role assignments remain in the database. The database guard also prevents an allowlisted identity from receiving or regaining administrator after another active administrator exists; the allowlist is an initial bootstrap mechanism, not a standing privilege.
 
 Do not use a GitHub login string as the bootstrap key. Numeric GitHub user IDs are stable across account renames.
 
@@ -31,7 +31,7 @@ Do not use a GitHub login string as the bootstrap key. Numeric GitHub user IDs a
 
 A successful first OAuth sign-in creates a `pending` application account. It does not automatically grant dashboard or moderation access. An administrator must grant at least one role, which activates the account. Suspended accounts cannot use protected API routes. The dashboard redirects unauthenticated users to `/login` and pending/suspended users to `/access-pending`.
 
-The application resolves the account's roles from PostgreSQL during Auth.js JWT callbacks. Session cookies are signed by Auth.js, use an eight-hour maximum age and are not the source of truth for role assignments. Role changes are persisted in the database and refreshed into the session on subsequent Auth.js callbacks.
+The application resolves the account's roles from PostgreSQL during Auth.js JWT callbacks. Session cookies are signed by Auth.js, use an eight-hour maximum age and are not the source of truth for role assignments. Role changes are persisted in the database and refreshed into the session on subsequent Auth.js callbacks. Bootstrap and administrator role/status changes lock the administrator role catalog row before touching user records, serializing concurrent first logins and role changes with a consistent lock order.
 
 ## Application roles
 
