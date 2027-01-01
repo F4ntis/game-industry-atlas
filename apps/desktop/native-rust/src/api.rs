@@ -987,7 +987,7 @@ mod tests {
 
     #[test]
     fn backend_client_does_not_follow_redirects_to_another_origin() {
-        use std::io::Write;
+        use std::io::{Read, Write};
         use std::net::TcpListener;
         use std::thread;
         use std::time::{Duration, Instant};
@@ -1039,6 +1039,34 @@ mod tests {
                     Err(error) => panic!("accepting the initial request failed: {error}"),
                 }
             };
+            stream
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .expect("request header read timeout should be configured");
+            let mut request_headers = Vec::with_capacity(1024);
+            let mut buffer = [0u8; 1024];
+            loop {
+                let read = stream
+                    .read(&mut buffer)
+                    .expect("the client request headers should be readable");
+                if read == 0 {
+                    panic!("the client closed the connection before completing its request headers");
+                }
+                request_headers.extend_from_slice(&buffer[..read]);
+                if request_headers.windows(4).any(|window| window == b"\r\n\r\n") {
+                    break;
+                }
+                assert!(
+                    request_headers.len() <= 16 * 1024,
+                    "the HTTP request headers exceeded the test server limit"
+                );
+            }
+            let request_text = String::from_utf8_lossy(&request_headers);
+            assert!(
+                request_text.starts_with(&format!("GET {HEALTH_PATH} HTTP/1.1\r\n")),
+                "the client sent an unexpected request line: {}",
+                request_text.lines().next().unwrap_or_default()
+            );
+
             let body = br#"{"message":"redirect intentionally blocked"}"#;
             write!(
                 stream,
