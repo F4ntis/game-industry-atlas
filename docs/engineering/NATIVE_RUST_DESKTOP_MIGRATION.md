@@ -50,6 +50,9 @@ The toolkit choice is therefore provisional until the catalogue and profile modu
 
 - [x] Port evidence-backed game and organization profiles using the existing read-only profile API.
 - [x] Display public source attribution and validate external evidence URLs before opening them.
+- [x] Link parent organizations, corporate relationships, game credits and game lineage to their related profiles.
+- [x] Add an unfiltered read-only organization profile lookup while preserving developer/publisher role checks on their directory routes.
+- [x] Keep a bounded 20-entry in-profile navigation history, restore the previous profile on Back and clear history when the backend changes.
 - [x] Cancel profile requests on selection changes, navigation and backend changes; ignore stale results.
 - [x] Port device-local saved records with a versioned JSON format, a 500-record limit, a 512 KiB file limit enforced by bounded streaming reads (metadata is only an early rejection), validation, deduplication, atomic replacement and filesystem tests for empty/malformed JSON, invalid UTF-8, unknown versions and a reader that continues producing bytes beyond the cap.
 - [x] Add profile save/remove actions and a virtualized offline Saved records view; preserve read-only behavior for unknown or malformed store formats.

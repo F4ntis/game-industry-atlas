@@ -7,7 +7,7 @@
 - `/organizations/{slug-or-id}` — general organization profile.
 - `/games/{slug-or-id}` — game profile.
 
-The first column in the developer, publisher and game directories links to the corresponding detail page. Canonical slugs are preferred; UUID identifiers are supported as stable fallbacks.
+The first column in the developer, publisher and game directories links to the corresponding detail page. Canonical slugs are preferred; UUID identifiers are supported as stable fallbacks. Related organization records can also be opened without a role filter through the general organization profile lookup.
 
 ## Organization profiles
 

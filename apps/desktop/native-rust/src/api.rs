@@ -615,6 +615,13 @@ impl ApiClient {
         self.fetch_profile(kind.as_query_value(), identifier).await
     }
 
+    pub async fn fetch_any_organization_profile(
+        &self,
+        identifier: &str,
+    ) -> Result<OrganizationProfile, String> {
+        self.fetch_profile("organizations", identifier).await
+    }
+
     pub async fn fetch_organizations(
         &self,
         kind: OrganizationKind,
