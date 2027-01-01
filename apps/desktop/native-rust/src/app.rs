@@ -5395,6 +5395,7 @@ mod tests {
         ProviderHealth, ProviderStatus,
     };
     use crate::config::AppConfig;
+    use eframe::egui::accesskit::Role;
     use egui_kittest::{Harness, kittest::Queryable};
     use std::time::{Duration, Instant};
 
@@ -5842,7 +5843,7 @@ mod tests {
 
         harness.run();
         harness
-            .get_by_role_and_label(egui::accesskit::Role::Button, "Search")
+            .get_by_role_and_label(Role::Button, "Search")
             .click();
         harness.run();
 
