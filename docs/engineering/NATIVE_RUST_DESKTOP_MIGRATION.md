@@ -49,7 +49,7 @@ The toolkit choice is therefore provisional until the catalogue and profile modu
 - [x] Port evidence-backed game and organization profiles using the existing read-only profile API.
 - [x] Display public source attribution and validate external evidence URLs before opening them.
 - [x] Cancel profile requests on selection changes, navigation and backend changes; ignore stale results.
-- [x] Port device-local saved records with a versioned JSON format, a 500-record limit, a 512 KiB file limit, validation, deduplication, atomic replacement and filesystem tests.
+- [x] Port device-local saved records with a versioned JSON format, a 500-record limit, a 512 KiB file limit enforced by bounded streaming reads (metadata is only an early rejection), validation, deduplication, atomic replacement and filesystem tests for empty/malformed JSON, invalid UTF-8, unknown versions and a reader that continues producing bytes beyond the cap.
 - [x] Add profile save/remove actions and a virtualized offline Saved records view; preserve read-only behavior for unknown or malformed store formats.
 - [x] Add a bounded, validated JSON-file import path for legacy saved-record exports; the current bridge requires a manual export from the Tauri client and does not read its WebView localStorage directly.
 - [x] Port official-retail price lookup and comparison through the existing GIA backend: up to 10 games, 19 regions, current/historical aggregated retail lows, provider attribution and missing-record reporting.
