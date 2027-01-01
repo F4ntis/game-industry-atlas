@@ -186,6 +186,21 @@ test("the service worker does not intercept API, private, cross-origin or non-GE
   assert.equal(worker.calls.cachePut.length, 0);
 });
 
+test("credentialed public app-shell assets can use last-known-good cache while private requests stay network-only", async () => {
+  const assetUrl = scopeUrl + "assets/app.css";
+  const worker = createWorker({
+    seed: [[assetUrl, new Response("cached public css")]],
+    fetchImpl: async () => { throw new Error("network offline"); },
+  });
+
+  const result = await dispatchFetch(
+    worker,
+    request(assetUrl, { credentials: "include", destination: "style" }),
+  );
+  assert.equal(await result.text(), "cached public css");
+  assert.equal(worker.calls.fetch.length, 1);
+});
+
 test("same-origin scripts and styles use network-first and update their cached copies", async () => {
   for (const destination of ["script", "style"]) {
     const worker = createWorker({
