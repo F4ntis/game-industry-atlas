@@ -343,15 +343,37 @@ fn storage_path() -> Option<PathBuf> {
         .map(|directories| directories.config_dir().join(STORAGE_FILE))
 }
 
+fn read_storage_contents<R: Read>(reader: R) -> Result<Vec<u8>, String> {
+    let mut contents = Vec::with_capacity(8 * 1024);
+    reader
+        .take(MAX_STORAGE_BYTES + 1)
+        .read_to_end(&mut contents)
+        .map_err(|_| "Could not read saved records. The existing file was left unchanged.".to_owned())?;
+
+    if contents.len() as u64 > MAX_STORAGE_BYTES {
+        return Err(format!(
+            "The saved-record file exceeds the {} KiB safety limit. It was left unchanged.",
+            MAX_STORAGE_BYTES / 1024
+        ));
+    }
+
+    Ok(contents)
+}
+
 fn load_from_path(path: &Path) -> Result<Vec<SavedRecord>, String> {
-    let metadata = match fs::metadata(path) {
-        Ok(metadata) => metadata,
+    let file = match fs::File::open(path) {
+        Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => {
-            return Err(format!("Could not inspect saved records: {error}"));
+            return Err(format!("Could not open saved records: {error}"));
         }
     };
-
+    let metadata = file
+        .metadata()
+        .map_err(|error| format!("Could not inspect saved records: {error}"))?;
+    if !metadata.is_file() {
+        return Err("The saved-record path is not a regular file. The existing data was left unchanged.".to_owned());
+    }
     if metadata.len() > MAX_STORAGE_BYTES {
         return Err(format!(
             "The saved-record file exceeds the {} KiB safety limit. It was left unchanged.",
@@ -359,14 +381,9 @@ fn load_from_path(path: &Path) -> Result<Vec<SavedRecord>, String> {
         ));
     }
 
-    let contents =
-        fs::read(path).map_err(|error| format!("Could not read saved records: {error}"))?;
-    if contents.len() as u64 > MAX_STORAGE_BYTES {
-        return Err(
-            "The saved-record file exceeds the safety limit. It was left unchanged.".to_owned(),
-        );
-    }
-
+    // The metadata check is only an early rejection. The reader cap also protects
+    // against a file growing after metadata was inspected.
+    let contents = read_storage_contents(file)?;
     let stored: SavedRecordsFile = serde_json::from_slice(&contents)
         .map_err(|_| "The saved-record file is invalid JSON. It was left unchanged.".to_owned())?;
 
@@ -491,11 +508,45 @@ fn current_unix_seconds() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::{
-        MAX_SAVED_RECORDS, SavedRecord, SavedRecordKind, load_from_path, normalize_records,
-        save_to_path, toggle_record,
+        MAX_SAVED_RECORDS, MAX_STORAGE_BYTES, SavedRecord, SavedRecordKind, load_from_path,
+        normalize_records, read_storage_contents, save_to_path, toggle_record,
     };
     use std::fs;
+    use std::io::{self, Read};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    struct EndlessReader {
+        bytes_read: Arc<AtomicUsize>,
+    }
+
+    impl Read for EndlessReader {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            let count = buffer.len().min(8 * 1024);
+            buffer[..count].fill(b' ');
+            self.bytes_read.fetch_add(count, Ordering::SeqCst);
+            Ok(count)
+        }
+    }
+
+    #[test]
+    fn bounded_storage_reader_stops_at_limit_plus_one_if_the_file_grows() {
+        let bytes_read = Arc::new(AtomicUsize::new(0));
+        let error = read_storage_contents(EndlessReader {
+            bytes_read: Arc::clone(&bytes_read),
+        })
+        .expect_err("a stream larger than the storage limit must be rejected");
+
+        assert!(error.contains("512 KiB"));
+        assert_eq!(
+            bytes_read.load(Ordering::SeqCst),
+            MAX_STORAGE_BYTES as usize + 1,
+            "the reader must not consume beyond the 512 KiB plus one-byte detection limit",
+        );
+    }
 
     fn sample(kind: SavedRecordKind, identifier: &str, label: &str) -> SavedRecord {
         SavedRecord {
@@ -680,6 +731,26 @@ mod tests {
         assert_eq!(reloaded.len(), 1);
         assert_eq!(reloaded[0].kind, SavedRecordKind::Developer);
         assert_eq!(reloaded[0].identifier, "studio-001");
+    }
+
+    #[test]
+    fn refuses_empty_malformed_and_non_utf8_files_without_modifying_them() {
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let path = directory.path().join("saved-records.json");
+
+        for original in [
+            Vec::new(),
+            b"{not-json".to_vec(),
+            vec![0xff, 0xfe, 0xfd],
+        ] {
+            fs::write(&path, &original).expect("fixture should write");
+            assert!(load_from_path(&path).is_err());
+            assert_eq!(
+                fs::read(&path).expect("original remains readable"),
+                original,
+                "invalid saved data must never be silently replaced or erased",
+            );
+        }
     }
 
     #[test]
