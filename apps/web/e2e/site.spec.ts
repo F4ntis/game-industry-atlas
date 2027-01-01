@@ -60,6 +60,31 @@ test("loads the overview, identifies preview data and degrades cleanly without M
   expect(pageErrors).toEqual([]);
 });
 
+test("keyboard users can skip directly to the main content", async ({ page }) => {
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+
+  const skipLink = page.getByRole("link", { name: "Skip to content" });
+  await expect(skipLink).toBeFocused();
+  await expect(skipLink).toBeInViewport();
+
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#main")).toBeFocused();
+});
+
+test("reduced-motion preference disables non-essential interface animation", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+
+  const transitionDuration = await page.locator(".module-card").first()
+    .evaluate((element) => getComputedStyle(element).transitionDuration);
+  const animationDuration = await page.locator(".module-card").first()
+    .evaluate((element) => getComputedStyle(element).animationDuration);
+
+  expect(transitionDuration.split(",").every((value) => Number.parseFloat(value) <= 0.01)).toBe(true);
+  expect(animationDuration.split(",").every((value) => Number.parseFloat(value) <= 0.01)).toBe(true);
+});
+
 test("all 18 public modules and the about page render without uncaught browser errors", async ({ page }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
