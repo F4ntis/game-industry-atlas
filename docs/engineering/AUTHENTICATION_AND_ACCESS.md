@@ -40,7 +40,7 @@ The application resolves the account's roles from PostgreSQL during Auth.js JWT 
 | `administrator` | Full application access, user administration and all moderation/publishing permissions |
 | `submitter` | Stage newsroom, game-lineage, official-field and canonical-entity proposals |
 | `reviewer` | Inspect queues and approve/reject eligible candidate, newsroom, lineage and field proposals |
-| `publisher` | Publish reviewed canonical drafts, apply approved field proposals, and publish/withdraw newsroom items |
+| `publisher` | Publish reviewed canonical drafts, apply approved field proposals, manage game-lineage decisions, and publish/withdraw newsroom items |
 | `source_manager` | Register data sources, review terms/rights and enable/disable connectors |
 
 The roles are global to this application. Organisation-specific or project-specific scopes are not implemented. Grant only the roles needed for an operator's work. The server-side permission matrix is isolated in `apps/web/lib/api-permissions.ts`; regression tests assert every documented permission for all five roles, role unions and fail-closed handling of malformed/unknown session roles.
@@ -53,7 +53,7 @@ User records are keyed by the numeric GitHub user ID. The GitHub login, display 
 
 ## Protected routes and request safety
 
-Moderation APIs call the shared server-side permission guard. Its decision logic is isolated in `apps/web/lib/api-authorization.ts` and is tested independently from Auth.js: missing identity returns 401; pending/suspended accounts return 403; mutation origin checks run only after authentication and active-account checks; permission denial returns 403. Every denial is `Cache-Control: no-store`. Mutating requests are fail-closed: a supplied Origin must exactly match the request origin; when Origin is absent, Sec-Fetch-Site must explicitly be `same-origin`. Missing/contradictory Fetch Metadata and cross-origin requests are rejected. Mutation handlers also bound body sizes. Read-only public directory/profile APIs remain separate from moderation permissions.
+Moderation APIs call the shared server-side permission guard. Its decision logic is isolated in `apps/web/lib/api-authorization.ts` and is tested independently from Auth.js: missing identity returns 401; pending/suspended accounts return 403; mutation origin checks run only after authentication and active-account checks; permission denial returns 403. A static route scan also verifies every POST/PUT/PATCH/DELETE handler invokes the mutation guard before reading the body. Every denial is `Cache-Control: no-store`. Mutating requests are fail-closed: a supplied Origin must exactly match the request origin; when Origin is absent, Sec-Fetch-Site must explicitly be `same-origin`. Missing/contradictory Fetch Metadata and cross-origin requests are rejected. Mutation handlers also bound body sizes. Read-only public directory/profile APIs remain separate from moderation permissions.
 
 The former shared `GIA_REVIEW_TOKEN` mechanism is no longer used by the moderation panels. Remove that variable from deployment environments after upgrading; do not keep both authorization schemes enabled.
 
