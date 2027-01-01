@@ -1286,7 +1286,9 @@ impl AtlasApp {
                 ui.separator();
                 let (status, status_color) = self.connection_label();
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("●").size(11.0).color(status_color));
+                    let (_, indicator_rect) = ui.allocate_space(egui::vec2(11.0, 11.0));
+                    ui.painter()
+                        .circle_filled(indicator_rect.center(), 4.0, status_color);
                     ui.label(RichText::new(status).size(10.0).strong().color(TEXT));
                 });
                 ui.label(
