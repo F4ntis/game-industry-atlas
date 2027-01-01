@@ -1581,7 +1581,9 @@ impl AtlasApp {
                         ui.selectable_value(&mut selected_status, value.to_owned(), label);
                     }
                 });
-            let _status_combo_response = status_combo.response.labelled_by(status_accessible_label.id);
+            let _status_combo_response = status_combo
+                .response
+                .labelled_by(status_accessible_label.id);
 
             let platform_label = platform_options
                 .iter()
@@ -1602,8 +1604,9 @@ impl AtlasApp {
                         );
                     }
                 });
-            let _platform_combo_response =
-                platform_combo.response.labelled_by(platform_accessible_label.id);
+            let _platform_combo_response = platform_combo
+                .response
+                .labelled_by(platform_accessible_label.id);
         });
 
         if self.platforms_loading {
@@ -2962,7 +2965,9 @@ impl AtlasApp {
                         );
                     }
                 });
-            let _market_combo_response = market_combo.response.labelled_by(market_accessible_label.id);
+            let _market_combo_response = market_combo
+                .response
+                .labelled_by(market_accessible_label.id);
         });
 
         if selected_region != self.price_region {
@@ -3102,6 +3107,7 @@ impl AtlasApp {
                             let mut checked = selected_ids.contains(&game.id);
                             ui.horizontal(|ui| {
                                 let checkbox_response = ui.checkbox(&mut checked, "");
+                                let selection_changed = checkbox_response.changed();
                                 let title_response = ui.add_sized(
                                     [390.0, 32.0],
                                     egui::Label::new(
@@ -3113,7 +3119,7 @@ impl AtlasApp {
                                 );
                                 let _checkbox_accessible_response =
                                     checkbox_response.labelled_by(title_response.id);
-                                if checkbox_response.changed() {
+                                if selection_changed {
                                     changed_selection = Some((game.clone(), checked));
                                 }
                                 ui.add_sized(
