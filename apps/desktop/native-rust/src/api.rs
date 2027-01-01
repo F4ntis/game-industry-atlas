@@ -13,6 +13,10 @@ const PROFILE_PATH: &str = "/api/desktop/profile";
 const PLATFORMS_PATH: &str = "/api/desktop/platforms";
 const PRICES_PATH: &str = "/api/desktop/prices";
 const SEC_FINANCIALS_PATH: &str = "/api/desktop/sec-financials";
+const FINANCIALS_PATH: &str = "/api/desktop/financials";
+const FINANCIAL_MEASUREMENT_KINDS: &[&str] =
+    &["actual", "estimate", "forecast", "range", "not_disclosed"];
+const SECURITY_LISTING_STATUSES: &[&str] = &["active", "suspended", "delisted", "unknown"];
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(12);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
@@ -76,6 +80,48 @@ pub struct Pagination {
     pub page_size: u32,
     pub total: u64,
     pub total_pages: u32,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FinancialObservationItem {
+    pub id: String,
+    pub entity_name: String,
+    pub entity_kind: String,
+    pub metric_key: String,
+    pub measurement_kind: String,
+    pub value_numeric: Option<String>,
+    pub range_min: Option<String>,
+    pub range_max: Option<String>,
+    pub value_unit: String,
+    pub currency_code: Option<String>,
+    pub period_start: Option<String>,
+    pub period_end: Option<String>,
+    pub reported_at: Option<String>,
+    pub methodology_note: Option<String>,
+    pub source_name: String,
+    pub source_url: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct MarketSecurityItem {
+    pub id: String,
+    pub legal_name: String,
+    pub ticker: String,
+    pub exchange_name: String,
+    pub mic_code: Option<String>,
+    pub currency_code: String,
+    pub listing_status: String,
+    pub observed_value: Option<String>,
+    pub observation_kind: Option<String>,
+    pub observation_currency: Option<String>,
+    pub feed_timing: Option<String>,
+    pub observed_at: Option<String>,
+    pub listing_source_name: String,
+    pub listing_source_url: Option<String>,
+    pub source_name: Option<String>,
+    pub source_url: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -655,6 +701,73 @@ impl ApiClient {
         Ok(response)
     }
 
+    pub async fn fetch_financial_observations(
+        &self,
+        query: &str,
+        measurement_kind: Option<&str>,
+        page: u32,
+        page_size: u32,
+    ) -> Result<CataloguePage<FinancialObservationItem>, String> {
+        let (query, measurement_kind) = normalize_financial_directory_query(
+            query,
+            measurement_kind,
+            FINANCIAL_MEASUREMENT_KINDS,
+            page,
+            page_size,
+        )?;
+        let mut endpoint = self.endpoint(FINANCIALS_PATH)?;
+        {
+            let mut query_pairs = endpoint.query_pairs_mut();
+            query_pairs
+                .append_pair("dataset", "observations")
+                .append_pair("page", &page.to_string())
+                .append_pair("pageSize", &page_size.to_string());
+            if !query.is_empty() {
+                query_pairs.append_pair("q", &query);
+            }
+            if let Some(kind) = measurement_kind.as_deref() {
+                query_pairs.append_pair("measurementKind", kind);
+            }
+        }
+        let response: CataloguePage<FinancialObservationItem> =
+            self.get_json(endpoint, false).await?;
+        validate_financial_page(&response, page, page_size)?;
+        Ok(response)
+    }
+
+    pub async fn fetch_market_securities(
+        &self,
+        query: &str,
+        listing_status: Option<&str>,
+        page: u32,
+        page_size: u32,
+    ) -> Result<CataloguePage<MarketSecurityItem>, String> {
+        let (query, listing_status) = normalize_financial_directory_query(
+            query,
+            listing_status,
+            SECURITY_LISTING_STATUSES,
+            page,
+            page_size,
+        )?;
+        let mut endpoint = self.endpoint(FINANCIALS_PATH)?;
+        {
+            let mut query_pairs = endpoint.query_pairs_mut();
+            query_pairs
+                .append_pair("dataset", "securities")
+                .append_pair("page", &page.to_string())
+                .append_pair("pageSize", &page_size.to_string());
+            if !query.is_empty() {
+                query_pairs.append_pair("q", &query);
+            }
+            if let Some(status) = listing_status.as_deref() {
+                query_pairs.append_pair("listingStatus", status);
+            }
+        }
+        let response: CataloguePage<MarketSecurityItem> = self.get_json(endpoint, false).await?;
+        validate_financial_page(&response, page, page_size)?;
+        Ok(response)
+    }
+
     pub async fn fetch_games(
         &self,
         query: &str,
@@ -716,6 +829,50 @@ fn valid_game_uuid(value: &str) -> bool {
         }
     }) && matches!(bytes[14].to_ascii_lowercase(), b'1'..=b'8')
         && matches!(bytes[19].to_ascii_lowercase(), b'8' | b'9' | b'a' | b'b')
+}
+
+fn normalize_financial_directory_query(
+    query: &str,
+    filter: Option<&str>,
+    allowed_filters: &[&str],
+    page: u32,
+    page_size: u32,
+) -> Result<(String, Option<String>), String> {
+    if !(1..=10_000).contains(&page) || !(1..=50).contains(&page_size) {
+        return Err(
+            "The requested financial directory page is outside the supported range.".to_owned(),
+        );
+    }
+    let query = query.trim();
+    if query.encode_utf16().count() > 100 {
+        return Err("Financial directory search queries are limited to 100 characters.".to_owned());
+    }
+    let filter = filter
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned);
+    if filter
+        .as_deref()
+        .is_some_and(|value| !allowed_filters.contains(&value))
+    {
+        return Err("The selected financial directory filter is not supported.".to_owned());
+    }
+    Ok((query.to_owned(), filter))
+}
+
+fn validate_financial_page<T>(
+    response: &CataloguePage<T>,
+    expected_page: u32,
+    expected_page_size: u32,
+) -> Result<(), String> {
+    if response.data.len() > expected_page_size as usize
+        || response.pagination.page != expected_page
+        || response.pagination.page_size != expected_page_size
+        || response.pagination.total_pages > 10_000
+    {
+        return Err("The backend returned invalid financial directory pagination.".to_owned());
+    }
+    Ok(())
 }
 
 fn normalize_price_request(
@@ -919,10 +1076,12 @@ pub fn normalize_backend_url(raw: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        ApiClient, CataloguePage, GameDirectoryItem, GameProfile, HEALTH_PATH, HealthResponse,
-        OrganizationDirectoryItem, OrganizationProfile, ProfileEnvelope, api_error_message,
-        backend_http_client_builder, blocked_redirect_message, normalize_backend_url,
-        normalize_sec_ticker,
+        ApiClient, CataloguePage, FINANCIAL_MEASUREMENT_KINDS, FinancialObservationItem,
+        GameDirectoryItem, GameProfile, HEALTH_PATH, HealthResponse, MarketSecurityItem,
+        OrganizationDirectoryItem, OrganizationProfile, ProfileEnvelope, SECURITY_LISTING_STATUSES,
+        api_error_message, backend_http_client_builder, blocked_redirect_message,
+        normalize_backend_url, normalize_financial_directory_query, normalize_sec_ticker,
+        validate_financial_page,
     };
 
     #[test]
@@ -1617,6 +1776,156 @@ mod tests {
         assert_eq!(response.data[0].development_status, "released");
         assert_eq!(response.data[0].developers[0].name, "Example Studio");
         assert_eq!(response.pagination.total, 1);
+    }
+
+    #[test]
+    fn parses_source_backed_financial_observation_fields_without_coercing_values() {
+        let response: CataloguePage<FinancialObservationItem> = serde_json::from_str(
+            r#"{
+                "dataset": "observations",
+                "data": [{
+                    "id": "observation-001",
+                    "entityName": "Example Studio",
+                    "entityKind": "organization_unit",
+                    "metricKey": "annual_revenue",
+                    "measurementKind": "estimate",
+                    "valueNumeric": "1234567.8900",
+                    "rangeMin": null,
+                    "rangeMax": null,
+                    "valueUnit": "USD",
+                    "currencyCode": "USD",
+                    "periodStart": "2025-01-01",
+                    "periodEnd": "2025-12-31",
+                    "reportedAt": "2026-03-01T10:00:00.000Z",
+                    "methodologyNote": "Public annual report; estimate clearly labelled.",
+                    "sourceName": "Company annual report",
+                    "sourceUrl": "https://example.org/investors/report"
+                }],
+                "pagination": {"page": 1, "pageSize": 25, "total": 1, "totalPages": 1}
+            }"#,
+        )
+        .expect("financial observation response should parse");
+
+        assert_eq!(response.data[0].entity_name, "Example Studio");
+        assert_eq!(
+            response.data[0].value_numeric.as_deref(),
+            Some("1234567.8900")
+        );
+        assert_eq!(response.data[0].currency_code.as_deref(), Some("USD"));
+        assert_eq!(response.data[0].measurement_kind, "estimate");
+        assert_eq!(response.data[0].source_name, "Company annual report");
+        assert_eq!(response.pagination.total, 1);
+    }
+
+    #[test]
+    fn parses_market_security_records_and_optional_latest_observations() {
+        let response: CataloguePage<MarketSecurityItem> = serde_json::from_str(
+            r#"{
+                "dataset": "securities",
+                "data": [{
+                    "id": "security-001",
+                    "legalName": "Example Interactive plc",
+                    "ticker": "EXI",
+                    "exchangeName": "London Stock Exchange",
+                    "micCode": "XLON",
+                    "currencyCode": "GBP",
+                    "listingStatus": "active",
+                    "listingSourceName": "Company filing",
+                    "listingSourceUrl": "https://example.org/listing",
+                    "observedValue": "123.4500",
+                    "observationKind": "delayed_quote",
+                    "observationCurrency": "GBP",
+                    "feedTiming": "delayed",
+                    "observedAt": "2026-12-31T16:30:00.000Z",
+                    "sourceName": "Exchange feed",
+                    "sourceUrl": "https://example.org/market-data"
+                }],
+                "pagination": {"page": 1, "pageSize": 25, "total": 1, "totalPages": 1}
+            }"#,
+        )
+        .expect("market security response should parse");
+
+        assert_eq!(response.data[0].ticker, "EXI");
+        assert_eq!(response.data[0].listing_source_name, "Company filing");
+        assert_eq!(
+            response.data[0].listing_source_url.as_deref(),
+            Some("https://example.org/listing")
+        );
+        assert_eq!(response.data[0].observed_value.as_deref(), Some("123.4500"));
+        assert_eq!(response.data[0].feed_timing.as_deref(), Some("delayed"));
+        assert_eq!(response.data[0].mic_code.as_deref(), Some("XLON"));
+    }
+
+    #[test]
+    fn validates_financial_directory_filters_and_pagination_before_requests() {
+        let (query, kind) = normalize_financial_directory_query(
+            "  publisher  ",
+            Some(" estimate "),
+            FINANCIAL_MEASUREMENT_KINDS,
+            2,
+            25,
+        )
+        .expect("valid financial observation filters");
+        assert_eq!(query, "publisher");
+        assert_eq!(kind.as_deref(), Some("estimate"));
+
+        let (query, status) = normalize_financial_directory_query(
+            "",
+            Some(" active "),
+            SECURITY_LISTING_STATUSES,
+            1,
+            50,
+        )
+        .expect("valid market security filters");
+        assert!(query.is_empty());
+        assert_eq!(status.as_deref(), Some("active"));
+
+        assert!(
+            normalize_financial_directory_query(
+                "x".repeat(101).as_str(),
+                None,
+                FINANCIAL_MEASUREMENT_KINDS,
+                1,
+                25
+            )
+            .is_err()
+        );
+        assert!(
+            normalize_financial_directory_query(
+                "studio",
+                Some("unreviewed"),
+                FINANCIAL_MEASUREMENT_KINDS,
+                1,
+                25
+            )
+            .is_err()
+        );
+        assert!(
+            normalize_financial_directory_query("", Some("live"), SECURITY_LISTING_STATUSES, 1, 25)
+                .is_err()
+        );
+        assert!(
+            normalize_financial_directory_query("", None, SECURITY_LISTING_STATUSES, 0, 25)
+                .is_err()
+        );
+        assert!(
+            normalize_financial_directory_query("", None, SECURITY_LISTING_STATUSES, 1, 51)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn rejects_backend_financial_pages_that_exceed_the_requested_bounds() {
+        let page: CataloguePage<FinancialObservationItem> = serde_json::from_str(
+            r#"{
+                "data": [],
+                "pagination": {"page": 2, "pageSize": 25, "total": 0, "totalPages": 0}
+            }"#,
+        )
+        .expect("pagination response should parse");
+        assert!(validate_financial_page(&page, 2, 25).is_ok());
+        assert!(validate_financial_page(&page, 1, 25).is_err());
+        assert!(validate_financial_page(&page, 2, 10).is_err());
     }
 
     #[test]

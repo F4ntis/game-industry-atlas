@@ -672,6 +672,8 @@ export type MarketSecurityItem = {
   observationCurrency: string | null;
   feedTiming: string | null;
   observedAt: string | null;
+  listingSourceName: string;
+  listingSourceUrl: string | null;
   sourceName: string | null;
   sourceUrl: string | null;
 };
@@ -716,6 +718,8 @@ export async function listMarketSecurities(
     observation_currency: string | null;
     feed_timing: string | null;
     observed_at: Date | null;
+    listing_source_name: string;
+    listing_source_url: string;
     source_name: string | null;
     source_url: string | null;
   }>(
@@ -723,7 +727,8 @@ export async function listMarketSecurities(
     "security.ticker, exchange.display_name AS exchange_name, exchange.mic_code, " +
     "security.currency_code, security.listing_status, latest.numeric_value::text AS observed_value, " +
     "latest.observation_kind, latest.currency_code AS observation_currency, latest.feed_timing, " +
-    "latest.observed_at, latest.source_name, latest.source_url" +
+    "latest.observed_at, listing_source.display_name AS listing_source_name, " +
+    "listing_evidence.evidence_url AS listing_source_url, latest.source_name, latest.source_url" +
     fromSql +
     "LEFT JOIN LATERAL (" +
     "   SELECT observation.numeric_value, observation.observation_kind, observation.currency_code, " +
@@ -753,6 +758,8 @@ export async function listMarketSecurities(
     observationCurrency: row.observation_currency,
     feedTiming: row.feed_timing,
     observedAt: toIso(row.observed_at),
+    listingSourceName: row.listing_source_name,
+    listingSourceUrl: safePublicUrl(row.listing_source_url),
     sourceName: row.source_name,
     sourceUrl: safePublicUrl(row.source_url),
   })), count.rows[0]?.total, pagination.page, pagination.pageSize);
