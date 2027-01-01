@@ -45,15 +45,17 @@ export function getApiAuthorizationFailure(
     );
   }
 
-  const originAllowed = typeof sameOriginMutation === "function"
-    ? sameOriginMutation()
-    : sameOriginMutation;
-  if (mutation && !originAllowed) {
-    return deny(
-      403,
-      "origin_not_allowed",
-      "Cross-origin actions are not allowed.",
-    );
+  if (mutation) {
+    const originAllowed = typeof sameOriginMutation === "function"
+      ? sameOriginMutation()
+      : sameOriginMutation;
+    if (!originAllowed) {
+      return deny(
+        403,
+        "origin_not_allowed",
+        "Cross-origin actions are not allowed.",
+      );
+    }
   }
 
   if (!hasAppPermission(session.user.roles, permission)) {
