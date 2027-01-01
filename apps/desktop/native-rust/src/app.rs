@@ -335,23 +335,13 @@ fn push_profile_history(
     }
     if history.len() >= MAX_PROFILE_HISTORY {
         history.rotate_left(1);
-        history.pop();
+        let _ = history.pop();
     }
     history.push(current.clone());
 }
 
-fn organization_kind_for_credit_role(role: &str) -> Option<OrganizationKind> {
-    match role.trim().to_ascii_lowercase().as_str() {
-        "developer" | "co_developer" => Some(OrganizationKind::Developer),
-        "publisher" => Some(OrganizationKind::Publisher),
-        _ => None,
-    }
-}
-
 fn saved_record_kind_for_organization_roles(roles: &[String]) -> Option<SavedRecordKind> {
-    if roles.iter().any(|role| {
-        role.eq_ignore_ascii_case("developer") || role.eq_ignore_ascii_case("co_developer")
-    }) {
+    if roles.iter().any(|role| role.eq_ignore_ascii_case("developer")) {
         Some(SavedRecordKind::Developer)
     } else if roles.iter().any(|role| role.eq_ignore_ascii_case("publisher")) {
         Some(SavedRecordKind::Publisher)
@@ -3012,14 +3002,9 @@ impl AtlasApp {
                             .filter(|slug| !slug.trim().is_empty())
                             .unwrap_or(&credit.organization_id)
                             .to_owned();
-                        let label = credit.organization_name.clone();
-                        open_target = Some(match organization_kind_for_credit_role(&credit.role) {
-                            Some(kind) => ProfileTarget::Organization {
-                                identifier,
-                                label,
-                                kind,
-                            },
-                            None => ProfileTarget::OrganizationAny { identifier, label },
+                        open_target = Some(ProfileTarget::OrganizationAny {
+                            identifier,
+                            label: credit.organization_name.clone(),
                         });
                     }
                     ui.label(
@@ -5340,8 +5325,8 @@ mod tests {
         AtlasApp, ConnectionDiagnosticsSnapshot, FinancialSection, OrganizationKind,
         ProfileTarget, View, connection_diagnostics_report, csv_cell, diagnostic_error_code,
         financial_observations_csv, format_financial_observation_value, format_utc_timestamp,
-        is_search_debounce_ready, market_securities_csv, organization_kind_for_credit_role,
-        profile_target_label, push_profile_history, safe_diagnostic_backend_origin,
+        is_search_debounce_ready, market_securities_csv, profile_target_label,
+        push_profile_history, safe_diagnostic_backend_origin,
         MAX_PROFILE_HISTORY,
         safe_external_url, safe_gg_deals_url, safe_sec_url,
         saved_record_kind_for_organization_roles, search_repaint_delay,
@@ -5650,24 +5635,6 @@ mod tests {
         assert!(safe_gg_deals_url("http://gg.deals/game/example/").is_none());
         assert!(safe_gg_deals_url("https://example.org/").is_none());
         assert!(safe_gg_deals_url("https://gg.deals.example.org/").is_none());
-    }
-
-    #[test]
-    fn game_credit_roles_only_map_known_organization_kinds() {
-        assert_eq!(
-            organization_kind_for_credit_role("developer"),
-            Some(OrganizationKind::Developer)
-        );
-        assert_eq!(
-            organization_kind_for_credit_role("co_developer"),
-            Some(OrganizationKind::Developer)
-        );
-        assert_eq!(
-            organization_kind_for_credit_role("publisher"),
-            Some(OrganizationKind::Publisher)
-        );
-        assert_eq!(organization_kind_for_credit_role("distributor"), None);
-        assert_eq!(organization_kind_for_credit_role("unknown"), None);
     }
 
     #[test]
