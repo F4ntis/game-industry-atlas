@@ -285,11 +285,11 @@ test("directory sorting and CSV export work with formula-safe cell values", asyn
   const sortByName = page.getByRole("button", { name: "Sort by Studio / organization" });
   await sortByName.click();
   await expect(table.locator("thead th").first()).toHaveAttribute("aria-sort", "ascending");
-  await expect(table.locator("tbody tr").first().locator("td").first()).toHaveText("Alpha Studio");
+  await expect(table.locator("tbody tr").first().locator("td").first()).toHaveText(formulaCell);
 
   await sortByName.click();
   await expect(table.locator("thead th").first()).toHaveAttribute("aria-sort", "descending");
-  await expect(table.locator("tbody tr").first().locator("td").first()).toHaveText(formulaCell);
+  await expect(table.locator("tbody tr").first().locator("td").first()).toHaveText("Alpha Studio");
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
