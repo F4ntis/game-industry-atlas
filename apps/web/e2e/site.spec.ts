@@ -336,6 +336,7 @@ test("unknown routes show a recoverable not-found page", async ({ page }) => {
 
 test("the app shell and last known-good snapshot remain usable after the browser goes offline", async ({ page, context }) => {
   await page.goto("/");
+  expect(await page.evaluate(() => window.isSecureContext)).toBe(true);
   await page.waitForFunction(async () => {
     const registration = await navigator.serviceWorker.getRegistration();
     return Boolean(registration?.active);
