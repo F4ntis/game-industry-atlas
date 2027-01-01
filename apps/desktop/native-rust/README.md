@@ -25,10 +25,12 @@ This is the native-Rust desktop migration target. It is developed next to the cu
 - Price requests use only the GIA backend; GG.deals credentials remain server-side, keyshops are excluded and the result is an aggregate rather than separate store offers.
 - Virtualized rows for catalogue pages and bounded profile collections.
 - Native AccessKit accessibility-tree support with visible labels linked to search fields, filters, market selection and game-selection controls; automated egui_kittest checks cover every navigation view.
+- Read-only financial research directories backed by the existing GIA financial API: source-backed financial observations and listed securities, with search, measurement/listing-status filters, pagination, source links and explicit feed-timing labels.
+- CSV export for the current page of financial observations and listed securities, with UTF-8 BOM, exact decimal strings, full source/methodology columns and spreadsheet-formula neutralization.
 - Read-only SEC EDGAR annual financial research for exact company tickers, including up to five periods per selected US-GAAP metric and official filing links.
 - Health diagnostics for PostgreSQL/PostGIS and server-side providers returned by the backend.
 
-Games, developers, publishers, evidence-backed profiles, device-local Saved records and the official-retail price comparison are migrated into the native client. SEC EDGAR financial research is ported as a read-only workspace; it does not write SEC facts into the canonical database. The app does not show demo records when the API is unavailable.
+Games, developers, publishers, evidence-backed profiles, device-local Saved records and the official-retail price comparison are migrated into the native client. SEC EDGAR research and the GIA financial-observation/listed-security directories are read-only; they do not write research facts into the canonical database or publish them to the static website. The app does not show demo records when the API is unavailable.
 
 ## Build and test
 
