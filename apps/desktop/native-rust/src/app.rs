@@ -20,6 +20,8 @@ enum UiMessage {
     Health {
         request_id: u64,
         result: Result<HealthResponse, String>,
+        latency_ms: u64,
+        checked_at_unix_seconds: u64,
     },
     Games {
         request_id: u64,
@@ -366,6 +368,136 @@ fn safe_external_url(raw: &str) -> Option<Url> {
     Some(url)
 }
 
+
+fn safe_diagnostic_backend_origin(raw: &str) -> Option<String> {
+    let mut url = Url::parse(raw.trim()).ok()?;
+    if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
+        return None;
+    }
+    url.set_username("").ok()?;
+    url.set_password(None).ok()?;
+    url.set_path("");
+    url.set_query(None);
+    url.set_fragment(None);
+    Some(url.as_str().trim_end_matches('/').to_owned())
+}
+
+fn format_utc_timestamp(unix_seconds: u64) -> String {
+    let bounded_seconds = unix_seconds.min(253_402_300_799);
+    let days = (bounded_seconds / 86_400) as i64;
+    let seconds_of_day = bounded_seconds % 86_400;
+
+    let shifted_days = days + 719_468;
+    let era = shifted_days / 146_097;
+    let day_of_era = shifted_days - era * 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let mut year = year_of_era + era * 400;
+    let day_of_year =
+        day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_prime = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_prime + 2) / 5 + 1;
+    let month = month_prime + if month_prime < 10 { 3 } else { -9 };
+    year += i64::from(month <= 2);
+
+    let hour = seconds_of_day / 3_600;
+    let minute = (seconds_of_day % 3_600) / 60;
+    let second = seconds_of_day % 60;
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
+}
+
+fn safe_diagnostic_version(raw: Option<&str>) -> String {
+    let value = raw
+        .unwrap_or_default()
+        .chars()
+        .filter(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '.' | '-' | '_' | '+')
+        })
+        .take(64)
+        .collect::<String>();
+    if value.is_empty() {
+        "unavailable".to_owned()
+    } else {
+        value
+    }
+}
+
+fn diagnostic_error_code(error: Option<&str>) -> &'static str {
+    let Some(error) = error else {
+        return "none";
+    };
+    let normalized = error.to_ascii_lowercase();
+    if normalized.contains("12 seconds") || normalized.contains("timeout") {
+        "timeout"
+    } else if normalized.contains("redirect") {
+        "redirect_blocked"
+    } else if normalized.contains("tls certificate") || normalized.contains("could not reach") {
+        "network_or_tls_failure"
+    } else if normalized.contains("invalid json") || normalized.contains("invalid response") {
+        "invalid_backend_response"
+    } else if normalized.contains("backend returned") {
+        "backend_http_error"
+    } else {
+        "request_failed"
+    }
+}
+
+fn connection_diagnostics_report(
+    backend_url: &str,
+    runtime_available: bool,
+    checking: bool,
+    health: Option<&HealthResponse>,
+    latency_ms: Option<u64>,
+    checked_at_unix_seconds: Option<u64>,
+    error: Option<&str>,
+    captured_at_unix_seconds: u64,
+) -> String {
+    let backend_origin = safe_diagnostic_backend_origin(backend_url)
+        .unwrap_or_else(|| "not_configured".to_owned());
+    let api_status = if checking {
+        "checking"
+    } else {
+        match health.map(|response| response.status.as_str()) {
+            Some("ok") => "online",
+            Some("degraded") => "degraded",
+            Some(_) => "responded_unknown",
+            None if error.is_some() => "offline",
+            None => "not_checked",
+        }
+    };
+    let database_status = health
+        .map(|response| safe_diagnostic_version(Some(&response.database.status)))
+        .unwrap_or_else(|| "unknown".to_owned());
+    let postgresql_version = health
+        .and_then(|response| response.database.postgres_version.as_deref());
+    let postgis_version = health
+        .and_then(|response| response.database.postgis_version.as_deref());
+    let gg_deals_configured = health.is_some_and(|response| response.providers.gg_deals.configured);
+    let sec_edgar_configured = health.is_some_and(|response| response.providers.sec_edgar.configured);
+    let latency = latency_ms
+        .map(|value| format!("{value} ms"))
+        .unwrap_or_else(|| "unavailable".to_owned());
+    let checked_at = checked_at_unix_seconds
+        .map(format_utc_timestamp)
+        .unwrap_or_else(|| "not_checked".to_owned());
+
+    format!(
+        "GAME INDUSTRY ATLAS — CONNECTION DIAGNOSTICS\n         Captured at UTC: {}\n         Backend origin: {}\n         Client runtime: {}\n         API status: {}\n         Last health-check latency: {}\n         Last health-check time (UTC): {}\n         Database status: {}\n         PostgreSQL version: {}\n         PostGIS version: {}\n         GG.deals provider configured: {}\n         SEC EDGAR provider configured: {}\n         Last error category: {}\n         Sensitive credentials, URL paths and query parameters are excluded.\n",
+        format_utc_timestamp(captured_at_unix_seconds),
+        backend_origin,
+        if runtime_available { "available" } else { "unavailable" },
+        api_status,
+        latency,
+        checked_at,
+        database_status,
+        safe_diagnostic_version(postgresql_version),
+        safe_diagnostic_version(postgis_version),
+        if gg_deals_configured { "yes" } else { "no" },
+        if sec_edgar_configured { "yes" } else { "no" },
+        diagnostic_error_code(error),
+    )
+}
+
 fn render_profile_source(ui: &mut Ui, source: &ProfileSource) {
     ui.horizontal_wrapped(|ui| {
         ui.label(
@@ -476,6 +608,9 @@ pub struct AtlasApp {
     health: Option<HealthResponse>,
     health_request_id: u64,
     health_abort: Option<tokio::task::AbortHandle>,
+    health_latency_ms: Option<u64>,
+    health_checked_at_unix_seconds: Option<u64>,
+    health_error: Option<String>,
     checking: bool,
     games: Vec<GameDirectoryItem>,
     games_pagination: Option<Pagination>,
@@ -619,6 +754,9 @@ impl AtlasApp {
             health: None,
             health_request_id: 0,
             health_abort: None,
+            health_latency_ms: None,
+            health_checked_at_unix_seconds: None,
+            health_error: None,
             checking: false,
             games: Vec::new(),
             games_pagination: None,
@@ -717,19 +855,26 @@ impl AtlasApp {
     fn poll_api_results(&mut self) {
         while let Ok(message) = self.ui_receiver.try_recv() {
             match message {
-                UiMessage::Health { request_id, result }
-                    if request_id == self.health_request_id =>
-                {
+                UiMessage::Health {
+                    request_id,
+                    result,
+                    latency_ms,
+                    checked_at_unix_seconds,
+                } if request_id == self.health_request_id => {
                     self.health_abort = None;
                     self.checking = false;
+                    self.health_latency_ms = Some(latency_ms);
+                    self.health_checked_at_unix_seconds = Some(checked_at_unix_seconds);
                     match result {
                         Ok(health) => {
                             self.error = None;
+                            self.health_error = None;
                             self.notice = Some("Backend health check completed.".to_owned());
                             self.health = Some(health);
                         }
                         Err(message) => {
                             self.health = None;
+                            self.health_error = Some(message.clone());
                             self.error = Some(message);
                             self.notice = None;
                         }
@@ -949,14 +1094,18 @@ impl AtlasApp {
         }
 
         let Some(api_client) = self.api_client.clone() else {
-            self.error =
-                Some("Configure a valid backend address before testing the connection.".to_owned());
+            let message =
+                "Configure a valid backend address before testing the connection.".to_owned();
+            self.health_error = Some(message.clone());
+            self.error = Some(message);
             self.notice = None;
             return;
         };
 
         let Some(runtime) = self.runtime.as_ref() else {
-            self.error = Some("The background network runtime is unavailable.".to_owned());
+            let message = "The background network runtime is unavailable.".to_owned();
+            self.health_error = Some(message.clone());
+            self.error = Some(message);
             self.notice = None;
             return;
         };
@@ -965,12 +1114,24 @@ impl AtlasApp {
         self.health_request_id = request_id;
         let sender = self.ui_sender.clone();
         let task = runtime.spawn(async move {
+            let started = Instant::now();
             let result = api_client.check_health().await;
-            let _ = sender.send(UiMessage::Health { request_id, result });
+            let latency_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+            let checked_at_unix_seconds = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs();
+            let _ = sender.send(UiMessage::Health {
+                request_id,
+                result,
+                latency_ms,
+                checked_at_unix_seconds,
+            });
         });
 
         self.health_abort = Some(task.abort_handle());
         self.checking = true;
+        self.health_error = None;
         self.error = None;
         self.notice = Some("Checking the configured backend...".to_owned());
     }
@@ -4668,6 +4829,9 @@ impl AtlasApp {
                                 self.api_client = Some(api_client);
                                 self.backend_draft = normalized;
                                 self.health = None;
+                                self.health_latency_ms = None;
+                                self.health_checked_at_unix_seconds = None;
+                                self.health_error = None;
                                 self.games.clear();
                                 self.games_pagination = None;
                                 self.games_error = None;
@@ -4721,12 +4885,62 @@ impl AtlasApp {
         }
 
         ui.add_space(16.0);
+        let diagnostics_report = connection_diagnostics_report(
+            &self.config.backend_url,
+            self.runtime.is_some(),
+            self.checking,
+            self.health.as_ref(),
+            self.health_latency_ms,
+            self.health_checked_at_unix_seconds,
+            self.health_error.as_deref(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs(),
+        );
+        let mut copy_diagnostics = false;
         Self::section_card(ui, "Connection diagnostics", |ui| {
             let (status, color) = self.connection_label();
             ui.horizontal(|ui| {
                 ui.label(RichText::new("API status").size(12.0).color(MUTED));
                 ui.label(RichText::new(status).size(12.0).strong().color(color));
             });
+
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new(format!(
+                    "Backend: {}",
+                    safe_diagnostic_backend_origin(&self.config.backend_url)
+                        .unwrap_or_else(|| "Not configured".to_owned())
+                ))
+                .size(11.0)
+                .color(MUTED),
+            );
+            ui.label(
+                RichText::new(format!(
+                    "Client runtime: {}",
+                    if self.runtime.is_some() { "available" } else { "unavailable" }
+                ))
+                .size(11.0)
+                .color(MUTED),
+            );
+            if let Some(latency) = self.health_latency_ms {
+                ui.label(
+                    RichText::new(format!("Last response time: {latency} ms"))
+                        .size(11.0)
+                        .color(MUTED),
+                );
+            }
+            if let Some(checked_at) = self.health_checked_at_unix_seconds {
+                ui.label(
+                    RichText::new(format!(
+                        "Last checked (UTC): {}",
+                        format_utc_timestamp(checked_at)
+                    ))
+                    .size(11.0)
+                    .color(MUTED),
+                );
+            }
 
             if let Some(health) = self.health.as_ref() {
                 ui.add_space(8.0);
@@ -4775,12 +4989,35 @@ impl AtlasApp {
                 );
             } else {
                 ui.label(
-                    RichText::new("No health response has been received yet.")
+                    RichText::new("No successful health response is available.")
                         .size(11.0)
                         .color(MUTED),
                 );
             }
+
+            if let Some(message) = self.health_error.as_deref() {
+                ui.add_space(6.0);
+                ui.label(RichText::new(message).size(11.0).color(RED));
+            }
+            ui.add_space(8.0);
+            copy_diagnostics = ui
+                .add(
+                    egui::Button::new("Copy diagnostic report")
+                        .fill(SURFACE)
+                        .stroke(Stroke::new(1.0, BORDER)),
+                )
+                .clicked();
+            ui.label(
+                RichText::new("The report excludes credentials, URL paths and query parameters.")
+                    .size(10.0)
+                    .color(MUTED),
+            );
         });
+        if copy_diagnostics {
+            ui.ctx().copy_text(diagnostics_report);
+            self.notice = Some("Redacted connection diagnostics copied.".to_owned());
+            self.error = None;
+        }
 
         ui.add_space(12.0);
         Self::section_card(ui, "Data and privacy boundary", |ui| {
@@ -4860,11 +5097,16 @@ impl eframe::App for AtlasApp {
 #[cfg(test)]
 mod tests {
     use super::{
-        AtlasApp, FinancialSection, View, csv_cell, financial_observations_csv,
-        format_financial_observation_value, is_search_debounce_ready, market_securities_csv,
-        safe_external_url, safe_gg_deals_url, safe_sec_url, search_repaint_delay,
+        AtlasApp, FinancialSection, View, connection_diagnostics_report, csv_cell,
+        diagnostic_error_code, financial_observations_csv, format_financial_observation_value,
+        format_utc_timestamp, is_search_debounce_ready, market_securities_csv,
+        safe_diagnostic_backend_origin, safe_external_url, safe_gg_deals_url, safe_sec_url,
+        search_repaint_delay,
     };
-    use crate::api::{FinancialObservationItem, MarketSecurityItem};
+    use crate::api::{
+        DatabaseHealth, FinancialObservationItem, HealthResponse, MarketSecurityItem,
+        ProviderHealth, ProviderStatus,
+    };
     use crate::config::AppConfig;
     use egui_kittest::Harness;
     use std::time::{Duration, Instant};
@@ -5064,6 +5306,97 @@ mod tests {
         assert!(csv.contains("\"https://example.org/quote\""));
         assert!(csv.contains("\"123.4500\""));
         assert!(csv.ends_with("\r\n"));
+    }
+
+
+    #[test]
+    fn diagnostic_backend_origin_removes_userinfo_paths_queries_and_fragments() {
+        assert_eq!(
+            safe_diagnostic_backend_origin(
+                "https://diagnostic-user:super-secret@example.org:8443/private/path?token=hidden#section"
+            )
+            .as_deref(),
+            Some("https://example.org:8443")
+        );
+        assert_eq!(
+            safe_diagnostic_backend_origin("http://127.0.0.1:4310/api/desktop/health")
+                .as_deref(),
+            Some("http://127.0.0.1:4310")
+        );
+        assert!(safe_diagnostic_backend_origin("javascript:alert(1)").is_none());
+        assert!(safe_diagnostic_backend_origin("file:///C:/private").is_none());
+    }
+
+    #[test]
+    fn diagnostic_utc_timestamp_handles_epoch_day_boundaries_and_maximum_date() {
+        assert_eq!(format_utc_timestamp(0), "1970-01-01T00:00:00Z");
+        assert_eq!(format_utc_timestamp(86_400), "1970-01-02T00:00:00Z");
+        assert_eq!(
+            format_utc_timestamp(253_402_300_799),
+            "9999-12-31T23:59:59Z"
+        );
+        assert_eq!(
+            format_utc_timestamp(u64::MAX),
+            "9999-12-31T23:59:59Z"
+        );
+    }
+
+    #[test]
+    fn diagnostic_error_classification_never_copies_raw_error_text() {
+        assert_eq!(
+            diagnostic_error_code(Some("The backend did not respond within 12 seconds.")),
+            "timeout"
+        );
+        assert_eq!(
+            diagnostic_error_code(Some("The backend attempted to redirect this request.")),
+            "redirect_blocked"
+        );
+        assert_eq!(
+            diagnostic_error_code(Some("Could not reach the backend. Check TLS certificate.")),
+            "network_or_tls_failure"
+        );
+        assert_eq!(diagnostic_error_code(None), "none");
+    }
+
+    #[test]
+    fn diagnostic_report_redacts_backend_secrets_and_includes_operational_state() {
+        let health = HealthResponse {
+            status: "degraded".to_owned(),
+            application: "gia-api".to_owned(),
+            database: DatabaseHealth {
+                status: "degraded".to_owned(),
+                postgres_version: Some("16.3".to_owned()),
+                postgis_version: Some("3.4.2".to_owned()),
+            },
+            providers: ProviderHealth {
+                gg_deals: ProviderStatus { configured: true },
+                sec_edgar: ProviderStatus { configured: false },
+            },
+        };
+        let report = connection_diagnostics_report(
+            "https://diagnostic-user:super-secret@example.org:8443/private?token=hidden",
+            true,
+            false,
+            Some(&health),
+            Some(145),
+            Some(86_400),
+            Some("request failed with opaque secret data"),
+            172_800,
+        );
+
+        assert!(report.contains("Backend origin: https://example.org:8443"));
+        assert!(report.contains("Client runtime: available"));
+        assert!(report.contains("API status: degraded"));
+        assert!(report.contains("Last health-check latency: 145 ms"));
+        assert!(report.contains("Last health-check time (UTC): 1970-01-02T00:00:00Z"));
+        assert!(report.contains("PostgreSQL version: 16.3"));
+        assert!(report.contains("PostGIS version: 3.4.2"));
+        assert!(report.contains("GG.deals provider configured: yes"));
+        assert!(report.contains("SEC EDGAR provider configured: no"));
+        assert!(report.contains("Last error category: request_failed"));
+        for secret in ["diagnostic-user", "super-secret", "/private", "token=hidden", "opaque secret data"] {
+            assert!(!report.contains(secret), "report leaked {secret}");
+        }
     }
 
     #[test]

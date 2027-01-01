@@ -30,6 +30,8 @@ The toolkit choice is therefore provisional until the catalogue and profile modu
 - Validate backend URLs: HTTPS for remote servers and HTTP only for localhost; reject credentials, query strings, fragments and nested paths.
 - Perform API health requests using a reusable asynchronous HTTP client.
 - Deserialize the existing desktop health contract and display database and provider readiness.
+- [x] Measure health-check latency and timestamp successful and failed checks without blocking the render loop.
+- [x] Add a one-click diagnostic report with backend origin redaction, stable error categories and tests proving credentials, paths, query parameters and raw error payloads are excluded.
 - Validate the shell and native crate through the Windows CI runner. The current PR run is still the acceptance gate; the native target is not yet a production release.
 
 ### Stage 2 — shared Rust client and catalogue
