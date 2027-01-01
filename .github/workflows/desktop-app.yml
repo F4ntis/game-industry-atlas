@@ -101,40 +101,36 @@ jobs:
           retention-days: 14
 
   desktop-lockfile:
-    name: Commit verified Rust lockfile
+    name: Verify desktop Cargo lockfiles are synchronized
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     needs:
       - build-test
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
     steps:
-      - name: Checkout pull request branch
+      - name: Checkout the exact tested pull request commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
-          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: stable
-          components: rustfmt, clippy
-      - name: Generate the Tauri Cargo lockfile
-        run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
-      - name: Generate the native Rust Cargo lockfile
-        run: cargo generate-lockfile --manifest-path apps/desktop/native-rust/Cargo.toml
-      - name: Commit lockfile only when it changed
+      - name: Regenerate both desktop lockfiles
         run: |
-          git add apps/desktop/src-tauri/Cargo.lock apps/desktop/native-rust/Cargo.lock
-          if git diff --cached --quiet -- apps/desktop/src-tauri/Cargo.lock apps/desktop/native-rust/Cargo.lock; then
-            echo "Both desktop Cargo lockfiles are already synchronized."
-            exit 0
+          cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
+          cargo generate-lockfile --manifest-path apps/desktop/native-rust/Cargo.toml
+      - name: Require committed lockfiles to be synchronized
+        shell: bash
+        run: |
+          if ! git diff --quiet -- apps/desktop/src-tauri/Cargo.lock apps/desktop/native-rust/Cargo.lock; then
+            echo "::error::Cargo lockfiles are out of sync. Regenerate both lockfiles locally and commit the changes before requesting review."
+            git --no-pager diff --stat -- apps/desktop/src-tauri/Cargo.lock apps/desktop/native-rust/Cargo.lock
+            exit 1
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "build: sync Windows desktop Cargo lockfile"
-          git push
+          echo "Both desktop Cargo lockfiles match the tested dependency manifests."
   release:
     name: Publish Windows desktop release
     if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/desktop-v') || startsWith(github.ref, 'refs/heads/release-desktop-v'))

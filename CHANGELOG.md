@@ -7,6 +7,7 @@
 - Added IGDB regression tests for declared/streamed size overflow, malformed encoding, transient retry recovery, and cancellation of all bounded retry response bodies.
 - Added automated Windows PE architecture, embedded icon and product-version checks after building the native executable and NSIS installer; retain a SHA-256 build manifest as a CI artifact.
 - Removed the redundant feature-branch push trigger from web-checks so open feature PRs run one web-check workflow instead of duplicate push and pull-request checks.
+- Replaced the Windows workflow's automatic Cargo.lock bot commit with a read-only lockfile synchronization check on the exact tested PR commit, avoiding secondary bot-authored commits and approval-gated duplicate CI runs.
 - Hardened native Saved-record loading with a 512 KiB + 1 byte streaming cap, avoiding an unbounded allocation if a file grows after metadata inspection; malformed, empty, invalid UTF-8 and unsupported-version data is preserved.
 - Enabled the native eframe AccessKit accessibility tree, linked visible labels to text inputs, filters, market selection and game-selection checkboxes, and added an egui_kittest regression test for accessible widget names across all native screens.
 - Cancelled non-retryable SEC EDGAR response bodies and added a regression test for provider stream cleanup.
