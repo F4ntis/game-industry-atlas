@@ -5876,6 +5876,36 @@ mod tests {
     }
 
     #[test]
+    fn rendered_games_search_submits_when_enter_is_pressed_in_the_input() {
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+        // Match the native app's documented minimum viewport so the search controls remain clickable.
+        harness.set_size(eframe::egui::vec2(1120.0, 720.0));
+        harness.state_mut().active_view = View::Games;
+
+        harness.run();
+        harness.get_by_role(Role::TextInput).focus();
+        harness.run();
+        harness
+            .get_by_role(Role::TextInput)
+            .type_text("Stellar Frontier");
+        harness.run();
+        harness.key_press(Key::Enter);
+        harness.run();
+
+        let app = harness.state_mut();
+        assert_eq!(app.games_query, "Stellar Frontier");
+        assert_eq!(app.games_query_draft, "Stellar Frontier");
+        assert_eq!(
+            app.games_error.as_deref(),
+            Some("Configure the GIA backend to load the live games catalogue.")
+        );
+        assert!(!app.games_loading);
+        assert!(app.games_search_due.is_none());
+    }
+
+    #[test]
     fn rendered_games_retry_action_recovers_to_missing_backend_guidance() {
         let mut harness = Harness::new_eframe(|creation_context| {
             AtlasApp::new(creation_context, AppConfig::default(), None)

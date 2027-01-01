@@ -71,6 +71,7 @@ The toolkit choice is therefore provisional until the catalogue and profile modu
 - Automated accessibility baseline: enable AccessKit in the native eframe build, associate visible labels with text inputs, filters, market selection and game-selection checkboxes, and run an egui_kittest regression check against every native navigation view.
 - [x] Add rendered egui_kittest regression coverage for games search submission, the no-backend retry fallback, remote-HTTP rejection and no-backend connection checks. This deterministic coverage does not replace live-backend retries, pagination or manual Windows acceptance.
 - [x] Verify keyboard-only games search submission in the rendered UI: focus the accessible text input, enter a query, move to Search with Tab and activate it with Enter. This test does not replace manual Narrator or full keyboard-navigation acceptance.
+- [x] Verify direct Enter submission while the accessible games search text input has focus, separately from activating the Search button via Tab/Enter. Both paths assert the normalized query and the backend-not-configured recovery state.
 - Add broader interaction tests for navigation, search, pagination, error/retry states and settings.
 - Measure cold startup, idle memory, steady-state CPU, table scrolling, request latency and installer size on the same Windows machine as the Tauri baseline.
 - Profile before optimizing; prioritize allocations, large table rendering, image decoding, network duplication and unnecessary repainting.
