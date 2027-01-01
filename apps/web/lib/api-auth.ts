@@ -2,8 +2,7 @@ import { auth } from "@/auth";
 import { isSameOriginMutation } from "@/lib/request-origin";
 import { hasAppPermission, type ApiPermission } from "@/lib/api-permissions";
 
-export { hasAppPermission } from "@/lib/api-permissions";
-export type { ApiPermission } from "@/lib/api-permissions";
+export { hasAppPermission, type ApiPermission };
 
 export async function authorizeApiRequest(
   request: Request,
