@@ -177,9 +177,38 @@ def main() -> int:
 
     if service_worker.exists():
         worker_text = service_worker.read_text(encoding="utf-8")
-        for token in ('request.method !== "GET"', 'url.pathname.includes("/api/")', 'request.credentials === "include"', 'data/snapshot.json', 'assets/workspace-refinement.css', 'assets/workspace-enhancements.js'):
+        for token in (
+            'request.method !== "GET"',
+            'url.pathname.includes("/api/")',
+            'request.credentials === "include"',
+            'data/snapshot.json',
+            'assets/workspace-refinement.css',
+            'assets/workspace-enhancements.js',
+            'request.destination === "script"',
+            'request.destination === "style"',
+            'Promise.allSettled(APP_SHELL.map',
+            'const CACHE_PREFIX = "gia-pages-"',
+        ):
             if token not in worker_text:
                 fail(f"site/service-worker.js: safe offline caching rule is missing: {token}")
+        if "__GIA_BUILD_ID__" not in worker_text and not re.search(
+            r'const CACHE_NAME = `\$\{CACHE_PREFIX\}[0-9a-f]{40}`;', worker_text
+        ):
+            fail("site/service-worker.js: cache name must use a source placeholder or a stamped 40-character commit SHA")
+        shell_match = re.search(r"const APP_SHELL = \[(.*?)\];", worker_text, re.S)
+        if not shell_match:
+            fail("site/service-worker.js: public app-shell allowlist is missing")
+        else:
+            for target in re.findall(r'"([^"]+)"', shell_match.group(1)):
+                resolved = (SITE / target).resolve()
+                try:
+                    resolved.relative_to(SITE.resolve())
+                except ValueError:
+                    fail(f"site/service-worker.js: app-shell asset escapes site scope: {target}")
+                    continue
+                candidate = resolved / "index.html" if resolved.is_dir() else resolved
+                if not candidate.is_file():
+                    fail(f"site/service-worker.js: app-shell asset is missing: {target}")
         if "https://tiles.openfreemap.org" in worker_text or "maplibre" in worker_text.lower():
             fail("site/service-worker.js: third-party map assets must not be cached")
 
@@ -190,14 +219,33 @@ def main() -> int:
 
     if snapshot.exists():
         try:
+            if snapshot.stat().st_size > 10 * 1024 * 1024:
+                fail("site/data/snapshot.json: snapshot exceeds the 10 MiB safety limit")
             data = json.loads(snapshot.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                fail("site/data/snapshot.json: top-level value must be an object")
             if data.get("schemaVersion") != 1:
                 fail("site/data/snapshot.json: unsupported schemaVersion")
             for key in ("organizations", "games", "countries", "cities", "mapLocations", "sources", "activity"):
                 if not isinstance(data.get(key), list):
                     fail(f"site/data/snapshot.json: {key} must be an array")
-            if data.get("mode") != "static-preview":
-                fail("site/data/snapshot.json: expected static-preview mode")
+            if data.get("mode") not in ("static-preview", "published"):
+                fail("site/data/snapshot.json: mode must be static-preview or published")
+            if data.get("mode") == "published":
+                generated_at = data.get("generatedAt")
+                if not isinstance(generated_at, str) or not re.fullmatch(
+                    r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z",
+                    generated_at,
+                ):
+                    fail("site/data/snapshot.json: published snapshots require an ISO-8601 UTC generatedAt")
+                else:
+                    from datetime import datetime
+                    try:
+                        parsed = datetime.fromisoformat(generated_at.replace("Z", "+00:00"))
+                        if parsed.strftime("%Y-%m-%dT%H:%M:%S") != generated_at[:19]:
+                            fail("site/data/snapshot.json: generatedAt is not a valid UTC calendar date-time")
+                    except ValueError:
+                        fail("site/data/snapshot.json: generatedAt is not a valid date-time")
         except (json.JSONDecodeError, AttributeError) as exc:
             fail(f"site/data/snapshot.json: invalid JSON: {exc}")
 
@@ -229,9 +277,31 @@ def main() -> int:
 
     if app_js.exists():
         js_text = app_js.read_text(encoding="utf-8")
-        for token in ("aria-expanded", "Escape", "ctrlKey", "hashchange", "maplibregl", "snapshot.json"):
+        for token in (
+            "aria-expanded", "Escape", "ctrlKey", "hashchange", "maplibregl",
+            "snapshot.json", "GIA_PUBLIC_SNAPSHOT_READY", "data.schemaVersion !== 1",
+            "publicCoordinates", "supportedCoordinate", "hasMapAttribution", "sourceAttribution",
+            "Array.isArray(location.roles)", ".setDOMContent(popup)",
+            "title.textContent = properties.name", "attribution.textContent = properties.sourceAttribution",
+            'generatedAt: data.mode === "published" ? data.generatedAt : null',
+            "snapshot.generatedAt", "snapshotFreshnessStatus(snapshot, snapshotStatus)",
+            "SNAPSHOT_STALE_AFTER_MS", "SNAPSHOT_CLOCK_SKEW_TOLERANCE_MS",
+            "scheduleSnapshotFreshnessUpdate", "Stale · last update ",
+            "Clock mismatch · published time is in the future",
+            "Static preview · no published timestamp"
+        ):
             if token not in js_text:
                 fail(f"site/assets/app.js: expected workspace behaviour is missing: {token}")
+        if ".setHTML(" in js_text:
+            fail("site/assets/app.js: map popups must use DOM textContent, not HTML injection")
+    if workspace_js.exists():
+        enhancement_text = workspace_js.read_text(encoding="utf-8")
+        if "window.GIA_PUBLIC_SNAPSHOT_READY" not in enhancement_text:
+            fail("site/assets/workspace-enhancements.js: shared validated snapshot promise is missing")
+        if "fetch(" in enhancement_text:
+            fail("site/assets/workspace-enhancements.js: must not fetch a duplicate public snapshot")
+        if "neutralizeCsvFormula(value)" not in enhancement_text or "neutralizeCsvFormula(value).replace" not in enhancement_text:
+            fail("site/assets/workspace-enhancements.js: CSV export must neutralize spreadsheet formulas")
     if workspace_js.exists():
         enhancement_text = workspace_js.read_text(encoding="utf-8")
         for token in ("searchSets", "data-gia-sort", "data-gia-export", "createObjectURL", "URLSearchParams"):

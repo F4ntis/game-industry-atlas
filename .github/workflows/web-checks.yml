@@ -6,7 +6,6 @@ on:
     branches:
       - main
       - "chore/**"
-      - "feat/**"
 
 permissions:
   contents: read
@@ -31,6 +30,8 @@ jobs:
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
       - name: Validate application and repository documentation
         run: |
           npm run validate:app
@@ -42,6 +43,39 @@ jobs:
           node --check packages/database/scripts/check-igdb-source.mjs
           npm run wikidata:test
           npm run official-sites:test
+          npm run web:test
+          npm run unit-test --workspace @gia/database
+      - name: Prepare the same static artifact inputs used by GitHub Pages
+        env:
+          GIA_BUILD_ID: ${{ github.sha }}
+        run: |
+          mkdir -p site/assets
+          cp docs/product/assets/game-industry-atlas-logo.webp site/assets/logo.webp
+          touch site/.nojekyll
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path("site/service-worker.js")
+          source = path.read_text(encoding="utf-8")
+          token = "__GIA_BUILD_ID__"
+          build_id = os.environ["GIA_BUILD_ID"]
+          if source.count(token) != 1 or len(build_id) != 40:
+              raise SystemExit("Service-worker cache version could not be stamped safely.")
+          path.write_text(source.replace(token, build_id, 1), encoding="utf-8")
+          PY
+      - name: Run static GitHub Pages browser tests
+        run: npm run test:e2e --workspace @gia/web
+      - name: Upload browser test report
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gia-playwright-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Lint
         run: npm run lint
       - name: Typecheck web and database workspaces
@@ -98,34 +132,30 @@ jobs:
         run: npm run db:test
 
   lockfile-sync:
-    name: Commit verified npm lockfile
+    name: Verify npm lockfile is synchronized
     needs:
       - web
       - database
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Checkout pull request branch
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
         with:
           ref: ${{ github.event.pull_request.head.ref }}
-          fetch-depth: 0
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - name: Generate the lockfile from tested workspace manifests
+      - name: Regenerate lockfile from tested workspace manifests
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Commit lockfile only when it changed
+      - name: Require a committed lockfile update
         run: |
-          if git diff --quiet -- package-lock.json; then
-            echo "package-lock.json is already synchronized."
-            exit 0
+          if ! git diff --quiet -- package-lock.json; then
+            echo "::error::package-lock.json is out of sync. Run 'npm install --package-lock-only --ignore-scripts --no-audit --no-fund' and commit the updated lockfile."
+            git --no-pager diff --stat -- package-lock.json
+            exit 1
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          git commit -m "build: sync lockfile for tested database workspace"
-          git push
+          echo "package-lock.json is synchronized with all workspace manifests."

@@ -3,6 +3,7 @@
 
   const APP = document.querySelector("#app");
   const DATA_URL = "./data/snapshot.json";
+  const SNAPSHOT_MAX_BYTES = 10 * 1024 * 1024;
   const MAP_STYLE = "https://tiles.openfreemap.org/styles/dark";
   const REPO_URL = "https://github.com/F4ntis/game-industry-atlas";
   const ABOUT_URL = "./about.html";
@@ -244,7 +245,8 @@
     { name: "Market data", category: "Listed companies and financial observations", status: "review_required", rights: "Commercial use and redistribution must be confirmed" }
   ];
 
-  let snapshot = { organizations: [], games: [], countries: [], cities: [], mapLocations: [], sources: defaultSources, activity: [] };
+  let snapshot = { schemaVersion: null, mode: "loading", generatedAt: null, organizations: [], games: [], countries: [], cities: [], mapLocations: [], sources: defaultSources, activity: [] };
+  let snapshotStatus = "loading";
   let mapInstance = null;
 
   function parseRoute() {
@@ -293,7 +295,7 @@
         <button class="mobile-overlay" id="mobile-overlay" aria-label="Close navigation" tabindex="-1"></button>
         <aside class="sidebar" id="sidebar" aria-label="Main navigation">
           <div class="sidebar-head">
-            <a class="brand" href="#/" aria-label="GAME INDUSTRY ATLAS overview">
+            <a class="brand" href="#/">
               <img src="./assets/logo.webp" alt="" width="35" height="35">
               <span class="brand-copy"><span class="brand-main">GAME INDUSTRY <b>ATLAS</b></span><span class="brand-sub">GLOBAL INDUSTRY WORKSPACE</span></span>
             </a>
@@ -355,13 +357,33 @@
     return `<article class="metric-card"><div class="metric-head"><span>${escapeHtml(label)}</span><span class="metric-icon">${icon(iconName)}</span></div><div class="metric-value">${escapeHtml(value)}</div><div class="metric-detail">${escapeHtml(detail)}</div></article>`;
   }
 
+  function publicCoordinates(location) {
+    if (!location) return null;
+    const longitudeValue = location.longitude;
+    const latitudeValue = location.latitude;
+    const supportedCoordinate = (value) => typeof value === "number" || typeof value === "string";
+    if (
+      !supportedCoordinate(longitudeValue) ||
+      !supportedCoordinate(latitudeValue) ||
+      (typeof longitudeValue === "string" && !longitudeValue.trim()) ||
+      (typeof latitudeValue === "string" && !latitudeValue.trim())
+    ) return null;
+    const longitude = Number(longitudeValue);
+    const latitude = Number(latitudeValue);
+    if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180
+      || !Number.isFinite(latitude) || latitude < -90 || latitude > 90) return null;
+    return [longitude, latitude];
+  }
+
+  function hasMapAttribution(location) {
+    if (location?.attributionRequired === false) return true;
+    return typeof location?.sourceAttribution === "string" && location.sourceAttribution.trim().length > 0;
+  }
+
   function publicLocationCount(role = "all") {
     return (snapshot.mapLocations || []).filter((location) => {
-      if (role !== "all" && !(location.roles || []).includes(role)) return false;
-      const longitude = Number(location.longitude);
-      const latitude = Number(location.latitude);
-      return Number.isFinite(longitude) && longitude >= -180 && longitude <= 180
-        && Number.isFinite(latitude) && latitude >= -90 && latitude <= 90;
+      if (role !== "all" && !(Array.isArray(location.roles) && location.roles.includes(role))) return false;
+      return publicCoordinates(location) !== null && hasMapAttribution(location);
     }).length;
   }
 
@@ -375,14 +397,69 @@
         <div class="map-error" id="${id}-error" hidden>Map tiles could not be loaded. Navigation and the rest of the atlas are still available.</div>
       </div>`;
   }
+  const SNAPSHOT_STALE_AFTER_MS = 90 * 60 * 1000;
+  const SNAPSHOT_CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000;
+  const MAX_TIMEOUT_MS = 2_147_483_647;
+  let snapshotFreshnessTimer = null;
+
+  function snapshotFreshnessStatus(snapshotData, currentStatus, now = Date.now()) {
+    if (currentStatus !== "available") return "unavailable";
+    if (snapshotData?.mode !== "published") return "preview";
+    if (typeof snapshotData.generatedAt !== "string") return "invalid";
+    const publishedAt = Date.parse(snapshotData.generatedAt);
+    if (!Number.isFinite(publishedAt)) return "invalid";
+    if (publishedAt - now > SNAPSHOT_CLOCK_SKEW_TOLERANCE_MS) return "future";
+    return now - publishedAt > SNAPSHOT_STALE_AFTER_MS ? "stale" : "fresh";
+  }
+
+  function scheduleSnapshotFreshnessUpdate() {
+    if (snapshotFreshnessTimer !== null) {
+      window.clearTimeout(snapshotFreshnessTimer);
+      snapshotFreshnessTimer = null;
+    }
+
+    const freshness = snapshotFreshnessStatus(snapshot, snapshotStatus);
+    const publishedAt = Date.parse(snapshot.generatedAt || "");
+    if (!Number.isFinite(publishedAt)) return;
+
+    const transitionAt = freshness === "future"
+      ? publishedAt - SNAPSHOT_CLOCK_SKEW_TOLERANCE_MS + 1
+      : freshness === "fresh"
+        ? publishedAt + SNAPSHOT_STALE_AFTER_MS + 1
+        : null;
+    if (transitionAt === null) return;
+
+    const delay = Math.min(MAX_TIMEOUT_MS, Math.max(1, transitionAt - Date.now()));
+    snapshotFreshnessTimer = window.setTimeout(() => {
+      snapshotFreshnessTimer = null;
+      renderPage();
+      scheduleSnapshotFreshnessUpdate();
+    }, delay);
+  }
+
   function overviewPage() {
     const organizations = snapshot.organizations?.length ?? 0;
     const games = snapshot.games?.length ?? 0;
     const countries = snapshot.countries?.length ?? 0;
     const sourcesActive = (snapshot.sources || []).filter((source) => source.status === "active").length;
+    const freshness = snapshotFreshnessStatus(snapshot, snapshotStatus);
+    const snapshotTime = typeof snapshot.generatedAt === "string"
+      ? `<time datetime="${escapeHtml(snapshot.generatedAt)}" title="UTC: ${escapeHtml(snapshot.generatedAt)}">${escapeHtml(new Date(snapshot.generatedAt).toLocaleString())} (local)</time>`
+      : "";
+    const snapshotBadge = freshness === "fresh"
+      ? `<span class="chip"><span class="chip-dot"></span>Fresh · updated ${snapshotTime}</span>`
+      : freshness === "stale"
+        ? `<span class="chip warning"><span class="chip-dot"></span>Stale · last update ${snapshotTime}</span>`
+        : freshness === "future"
+          ? `<span class="chip warning"><span class="chip-dot"></span>Clock mismatch · published time is in the future ${snapshotTime}</span>`
+          : freshness === "invalid"
+            ? '<span class="chip warning"><span class="chip-dot"></span>Published timestamp invalid</span>'
+            : freshness === "preview"
+              ? '<span class="chip warning"><span class="chip-dot"></span>Static preview · no published timestamp</span>'
+              : '<span class="chip warning"><span class="chip-dot"></span>Snapshot unavailable</span>';
     return `
       <div class="page-stack">
-        ${pageHeader("GLOBAL GAMING INDUSTRY", "Industry overview", "A connected view of the companies, games, markets and people behind the global gaming industry.", '<span class="chip"><span class="chip-dot"></span> Static data snapshot</span><span class="chip warning"><span class="chip-dot"></span> No live API</span>')}
+        ${pageHeader("GLOBAL GAMING INDUSTRY", "Industry overview", "A connected view of the companies, games, markets and people behind the global gaming industry.", snapshotBadge + '<span class="chip warning"><span class="chip-dot"></span> No live API</span>')}
         <section class="metrics-grid">
           ${metric("COMPANIES INDEXED", organizations ? organizations.toLocaleString("en-US") : "—", organizations ? "Records in static snapshot" : "Awaiting verified records", "building")}
           ${metric("GAMES IN LIBRARY", games ? games.toLocaleString("en-US") : "—", games ? "Records in static snapshot" : "Catalogue import not active", "games")}
@@ -669,22 +746,26 @@
       });
 
       map.on("load", () => {
-        const locations = (snapshot.mapLocations || []).filter((location) => role === "all" || (location.roles || []).includes(role));
+        const locations = (snapshot.mapLocations || []).filter((location) => role === "all" || (Array.isArray(location.roles) && location.roles.includes(role)));
         const geojson = {
           type: "FeatureCollection",
-          features: locations.filter((location) => Number.isFinite(Number(location.longitude)) && Number.isFinite(Number(location.latitude)) && Number(location.longitude) >= -180 && Number(location.longitude) <= 180 && Number(location.latitude) >= -90 && Number(location.latitude) <= 90)
-            .map((location) => ({
+          features: locations.flatMap((location) => {
+            const coordinates = publicCoordinates(location);
+            if (!coordinates || !hasMapAttribution(location)) return [];
+            return [{
               type: "Feature",
-              geometry: { type: "Point", coordinates: [Number(location.longitude), Number(location.latitude)] },
+              geometry: { type: "Point", coordinates },
               properties: {
                 id: location.id || "",
-                name: location.displayName || "Organization",
-                city: location.cityName || "",
-                country: location.countryName || location.countryCode || "",
-                roles: (location.roles || []).join(" · "),
-                source: location.sourceName || ""
+                name: typeof location.displayName === "string" ? location.displayName : "Organization",
+                city: typeof location.cityName === "string" ? location.cityName : "",
+                country: typeof location.countryName === "string" ? location.countryName : (typeof location.countryCode === "string" ? location.countryCode : ""),
+                roles: Array.isArray(location.roles) ? location.roles.filter((item) => typeof item === "string").join(" · ") : "",
+                source: typeof location.sourceName === "string" ? location.sourceName : "",
+                sourceAttribution: typeof location.sourceAttribution === "string" ? location.sourceAttribution : ""
               }
-            }))
+            }];
+          })
         };
 
         map.addSource("gia-public-locations", {
@@ -744,7 +825,14 @@
           title.textContent = properties.name || "Organization";
           const detail = document.createElement("p");
           detail.textContent = [properties.city, properties.country].filter(Boolean).join(", ") || "Location not disclosed";
-          popup.append(title, detail);
+          const source = document.createElement("p");
+          source.textContent = properties.source ? `Source: ${properties.source}` : "Source not disclosed";
+          popup.append(title, detail, source);
+          if (properties.sourceAttribution) {
+            const attribution = document.createElement("small");
+            attribution.textContent = properties.sourceAttribution;
+            popup.append(attribution);
+          }
           new window.maplibregl.Popup({ offset: 13, maxWidth: "260px" }).setLngLat(coords).setDOMContent(popup).addTo(map);
         });
         map.on("mouseenter", "gia-clusters", () => map.getCanvas().style.cursor = "pointer");
@@ -766,28 +854,124 @@
     }
   }
 
+  async function readBoundedSnapshotJson(response) {
+    const declaredLength = response.headers.get("content-length");
+    if (
+      declaredLength &&
+      /^\d+$/.test(declaredLength.trim()) &&
+      Number(declaredLength.trim()) > SNAPSHOT_MAX_BYTES
+    ) {
+      throw new Error("The public data snapshot exceeds the 10 MiB safety limit.");
+    }
+
+    if (!response.body?.getReader) {
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength > SNAPSHOT_MAX_BYTES) {
+        throw new Error("The public data snapshot exceeds the 10 MiB safety limit.");
+      }
+      return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    }
+
+    const streamReader = response.body.getReader();
+    const chunks = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await streamReader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > SNAPSHOT_MAX_BYTES) {
+          try { await streamReader.cancel(); } catch {}
+          throw new Error("The public data snapshot exceeds the 10 MiB safety limit.");
+        }
+        chunks.push(value);
+      }
+
+      const bytes = new Uint8Array(totalBytes);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    } catch (error) {
+      try { await streamReader.cancel(); } catch {}
+      throw error;
+    }
+  }
+
   async function loadSnapshot() {
     try {
-      const response = await fetch(DATA_URL, { cache: "no-cache", headers: { Accept: "application/json" } });
-      if (!response.ok) throw new Error("snapshot unavailable");
-      const data = await response.json();
-      if (data && data.schemaVersion === 1) {
-        snapshot = {
-          organizations: Array.isArray(data.organizations) ? data.organizations : [],
-          games: Array.isArray(data.games) ? data.games : [],
-          countries: Array.isArray(data.countries) ? data.countries : [],
-          cities: Array.isArray(data.cities) ? data.cities : [],
-          mapLocations: Array.isArray(data.mapLocations) ? data.mapLocations : [],
-          sources: Array.isArray(data.sources) ? data.sources : defaultSources,
-          activity: Array.isArray(data.activity) ? data.activity : []
-        };
+      const response = await fetch(DATA_URL, {
+        cache: "no-cache",
+        headers: { Accept: "application/json" }
+      });
+      if (!response.ok) throw new Error(`Snapshot request failed (HTTP ${response.status}).`);
+      const data = await readBoundedSnapshotJson(response);
+      const requiredArrays = [
+        "organizations", "games", "countries", "cities",
+        "mapLocations", "sources", "activity"
+      ];
+      if (
+        !data ||
+        typeof data !== "object" ||
+        data.schemaVersion !== 1 ||
+        !["static-preview", "published"].includes(data.mode) ||
+        requiredArrays.some((key) => !Array.isArray(data[key])) ||
+        (data.mode === "published" &&
+          (() => {
+            if (
+              typeof data.generatedAt !== "string" ||
+              !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(data.generatedAt)
+            ) return true;
+            const timestamp = new Date(data.generatedAt);
+            return Number.isNaN(timestamp.getTime()) ||
+              timestamp.toISOString().slice(0, 19) !== data.generatedAt.slice(0, 19);
+          })())
+      ) {
+        throw new Error("The public data snapshot does not match schema version 1.");
       }
+      snapshot = {
+        schemaVersion: data.schemaVersion,
+        mode: data.mode,
+        generatedAt: data.mode === "published" ? data.generatedAt : null,
+        organizations: data.organizations,
+        games: data.games,
+        countries: data.countries,
+        cities: data.cities,
+        mapLocations: data.mapLocations,
+        sources: data.sources,
+        activity: data.activity
+      };
+      snapshotStatus = "available";
     } catch {
-      snapshot = { organizations: [], games: [], countries: [], cities: [], mapLocations: [], sources: defaultSources, activity: [] };
+      snapshot = {
+        schemaVersion: null,
+        mode: "unavailable",
+        generatedAt: null,
+        organizations: [],
+        games: [],
+        countries: [],
+        cities: [],
+        mapLocations: [],
+        sources: defaultSources,
+        activity: []
+      };
+      snapshotStatus = "unavailable";
     }
   }
 
   document.addEventListener("click", (event) => {
+    const skipLink = event.target instanceof Element ? event.target.closest(".skip-link") : null;
+    if (skipLink) {
+      const main = document.querySelector("#main");
+      if (main) {
+        event.preventDefault();
+        main.focus({ preventScroll: true });
+        main.scrollIntoView({ block: "start" });
+      }
+    }
+
     if (!event.target.closest(".search-wrap")) {
       document.querySelector("#search-results")?.classList.remove("is-open");
     }
@@ -807,5 +991,10 @@
   });
 
   window.addEventListener("hashchange", renderPage);
-  loadSnapshot().finally(renderPage);
+  window.GIA_PUBLIC_SNAPSHOT_READY = loadSnapshot().then(() => {
+    window.GIA_PUBLIC_SNAPSHOT = snapshot;
+    scheduleSnapshotFreshnessUpdate();
+    return snapshot;
+  });
+  window.GIA_PUBLIC_SNAPSHOT_READY.then(renderPage).catch(renderPage);
 })();

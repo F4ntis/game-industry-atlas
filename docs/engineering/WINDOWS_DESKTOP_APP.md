@@ -2,7 +2,7 @@
 
 ## Product boundary
 
-The Windows application is a dedicated Tauri desktop product with its own desktop-first interface in `apps/desktop/ui/`. It is not a wrapper around the GitHub Pages website and does not package the `site/` snapshot.
+The currently published Windows release is a dedicated Tauri desktop product with its own desktop-first interface in `apps/desktop/ui/`. A separate native Rust client is being developed under `apps/desktop/native-rust/`; it is rendered with eframe/egui rather than a WebView. Neither application is a wrapper around the GitHub Pages website or packages the `site/` snapshot. The Tauri release remains available until the native client passes feature-parity and Windows acceptance checks.
 
 The desktop client reads current published catalogue information and price data through the separately deployed GIA backend. The backend owns PostgreSQL/PostGIS access, provider credentials, evidence checks and caching. The desktop application does not bundle a database, worker, backend runtime or private API keys.
 
@@ -22,7 +22,7 @@ The official Windows installer is published as a GitHub Release asset:
 
 To update the application, download and run the installer from the latest release again. The desktop release line is not configured for automatic in-app updates.
 
-The installer targets 64-bit Windows. It uses the Microsoft Edge WebView2 runtime. If that runtime is missing, the installer silently downloads and installs its bootstrapper; an internet connection is therefore required for that first-time setup.
+The installer targets 64-bit Windows. Application, installer and uninstaller icons are generated from `apps/desktop/ui/app-icon.svg` by the pinned Tauri CLI before builds and tests. The 0.4.1 installer hook creates a desktop shortcut on a fresh install and on the first upgrade from versions before 0.4.1; later updates preserve a user's choice to remove it. It uses the Microsoft Edge WebView2 runtime. If that runtime is missing, the installer silently downloads and installs its bootstrapper; an internet connection is therefore required for that first-time setup.
 
 ## Current desktop features
 
@@ -31,6 +31,7 @@ The installer targets 64-bit Windows. It uses the Microsoft Edge WebView2 runtim
 - Clickable game and organisation profiles with evidence-filtered descriptions, releases, genres, credits, locations, relationships and source links.
 - Platform filters are populated from active `gia.platforms` reference records rather than a hard-coded list.
 - Price lookup for games with evidence-reviewed Steam app identifiers.
+- Read-only SEC EDGAR Financial data view in the upcoming Tauri 0.4.1 source build and the native Rust prototype, with exact-ticker lookup and official filing links. The already published Tauri 0.4.0 installer does not include it.
 - Official-retail prices only; keyshop values are excluded.
 - Backend address settings stored locally on the device.
 - Provider credentials remain on the server and are not shipped in the installer.
@@ -39,7 +40,7 @@ The standard GG.deals API supplies an aggregated lowest official-retail price ra
 
 ## Backend deployment requirements
 
-Deploy the Next.js application and PostgreSQL/PostGIS database separately. Configure the backend environment, including `DATABASE_URL` and `GG_DEALS_API_KEY`. Never add the GG.deals key to the desktop settings, client code, Pages workflow or static-site snapshot.
+Deploy the Next.js application and PostgreSQL/PostGIS database separately. Configure the backend environment, including `DATABASE_URL`, `GG_DEALS_API_KEY` and (for SEC EDGAR research) `SEC_EDGAR_USER_AGENT` with a monitored contact email. Never add the GG.deals key to the desktop settings, client code, Pages workflow or static-site snapshot.
 
 The desktop API endpoints are:
 
@@ -48,6 +49,7 @@ The desktop API endpoints are:
 - `GET /api/desktop/profile?kind=games|developers|publishers&id=<slug-or-uuid>` — public evidence-filtered profiles.
 - `GET /api/desktop/platforms` — active platform reference list for catalogue filters.
 - `GET /api/desktop/prices?gameIds=<uuid,...>&region=pl`
+- `GET /api/desktop/sec-financials?ticker=EA` — read-only SEC EDGAR annual facts for the Tauri 0.4.1 client and native Rust prototype; backend User-Agent configuration required, no API key.
 
 Tauri origins are allowlisted by default. For a custom origin, add it to `DESKTOP_ALLOWED_ORIGINS` on the backend. The API exposes only read-only public catalogue and price operations; protected review and publication remain server-side.
 
@@ -83,6 +85,8 @@ npm run desktop:build
 The NSIS installer is written beneath:
 
 `apps/desktop/src-tauri/target/release/bundle/nsis/`
+
+The Windows GitHub Actions job also runs `scripts/validate_windows_artifacts.ps1` after building both applications. It checks the native executable's x64 PE32+ header, embedded icon resource types and version metadata, and checks that exactly one supported x64 NSIS setup executable was produced. It records file sizes and SHA-256 hashes in `apps/desktop/native-rust/target/release/windows-build-manifest.json`; the manifest is retained alongside the executable and installer in the CI artifact. This is a static artifact check, not a substitute for clean-install, upgrade, uninstall or on-device icon acceptance.
 
 The desktop client can point to a local backend at `http://localhost:3000` during development. Public deployments must use HTTPS.
 

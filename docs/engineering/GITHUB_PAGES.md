@@ -26,11 +26,13 @@ GitHub Pages is a static host. It serves the dashboard interface, CSS, browser-s
 The following features work in the Pages build:
 - navigation across all product modules;
 - browser-side search of module names and any published studio, publisher, game, country or city records;
-- directory filter controls, sortable table columns and CSV export for records included in the static snapshot;
-- interactive map navigation, zoom and rendering of reviewed public locations included in the snapshot;
+- directory filter controls, sortable table columns and CSV export for records included in the static snapshot; CSV values beginning with spreadsheet formula prefixes are neutralized before export;
+- interactive map navigation, zoom and rendering of reviewed public locations included in the snapshot; missing, blank, non-finite or out-of-range coordinates are omitted rather than coerced to (0, 0), required source-attribution text must be present, and popup names/locations/source attribution are rendered as text rather than HTML;
 - source-status and data-activity views based on the snapshot.
 
 The current snapshot intentionally contains empty organization, game, country, city and map-location arrays. The PostgreSQL database has not yet been populated with reviewed catalogue records. The website displays explicit empty states rather than fabricated records. Search can still find the available modules; record search and CSV export become useful when reviewed records are published into the snapshot.
+
+The planned backend export, module mapping, rights/attribution requirements, versioned schema, last-known-good retention and 30-minute workflow are specified in [Public snapshot export](PUBLIC_SNAPSHOT_EXPORT.md). These are implementation requirements, not a claim that the scheduled exporter is already deployed.
 
 GitHub Pages cannot run the Next.js Node.js server, dynamic API routes, PostgreSQL/PostGIS queries or background workers. Consequently, the Pages build cannot provide live database writes, real-time API results, automated ingestion or the server-backed directory APIs. Those remain in the canonical application and require separate hosting.
 
@@ -48,18 +50,36 @@ The static workspace is also an installable Progressive Web App (PWA). The root 
 
 On desktop, open the deployed Pages URL in Microsoft Edge or Google Chrome and use the browser's **Install this site as an app / Install page as app** command. The installed app opens in a standalone window. The README contains browser-specific menu instructions.
 
-The service worker caches only same-origin public application files and the public JSON snapshot. It deliberately bypasses non-GET requests, requests carrying Authorization, credentialed requests and `/api/` paths. It does not cache cross-origin map tiles/styles. Offline mode therefore supports the application shell and last successfully loaded public snapshot; sign-in, live backend operations and map tiles still need a network connection.
+The Pages build stamps the service-worker cache namespace with the deployed commit SHA. A worker installation/update succeeds only after every allowlisted shell resource has been fetched, validated (including the public snapshot) and stored successfully, followed by a completion marker. If Cache Storage is unavailable, an asset fetch fails, the snapshot is invalid/oversized, or a cache write fails, the incomplete cache belonging to the attempted build is deleted and the new worker installation is rejected before `skipWaiting()`; on an update, the previous active worker and its cache remain in control. On first install, the website remains usable online without offline support until a later registration/update succeeds. Activation removes older GIA caches only when the completion marker exists. Navigation, scripts, styles and the JSON snapshot use network-first with the last known-good cached response as an offline fallback; other same-origin public assets use cache-first. Cache quota/write errors must not turn a successful online network response into an application failure. The worker bypasses non-GET requests, Authorization, credentialed requests, `/api/` paths and all cross-origin resources. It never caches third-party map tiles/styles. Offline mode supports the shell and cached public snapshot; sign-in, live backend operations and map tiles still need a network connection.
 
 The PWA is not a native Windows `.exe` installer. A signed native package would be a separate Tauri-based distribution project. Before Pages is enabled and deployed, the install link in the README is a target URL rather than a working download.
 
 ## Data snapshot contract
 
-`site/data/snapshot.json` is generated content consumed by `site/assets/app.js`. It must have:
-- `schemaVersion: 1`;
-- `mode: "static-preview"` for the manually maintained preview file;
-- array properties for `organizations`, `games`, `countries`, `cities`, `mapLocations`, `sources` and `activity`.
+The static file is site/data/snapshot.json and is consumed by the browser and the Service Worker.
 
-A future publishing pipeline may replace the static-preview value with a generated snapshot mode only after the records have passed source evidence, review and redistribution-rights checks. The browser only renders points already present in the published snapshot.
+The contract requires:
+- schemaVersion: 1;
+- mode: static-preview for the manually maintained preview or mode: published for a backend export;
+- arrays for organizations, games, countries, cities, mapLocations, sources and activity;
+- generatedAt: null or a valid timestamp for static-preview; a UTC ISO-8601 timestamp is mandatory for published;
+- an uncompressed size no larger than 10 MiB.
+
+The overview displays the validated `generatedAt` timestamp in the visitor's local time only for a published snapshot; the original UTC timestamp remains available in the time element's title. A published snapshot is labelled stale after 90 minutes without a new export. A timestamp more than five minutes in the future is flagged as a clock mismatch, not reported as fresh. The page schedules a single rerender at the next freshness transition while it remains open. A static preview is labelled as unpublished, and a failed snapshot load is labelled unavailable. No static snapshot is described as live.
+
+The browser loader and Service Worker validate the mode, schema and required arrays. The Service Worker streams and validates the snapshot before placing it in Cache Storage; an invalid HTTP 200, unsupported schema, malformed JSON or oversized payload does not replace the last known-good cached copy. The static-site validator enforces the same mode and size contract. The browser also validates coordinates and required source attribution before map rendering and uses text-only DOM popups for source names and attribution. Directory CSV export neutralizes formula-leading cells after optional whitespace/BOM and escapes CSV quotes.
+
+A future exporter may create mode: published only after records pass field-level evidence, source policy, rights-to-redistribution and attribution checks. The browser renders only public fields included in the published snapshot.
+
+## Automatic snapshot refresh — not configured
+
+The current Pages workflow has no schedule/cron trigger and no backend snapshot-export endpoint. The repository therefore does not refresh all static data every 30 minutes yet. It builds and deploys the checked-in static snapshot; the current file is intentionally an empty static-preview.
+
+The target refresh interval is 30 minutes after a backend exporter is available. The exporter must return only allowlisted public fields from approved, rights-cleared records. The GitHub Actions workflow must fetch to a temporary file, validate schema and size, check publication timestamp and attribution, then atomically use the new file in the Pages artifact. If the API is unavailable, the response is malformed, the snapshot is oversized or the rights check fails, the workflow must fail before deployment and retain the last successful Pages release.
+
+Before adding a schedule, configure a dedicated snapshot-export credential in GitHub Actions and a matching read-only backend endpoint. Do not reuse the administrator OAuth token, provider keys or a moderation secret. Add tests for invalid token, revoked rights, missing attribution, timeout, empty result, 5xx, wrong schema, stale timestamp and size overflow. schedule: cron: */30 * * * * is a possible trigger once those prerequisites are implemented; GitHub Actions cron timing is best-effort, not a real-time SLA.
+
+The 30-minute schedule describes how often GIA attempts to rebuild the snapshot, not how often upstream sources publish new facts. The UI displays validated generatedAt and data freshness and must never label a static snapshot as live. The exporter, dedicated read-only credential, scheduled workflow, publication tests and operational monitoring remain unimplemented until their deployment prerequisites exist.
 
 ## Local preview
 
@@ -72,6 +92,25 @@ python3 -m http.server 8000 --directory site
 ```
 
 Open `http://localhost:8000`.
+
+## Browser regression tests
+
+The static workspace has two complementary test layers:
+
+- `scripts/test_site_runtime.test.mjs` tests the snapshot loader and Service Worker failure paths with deterministic browser API mocks. It covers bounded JSON/UTF-8 reading, cache quota errors, incomplete precache, offline fallback, coordinate/attribution validation, stale timestamps and CSV formula handling.
+- `apps/web/e2e/site.spec.ts` runs in real Chromium through Playwright. It checks all 18 module routes, overview and empty states, the generated project logo, missing MapLibre CDN fallback, keyboard search and Escape, skip-to-content focus transfer without triggering the hash router, reduced-motion preferences, mobile navigation and horizontal overflow, directory filter URLs, live table sorting and a downloaded formula-safe CSV, invalid snapshot handling, XSS-safe table rendering, stale status, WCAG 2.2 AA automated checks on overview/developer/source-registry pages, and offline shell recovery through a real Service Worker.
+
+Run locally from the repository root:
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:e2e --workspace @gia/web
+```
+
+The E2E runner starts a small local static-file server rooted at `site/`; it does not start Next.js or require a database. Because the Pages workflow generates `site/assets/logo.webp` just before packaging, the local server maps that one exact public path to the original source logo in `docs/product/assets/`, while keeping all other file reads inside the static-site root and checking symlink resolution. MapLibre CDN requests are blocked in the deterministic UI tests to verify that the rest of the website remains usable when the optional map library cannot load. The browser test server binds only to `127.0.0.1`, which Chromium treats as a secure context. The production PWA loader gates registration on `window.isSecureContext`: secure HTTPS deployments and trusted localhost test/development contexts are allowed, while remote insecure HTTP origins are not. Browser document navigations and some same-origin app-shell subresources use `credentials="include"` by default. The worker allows that browser default only for same-origin document navigations and paths explicitly listed in `APP_SHELL` (including CSS, JavaScript, logo, manifest and the validated snapshot). Other credentialed resources, API routes, authorization-bearing requests and cross-origin requests remain outside the cache. The offline test uses a real Chromium Service Worker and Cache Storage.
+
+The `.github/workflows/web-checks.yml` workflow installs Chromium and runs these browser tests with the existing web/database test suite. A failing run uploads the Playwright HTML report, traces and screenshots as an Actions artifact. The Pages packaging workflow remains separate and continues to validate the static artifact before deployment.
 
 ## Deployment workflow
 

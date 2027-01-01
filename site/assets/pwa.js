@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  if (!("serviceWorker" in navigator) || location.protocol !== "https:") return;
+  if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
 
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./service-worker.js", { scope: "./" })

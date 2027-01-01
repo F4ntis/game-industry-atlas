@@ -142,6 +142,16 @@ export function normalizeSavedRecords(value) {
   return normalized;
 }
 
+export function buildSavedRecordsExport(records) {
+  return JSON.stringify(
+    normalizeSavedRecords(records).map(({kind,identifier,label,savedAt})=>({
+      kind,identifier,label,savedAt
+    })),
+    null,
+    2
+  );
+}
+
 export function toggleSavedRecord(records, record) {
   const current = normalizeSavedRecords(records);
   const candidate = normalizeSavedRecords([record])[0];
@@ -169,4 +179,19 @@ export function normalizePagination(value) {
   const requestedPage=toSafeInteger(value.page,1);
   const page=Math.max(1,Math.min(requestedPage,Math.max(1,totalPages)));
   return {page,pageSize,total,totalPages};
+}
+
+export function normalizeSecTicker(value) {
+  const ticker=String(value??"").trim().toUpperCase();
+  if (!/^[A-Z0-9][A-Z0-9.-]{0,9}$/.test(ticker)) throw new Error("Enter a valid SEC-listed ticker (1–10 letters, numbers, dots or hyphens).");
+  return ticker;
+}
+export function buildSecLookupParams(ticker) { return new URLSearchParams({ticker:normalizeSecTicker(ticker)}); }
+export function safeSecFilingUrl(value) {
+  if (typeof value!=="string") return null;
+  try {
+    const url=new URL(value);
+    if (url.protocol!=="https:" || !["sec.gov","www.sec.gov"].includes(url.hostname) || url.username || url.password) return null;
+    return url.toString();
+  } catch { return null; }
 }

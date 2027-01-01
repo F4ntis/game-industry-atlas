@@ -27,11 +27,11 @@
 
 ## Overview
 
-**GAME INDUSTRY ATLAS (GIA)** is an open-source research and discovery platform designed to bring the global games industry into one structured, navigable workspace.
+**GAME INDUSTRY ATLAS (GIA)** is an open-source research and discovery workspace for mapping, exploring and understanding the global video game industry.
 
-The project connects company and studio directories, game records, release histories, geographic information and industry intelligence. Its goal is not simply to aggregate names and numbers, but to make important information traceable: records are linked to evidence, source permissions and review history.
+It brings together game studios, publishers, games, releases, public industry locations and selected market and financial research. The project is designed around traceable records: important claims should link to their sources, carry clear dates and respect source permissions instead of presenting unverified estimates as facts.
 
-The platform is being developed as a modular product with a public web workspace, a Windows desktop application and a separately hosted backend for authenticated and data-intensive operations.
+GIA is split into distinct products: a fully static GitHub Pages website, a Windows desktop client, a separate native Rust migration prototype and a separately hosted API/database. The website and desktop clients do not share a bundled data store; both desktop clients request current published data through the dedicated backend.
 
 ## Explore the platform
 
@@ -48,7 +48,7 @@ The public workspace provides the navigation and interactive interface for these
 
 ## How the platform works
 
-GIA keeps three separate products and layers. GitHub Pages is a static public website with its own published snapshot. The Windows desktop application is a dedicated Tauri client with a separate interface that requests current published data from the hosted GIA API. The server runtime owns authentication, database operations, provider credentials and controlled publication.
+GitHub Pages is a fully static public website backed by its own published snapshot. The currently published Windows v0.4.0 application is the dedicated Tauri client. The Tauri source now prepares a 0.4.1 build with the GIA graphic icon and a read-only SEC EDGAR Financial data view, but that installer has not been published yet. A separate eframe/egui native Rust client is being developed as a migration prototype, not as the shipping application. Both desktop clients use the hosted GIA API rather than the Pages snapshot. The server runtime owns authentication, database operations, provider credentials and controlled publication.
 
 <p align="center">
   <img src="docs/product/assets/gia-platform-architecture.svg" alt="GAME INDUSTRY ATLAS platform architecture: public web and Windows clients, server runtime, source connectors and the public snapshot boundary" width="100%">
@@ -87,7 +87,7 @@ These rules are part of the product architecture, not just presentation guidelin
 3. The application installs for the current Windows user by default; administrator privileges are not normally required.
 4. Launch **GAME INDUSTRY ATLAS** from the Windows Start menu.
 
-The installer includes the dedicated desktop interface and uses the Microsoft Edge WebView2 runtime. On first launch, enter the HTTPS address of the separately hosted GIA backend in Connection settings. Live catalogue and price data require that backend and an internet connection; the desktop app does not bundle the GitHub Pages snapshot or provider credentials.
+The installer includes the dedicated Tauri interface and uses the Microsoft Edge WebView2 runtime. On first launch, enter the HTTPS address of the separately hosted GIA backend in Connection settings. Live catalogue and price data require that backend and an internet connection; the desktop app does not bundle the GitHub Pages snapshot or provider credentials. The SEC EDGAR view and GIA desktop icon/shortcut updates are prepared in the 0.4.1 source but are not part of the currently downloadable 0.4.0 release.
 
 **Windows security notice:** this release is not signed with a commercial code-signing certificate. Windows may display a SmartScreen or unknown-publisher warning. Download the installer only from the official repository release linked above.
 
@@ -99,12 +99,13 @@ The same public workspace is available at [f4ntis.github.io/game-industry-atlas]
 
 ## Current availability and scope
 
-The public GitHub Pages website and Windows desktop application are separate products. GitHub Pages remains a static website backed by its published snapshot. The Tauri desktop application is a dedicated API client that requests current published catalogue and official-retail price data from the separately hosted GIA backend; it does not bundle the website snapshot, database or provider credentials.
+The GitHub Pages website and Windows desktop application are separate products. Pages remains a static website backed by its own published snapshot. The Tauri client requests live published catalogue, official-retail price and (in the upcoming 0.4.1 build) read-only SEC research through the separately hosted GIA backend. The native Rust client is a separate migration prototype. Neither desktop application bundles the website snapshot, database, backend runtime or provider credentials.
 
 | Component | Current state |
 | --- | --- |
 | Public web workspace | Published on GitHub Pages. |
-| Windows desktop app | Dedicated Tauri client **v0.4.0**, published as the official [GitHub Release](https://github.com/F4ntis/game-industry-atlas/releases/tag/desktop-v0.4.0). Connects to the separately hosted API and keeps saved records on the local device. |
+| Windows desktop app | The published Tauri client is **v0.4.0** ([GitHub Release](https://github.com/F4ntis/game-industry-atlas/releases/tag/desktop-v0.4.0)). The source prepares v0.4.1 with the GIA graphic icon, first-install shortcut handling and read-only SEC EDGAR research; that newer installer is not published yet. |
+| Native Rust desktop prototype | Separate eframe/egui client under `apps/desktop/native-rust/`, with live catalogues, local saved records, official-retail price comparison and read-only SEC research. It remains a migration prototype and is not the shipping Windows release. |
 | Public data snapshot | Uses `static-preview` mode. Catalogue arrays remain empty until reviewed records are approved for publication. |
 | Next.js API and authentication | Application code is in the repository; the desktop client uses read-only desktop API routes. Production hosting and connection settings still need deployment. |
 | PostgreSQL / PostGIS | Database schema, migrations and integration tests are included; production data is not bundled with the desktop app. |
@@ -118,7 +119,7 @@ The public GitHub Pages website and Windows desktop application are separate pro
 | Layer | Technologies |
 | --- | --- |
 | Public workspace | HTML, CSS, JavaScript, MapLibre GL JS |
-| Desktop distribution | Tauri 2, Rust, Windows WebView2, NSIS |
+| Desktop distribution | Shipping client: Tauri 2, Rust, Windows WebView2, NSIS; migration prototype: native Rust with eframe/egui |
 | Server application | Next.js, TypeScript, Auth.js |
 | Database | PostgreSQL 18, PostGIS 3.7 |
 | Discovery and ingestion | Node.js worker, IGDB and Wikidata connector foundations |
@@ -193,7 +194,7 @@ npm run build
 apps/
   web/                    Next.js application and server-side API
   worker/                 Discovery and ingestion worker
-  desktop/                Dedicated Tauri Windows desktop client and UI
+  desktop/                Tauri Windows client and parallel native Rust migration target
 packages/
   database/               PostgreSQL/PostGIS schema, migrations and queries
 site/                     Separate static public website and GitHub Pages workspace
@@ -212,8 +213,10 @@ scripts/                  Validation scripts
 - [Architecture decisions](docs/architecture/README.md)
 - [Database foundation](docs/engineering/DATABASE_FOUNDATION.md)
 - [Windows desktop application](docs/engineering/WINDOWS_DESKTOP_APP.md)
+- [Nadrzędny plan hardeningu i rozwoju (od uruchomienia lokalnego do wydania)](docs/engineering/PLAN_TWARDENIA_I_ROZWOJU.md)
 - [GG.deals price integration](docs/engineering/GG_DEALS_PRICING.md)
 - [GitHub Pages deployment](docs/engineering/GITHUB_PAGES.md)
+- [Public snapshot export and 30-minute refresh plan](docs/engineering/PUBLIC_SNAPSHOT_EXPORT.md)
 - [Authentication and application roles](docs/engineering/AUTHENTICATION_AND_ACCESS.md)
 - [Source governance](docs/engineering/SOURCE_GOVERNANCE.md)
 - [IGDB discovery](docs/engineering/IGDB_DISCOVERY.md)

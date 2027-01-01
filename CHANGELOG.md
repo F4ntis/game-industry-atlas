@@ -1,5 +1,51 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Added a read-only SEC EDGAR Financial data view to the Tauri client source for the upcoming 0.4.1 build, including backend-only User-Agent diagnostics and official filing links; the published 0.4.0 installer remains unchanged.
+- Replaced text-only desktop branding with the shared GIA map-and-pin icon, generated Windows application/installer/uninstaller assets from the SVG, and added first-install/upgrade desktop shortcut handling.
+- Bounded IGDB connector response reads to 2 MiB during streaming, rejected invalid UTF-8, and cancelled discarded response bodies on 4xx, 429 and 5xx paths.
+- Added IGDB regression tests for declared/streamed size overflow, malformed encoding, transient retry recovery, and cancellation of all bounded retry response bodies.
+- Added automated Windows PE architecture, embedded icon and product-version checks after building the native executable and NSIS installer; retain a SHA-256 build manifest as a CI artifact.
+- Removed the redundant feature-branch push trigger from web-checks so open feature PRs run one web-check workflow instead of duplicate push and pull-request checks.
+- Replaced the Windows workflow's automatic Cargo.lock bot commit with a read-only lockfile synchronization check on the exact tested PR commit, avoiding secondary bot-authored commits and approval-gated duplicate CI runs.
+- Hardened native Saved-record loading with a 512 KiB + 1 byte streaming cap, avoiding an unbounded allocation if a file grows after metadata inspection; malformed, empty, invalid UTF-8 and unsupported-version data is preserved.
+- Enabled the native eframe AccessKit accessibility tree, linked visible labels to text inputs, filters, market selection and game-selection checkboxes, and added an egui_kittest regression test for accessible widget names across all native screens.
+- Cancelled non-retryable SEC EDGAR response bodies and added a regression test for provider stream cleanup.
+- Extracted the server-side application role/permission matrix into a pure module and added regression tests for all five roles, the union of multiple role assignments and fail-closed malformed/unknown roles.
+- Made the GitHub-ID bootstrap administrator grant one-time: it is allowed only when no active administrator exists, shares a row lock with administrator role/status changes, and cannot restore a revoked administrator role on a later OAuth login.
+- Expanded PostgreSQL smoke coverage for a second allowlisted account and repeated sign-in after the original bootstrap administrator is revoked.
+- Isolated the shared API authorization decision and added regression tests for missing identity (401), unavailable session provider (sanitized 503), pending/suspended account (403), CSRF/origin denial, permission denial, allowed read/mutation requests, lazy origin evaluation and no-store error responses.
+- Added a static API route inventory test that fails when a POST/PUT/PATCH/DELETE handler omits the mutation guard or reads the request body before authorization.
+- Aligned game-lineage review with its dedicated `manage_lineage` permission, which is assigned to reviewer and publisher roles.
+- Added a Playwright Chromium end-to-end suite for the static Pages workspace, including all 18 module routes, generated logo loading, keyboard search and skip navigation, reduced motion, mobile navigation, URL filters, invalid snapshots, XSS-safe tables, stale freshness, unknown routes and offline Service Worker recovery.
+- Verified live directory table sorting and formula-safe CSV downloads in Chromium, including UTF-8 BOM, export filename, quoted values and formula prefix neutralization.
+- Added automated axe-core WCAG 2.2 AA scans for the overview, developer directory and source registry.
+- Integrated browser installation, E2E execution and failure-report artifacts into web CI.
+- Removed unsafe fallbacks from public read-model source/canonical URLs: invalid schemes now become null instead of being returned raw; valid public HTTP(S) URLs have credentials, query strings and fragments stripped.
+- Added read-model regression tests for invalid schemes and sensitive URL components.
+- Hardened GitHub Pages map coordinates so missing/null/blank values cannot be coerced to the false location (0, 0), and malformed role fields cannot break the map.
+- Enforced required map-source attribution from the public snapshot and displayed source name/attribution using text-only DOM nodes.
+- Preserved and displayed the validated publication timestamp for published static snapshots, marked snapshots stale after 90 minutes, flagged future timestamps beyond five minutes as clock mismatch, and updated status while the page remains open.
+- Kept map popups text-only and directory table values HTML-escaped to avoid interpreting public snapshot fields as markup.
+- Neutralized spreadsheet formula prefixes in public directory CSV exports, including after whitespace and BOM characters.
+- Allowed Service Worker registration in secure localhost contexts using `window.isSecureContext`, while continuing to block insecure remote HTTP origins; this makes the offline browser acceptance test exercise the real worker.
+- Fixed offline static document navigation and app-shell resources: browser-default `credentials=include` is permitted only for same-origin document navigations and the explicit public app-shell allowlist; other credentialed fetches, API paths and authorization-bearing requests remain outside the cache.
+- Fixed the skip-to-content link so it focuses the main landmark without changing the SPA hash and triggering a route rerender.
+- Hardened GitHub Pages PWA installation and updates: an incomplete app-shell/snapshot precache rejects the new Service Worker before takeover, removes only the incomplete cache from the failed build, and retains the previous active worker/cache on updates.
+- Added runtime regression coverage for PWA cache failures, validated snapshots, map coordinates and CSV formula handling.
+- Expanded SEC EDGAR regression tests for ambiguous tickers, forbidden upstream statuses, malformed JSON/UTF-8, transient 503 recovery and bounded 429/5xx retries with sanitized errors.
+- Added the backend-only SEC EDGAR ticker lookup and annual US-GAAP facts research route, with paced/cached requests, filing attribution and automated tests.
+- Ported the SEC financial research view into the native Rust client with asynchronous requests, cancellation, strict SEC-link validation and explicit read-only scope.
+- Added a standalone native Rust desktop prototype using eframe/egui, with an independent shell, per-user backend settings and a staged Tauri replacement plan.
+- Added a reusable asynchronous Reqwest client with connection pooling, a bounded Tokio runtime, request cancellation, typed game/organization catalogue models and virtualized live Games, Developers and Publishers views.
+- Added native evidence-backed game and organization profiles with source links, releases, organization credits, public locations, franchise/lineage information and cancellable profile requests.
+- Added a versioned, bounded device-local Rust Saved records store, with profile save/remove actions, a virtualized offline list, validation and atomic file replacement.
+- Added a native official-retail price comparison workspace using the existing GIA prices endpoint, including up to 10 selected games, 19 markets, current/historical retail lows, provider attribution and spreadsheet-safe CSV clipboard export.
+- Kept the Tauri client and its Windows installer workflow active while native feature parity and Windows acceptance checks are incomplete.
+
+
 ## [0.4.0] - 2026-12-31
 
 ### Added

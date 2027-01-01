@@ -153,6 +153,9 @@ if (fs.existsSync(operationsSourcePath)) {
       errors.push("Missing required industry query service: " + exportName);
     }
   }
+  if (/safePublicUrl\([^)]*\)\s*\?\?\s*row\./.test(operationsSource)) {
+    errors.push("Public read-model URLs must never fall back to an unsanitized database value");
+  }
 }
 
 const lineageSourcePath = path.join(database, "src/game-lineage.ts");
@@ -182,6 +185,9 @@ const requiredDesktopFiles = [
   "src-tauri/build.rs",
   "src-tauri/src/main.rs",
   "src-tauri/icons/icon.ico",
+  "src-tauri/windows/installer.nsh",
+  "ui/app-icon.svg",
+  "test/branding.test.mjs",
   "ui/index.html",
   "ui/app.css",
   "ui/core.js",
@@ -315,9 +321,13 @@ if (!packageJson.scripts?.["desktop:dev"] || !packageJson.scripts?.["desktop:bui
   errors.push("Root desktop development and build commands are missing");
 }
 const iconBytes = fs.readFileSync(path.join(desktop, "src-tauri/icons/icon.ico"));
-if (iconBytes.length < 100 || iconBytes.readUInt16LE(0) !== 0 || iconBytes.readUInt16LE(2) !== 1 || iconBytes.readUInt16LE(4) === 0) {
-  errors.push("Desktop app icon is not a valid Windows ICO file");
-}
+if (iconBytes.length < 100 || iconBytes.readUInt16LE(0) !== 0 || iconBytes.readUInt16LE(2) !== 1 || iconBytes.readUInt16LE(4) === 0) errors.push("Desktop app icon is not a valid Windows ICO file");
+const desktopIconSvg = fs.readFileSync(path.join(desktop, "ui/app-icon.svg"), "utf8");
+if (!desktopIconSvg.includes('viewBox="0 0 512 512"') || !desktopIconSvg.includes('fill="#ef4444"')) errors.push("Desktop vector brand icon is missing its expected GIA symbol");
+if (!desktopHtml.includes('<link rel="icon" href="./app-icon.svg"') || !desktopHtml.includes('<img class="brand-icon" src="./app-icon.svg"')) errors.push("Desktop UI must display the shared GIA graphic brand icon");
+if (desktopPackage.scripts?.icons !== "tauri icon ./ui/app-icon.svg --output ./src-tauri/icons") errors.push("Desktop builds and tests must generate native icons from the shared SVG");
+const installerHook = fs.readFileSync(path.join(desktop, "src-tauri/windows/installer.nsh"), "utf8");
+if (desktopConfig.bundle?.windows?.nsis?.installerHooks !== "windows/installer.nsh" || !installerHook.includes("!macro NSIS_HOOK_POSTINSTALL") || !installerHook.includes("Call CreateOrUpdateDesktopShortcut")) errors.push("NSIS must create a desktop shortcut after installation and preserve user preference on upgrades");
 if (!packageJson.scripts?.["db:migrate"] || !packageJson.scripts?.["db:test"]) {
   errors.push("Root database migration and smoke-test scripts are missing");
 }

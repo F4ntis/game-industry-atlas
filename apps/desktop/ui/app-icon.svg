@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>GAME INDUSTRY ATLAS</title>
+  <rect width="512" height="512" rx="104" fill="#09090b"/>
+  <rect x="34" y="34" width="444" height="444" rx="82" fill="none" stroke="#27272a" stroke-width="8"/>
+  <path d="M104 146 222 104l94 40 92-34v202l-92 35-94-40-118 42z" fill="none" stroke="#f4f4f5" stroke-width="18" stroke-linejoin="round"/>
+  <path d="M222 104v203m94-163v203" fill="none" stroke="#a1a1aa" stroke-width="14" stroke-linecap="round"/>
+  <path d="M316 128c-31 0-56 25-56 56 0 43 56 97 56 97s56-54 56-97c0-31-25-56-56-56z" fill="#ef4444"/>
+  <circle cx="316" cy="184" r="18" fill="#09090b"/>
+  <text x="256" y="414" text-anchor="middle" fill="#f4f4f5" font-family="Arial, Helvetica, sans-serif" font-size="68" font-weight="800" letter-spacing="10">GIA</text>
+</svg>

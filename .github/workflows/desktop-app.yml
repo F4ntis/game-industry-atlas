@@ -8,16 +8,25 @@ on:
       - "apps/desktop/**"
       - "apps/web/app/api/desktop/**"
       - "apps/web/lib/desktop-cors.ts"
+      - "apps/web/lib/sec-edgar.ts"
+      - "apps/web/lib/bounded-json.ts"
       - "packages/database/src/store-prices.ts"
+      - "packages/database/src/api-usage.ts"
+      - "packages/database/src/operations.ts"
       - "packages/database/package.json"
+      - "packages/database/migrations/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/desktop-app.yml"
       - "scripts/validate_app.mjs"
       - "scripts/validate_docs.py"
+      - "scripts/validate_windows_artifacts.ps1"
       - "README.md"
       - "CHANGELOG.md"
       - "docs/engineering/WINDOWS_DESKTOP_APP.md"
+      - "docs/engineering/NATIVE_RUST_DESKTOP_MIGRATION.md"
+      - "docs/engineering/SEC_EDGAR.md"
+      - "docs/engineering/GG_DEALS_PRICING.md"
       - "docs/product/GITHUB_PAGES_PRODUCT_PLAN.md"
   push:
     branches:
@@ -38,7 +47,7 @@ jobs:
     name: Build Windows installer
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
@@ -52,60 +61,76 @@ jobs:
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: stable
+          components: rustfmt, clippy
       - name: Synchronize npm workspace lockfile
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install Node dependencies
         run: npm ci --no-audit --no-fund
-      - name: Generate the desktop Cargo lockfile
+      - name: Generate the Tauri Cargo lockfile
         run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Generate the native Rust Cargo lockfile
+        run: cargo generate-lockfile --manifest-path apps/desktop/native-rust/Cargo.toml
       - name: Validate repository and desktop configuration
         run: |
           npm run validate:app
           npm run validate:docs
       - name: Test desktop client security and formatting helpers
         run: npm run desktop:test
+      - name: Check native Rust formatting
+        run: cargo fmt --manifest-path apps/desktop/native-rust/Cargo.toml -- --check
+      - name: Test native Rust desktop client
+        run: cargo test --manifest-path apps/desktop/native-rust/Cargo.toml --locked
+      - name: Lint native Rust desktop client
+        run: cargo clippy --manifest-path apps/desktop/native-rust/Cargo.toml --all-targets --locked -- -D warnings
+      - name: Build native Rust desktop client
+        run: cargo build --manifest-path apps/desktop/native-rust/Cargo.toml --release --locked
       - name: Build NSIS installer
         run: npm run desktop:build
-      - name: Upload Windows installer
+      - name: Validate Windows executable and installer metadata
+        shell: pwsh
+        run: pwsh -NoLogo -NoProfile -File scripts/validate_windows_artifacts.ps1
+      - name: Upload Windows desktop build artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: GAME-INDUSTRY-ATLAS-Windows-Setup
-          path: apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          name: GAME-INDUSTRY-ATLAS-Windows-Desktop-Builds
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+            apps/desktop/native-rust/target/release/game-industry-atlas-native.exe
+            apps/desktop/native-rust/target/release/windows-build-manifest.json
           if-no-files-found: error
           retention-days: 14
 
   desktop-lockfile:
-    name: Commit verified Rust lockfile
+    name: Verify desktop Cargo lockfiles are synchronized
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     needs:
       - build-test
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
     steps:
-      - name: Checkout pull request branch
+      - name: Checkout the exact tested pull request commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
-          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: stable
-      - name: Generate the desktop Cargo lockfile
-        run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
-      - name: Commit lockfile only when it changed
+      - name: Regenerate both desktop lockfiles
         run: |
-          git add apps/desktop/src-tauri/Cargo.lock
-          if git diff --cached --quiet -- apps/desktop/src-tauri/Cargo.lock; then
-            echo "Cargo.lock is already synchronized."
-            exit 0
+          cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
+          cargo generate-lockfile --manifest-path apps/desktop/native-rust/Cargo.toml
+      - name: Require committed lockfiles to be synchronized
+        shell: bash
+        run: |
+          if ! git diff --quiet -- apps/desktop/src-tauri/Cargo.lock apps/desktop/native-rust/Cargo.lock; then
+            echo "::error::Cargo lockfiles are out of sync. Regenerate both lockfiles locally and commit the changes before requesting review."
+            git --no-pager diff --stat -- apps/desktop/src-tauri/Cargo.lock apps/desktop/native-rust/Cargo.lock
+            exit 1
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "build: sync Windows desktop Cargo lockfile"
-          git push
+          echo "Both desktop Cargo lockfiles match the tested dependency manifests."
   release:
     name: Publish Windows desktop release
     if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/desktop-v') || startsWith(github.ref, 'refs/heads/release-desktop-v'))
@@ -124,12 +149,15 @@ jobs:
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: stable
+          components: rustfmt, clippy
       - name: Synchronize npm workspace lockfile
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install Node dependencies
         run: npm ci --no-audit --no-fund
-      - name: Generate the desktop Cargo lockfile
+      - name: Generate the Tauri Cargo lockfile
         run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Generate the native Rust Cargo lockfile
+        run: cargo generate-lockfile --manifest-path apps/desktop/native-rust/Cargo.toml
       - name: Validate desktop release metadata
         run: npm run validate:app
       - name: Test desktop client

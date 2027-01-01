@@ -1,13 +1,14 @@
 {
   "name": "@gia/desktop",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Dedicated Windows desktop application for GAME INDUSTRY ATLAS.",
   "scripts": {
     "tauri": "tauri",
-    "dev": "tauri dev",
-    "build": "tauri build",
-    "test": "node --check ./ui/app.js && node --test ./test/*.test.mjs"
+    "dev": "npm run icons && tauri dev",
+    "build": "npm run icons && tauri build",
+    "test": "npm run icons && node --check ./ui/app.js && node --test ./test/*.test.mjs",
+    "icons": "tauri icon ./ui/app-icon.svg --output ./src-tauri/icons"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.1"

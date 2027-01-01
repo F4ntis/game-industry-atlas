@@ -2,6 +2,32 @@
 
 ## Current milestone: source-backed industry intelligence dashboard
 
+### Desktop native Rust migration
+
+- [x] Created an independent native Rust application shell using eframe/egui; it does not embed Tauri or a browser WebView.
+- [x] Added one Rust-generated GIA map-and-pin graphic for the eframe window/taskbar/sidebar and embedded a multi-resolution ICO resource into the Windows executable through build.rs. Windows resource compilation and extracted-icon inspection remain acceptance checks.
+- [x] Added per-user backend-origin settings and strict remote HTTPS / localhost HTTP validation. Settings are capped at 16 KiB, malformed files are reported without being silently overwritten, and updates use a synced temporary file with atomic replacement.
+- [x] Added non-blocking backend health diagnostics for database and server-side providers.
+- [x] Added a reusable async Reqwest client, bounded two-worker Tokio runtime, connection pooling and a 2 MiB response-size limit.
+- [x] Ported the first live games catalogue view with typed models, server-side pagination, bounded search, superseded-request cancellation, stale-response rejection and virtualized rows.
+- [x] Port developer and publisher directories with country filtering, typed responses, cancellable requests, stale-response rejection and virtualized rows.
+- [x] Port game status/platform and organization country filter controls.
+- [x] Port evidence-backed game and organization profiles with credits, releases, aliases, genres, franchise/lineage links, locations and relationships.
+- [x] Add source attribution and safe external evidence links; cancel stale profile requests and preserve the return path to the catalogue.
+- [x] Port device-local Saved records with a versioned bounded JSON store, validation, deduplication, atomic replacement and a 500-record cap.
+- [x] Add save/remove controls to profiles and a virtualized local Saved records workspace with offline visibility and backend-required profile opening.
+- [x] Add a bounded JSON-file bridge for legacy saved-record exports; automatic reading of Tauri WebView localStorage is not implemented and still requires a user-triggered export/import.
+- [x] Port official-retail price comparison with 10-game batching, 19 regions, cross-page selection, current/historical lows, server-side provider credentials, attribution and formula-safe CSV clipboard export.
+- [x] Port SEC EDGAR financial research through the separate backend route, with asynchronous native lookup, ticker validation, annual facts and official SEC filing links.
+- [ ] Complete keyboard/accessibility, high-DPI, installer, upgrade and uninstall acceptance tests.
+- [ ] Add browser E2E coverage for the Pages shell and critical server-backed workflows.
+- [ ] Add desktop UI automation for navigation, retry states, cancellation and settings.
+- [ ] Measure startup, idle memory, CPU, interaction latency and installer size against the current Tauri build.
+- [ ] Cut over the production release only after feature parity and successful Windows acceptance.
+
+The Tauri client remains the current functional desktop release. The native prototype is developed alongside it. The GitHub Pages website remains static and separate; neither desktop target bundles the backend or database.
+
+
 ### Completed
 - [x] Public repository, audited product specification and architecture decisions.
 - [x] User-supplied logo, responsive dashboard shell and module navigation.
