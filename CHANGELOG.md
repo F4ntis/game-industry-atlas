@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- Bounded IGDB connector response reads to 2 MiB during streaming, rejected invalid UTF-8, and cancelled discarded response bodies on 4xx, 429 and 5xx paths.
+- Added IGDB regression tests for declared/streamed size overflow, malformed encoding, transient retry recovery, and cancellation of all bounded retry response bodies.
 - Hardened native Saved-record loading with a 512 KiB + 1 byte streaming cap, avoiding an unbounded allocation if a file grows after metadata inspection; malformed, empty, invalid UTF-8 and unsupported-version data is preserved.
 - Enabled the native eframe AccessKit accessibility tree, linked visible labels to text inputs, filters, market selection and game-selection checkboxes, and added an egui_kittest regression test for accessible widget names across all native screens.
 - Extracted the server-side application role/permission matrix into a pure module and added regression tests for all five roles, the union of multiple role assignments and fail-closed malformed/unknown roles.
