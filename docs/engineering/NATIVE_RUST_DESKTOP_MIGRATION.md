@@ -50,7 +50,7 @@ The toolkit choice is therefore provisional until the catalogue and profile modu
 
 - [x] Port evidence-backed game and organization profiles using the existing read-only profile API.
 - [x] Display public source attribution and validate external evidence URLs before opening them.
-- [x] Link parent organizations, corporate relationships, game credits and game lineage to their related profiles.
+- [x] Link parent organizations, corporate relationships, game credits and game lineage to their related profiles; parent links require approved field evidence, allowed source/evidence redistribution rights and attribution text where required.
 - [x] Add an unfiltered read-only organization profile lookup while preserving developer/publisher role checks on their directory routes.
 - [x] Keep a bounded 20-entry in-profile navigation history, restore the previous profile on Back and clear history when the backend changes.
 - [x] Cancel profile requests on selection changes, navigation and backend changes; ignore stale results.
