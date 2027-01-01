@@ -4,6 +4,8 @@
 
 ### Added
 - Extracted the server-side application role/permission matrix into a pure module and added regression tests for all five roles, the union of multiple role assignments and fail-closed malformed/unknown roles.
+- Made the GitHub-ID bootstrap administrator grant one-time: it is allowed only when no active administrator exists, shares a row lock with administrator role/status changes, and cannot restore a revoked administrator role on a later OAuth login.
+- Expanded PostgreSQL smoke coverage for a second allowlisted account and repeated sign-in after the original bootstrap administrator is revoked.
 - Isolated the shared API authorization decision and added regression tests for missing identity (401), unavailable session provider (sanitized 503), pending/suspended account (403), CSRF/origin denial, permission denial, allowed read/mutation requests, lazy origin evaluation and no-store error responses.
 - Added a static API route inventory test that fails when a POST/PUT/PATCH/DELETE handler omits the mutation guard or reads the request body before authorization.
 - Aligned game-lineage review with its dedicated `manage_lineage` permission, which is assigned to reviewer and publisher roles.
