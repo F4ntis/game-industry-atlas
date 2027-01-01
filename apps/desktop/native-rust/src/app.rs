@@ -5396,7 +5396,10 @@ mod tests {
     };
     use crate::config::AppConfig;
     use eframe::egui::{Key, accesskit::Role};
-    use egui_kittest::{Harness, kittest::{NodeT, Queryable}};
+    use egui_kittest::{
+        Harness,
+        kittest::{NodeT, Queryable},
+    };
     use std::time::{Duration, Instant};
 
     #[test]
