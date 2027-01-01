@@ -18,7 +18,7 @@ This is the native-Rust desktop migration target. It is developed next to the cu
 - Detailed game and organization profiles, including credits, releases, genres, aliases, franchise/lineage links, public locations and organization relationships.
 - Evidence attribution on profile records, with external links restricted to HTTP/HTTPS URLs without embedded credentials.
 - Profile requests run asynchronously, are cancellable and cannot overwrite a newer selected record.
-- Follow organization parents, corporate relationships, game credits and game lineage directly into related verified profiles; nested navigation keeps a bounded 20-entry history with a context-aware Back action.
+- Follow organization parents, corporate relationships, game credits and game lineage directly into related verified profiles; parent links require approved field evidence and allowed redistribution rights and display their source attribution. Nested navigation keeps a bounded 20-entry history with a context-aware Back action.
 - General organization profile lookups use the read-only profile API without applying a developer/publisher role filter; directory lookups remain role-gated.
 - Device-local Saved records with a versioned JSON format, a 500-record limit, a 512 KiB file limit enforced during streaming reads (not only by file metadata), validation, deduplication and atomic replacement; malformed, invalid UTF-8 and unsupported-version files are preserved for read-only recovery.
 - Save/remove controls on verified profiles and a virtualized Saved records list that can reopen profiles when the backend is connected.
