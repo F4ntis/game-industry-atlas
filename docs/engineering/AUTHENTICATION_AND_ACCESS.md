@@ -43,7 +43,7 @@ The application resolves the account's roles from PostgreSQL during Auth.js JWT 
 | `publisher` | Publish reviewed canonical drafts, apply approved field proposals, and publish/withdraw newsroom items |
 | `source_manager` | Register data sources, review terms/rights and enable/disable connectors |
 
-The roles are global to this application. Organisation-specific or project-specific scopes are not implemented. Grant only the roles needed for an operator's work.
+The roles are global to this application. Organisation-specific or project-specific scopes are not implemented. Grant only the roles needed for an operator's work. The server-side permission matrix is isolated in `apps/web/lib/api-permissions.ts`; regression tests assert every documented permission for all five roles, role unions and fail-closed handling of malformed/unknown session roles.
 
 ## Administration and audit
 
