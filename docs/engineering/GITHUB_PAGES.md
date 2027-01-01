@@ -98,7 +98,7 @@ Open `http://localhost:8000`.
 The static workspace has two complementary test layers:
 
 - `scripts/test_site_runtime.test.mjs` tests the snapshot loader and Service Worker failure paths with deterministic browser API mocks. It covers bounded JSON/UTF-8 reading, cache quota errors, incomplete precache, offline fallback, coordinate/attribution validation, stale timestamps and CSV formula handling.
-- `apps/web/e2e/site.spec.ts` runs in real Chromium through Playwright. It checks all 18 module routes, overview and empty states, missing MapLibre CDN fallback, keyboard search, mobile navigation and horizontal overflow, directory filter URLs, invalid snapshot handling, XSS-safe table rendering, stale status and offline shell recovery through a real Service Worker.
+- `apps/web/e2e/site.spec.ts` runs in real Chromium through Playwright. It checks all 18 module routes, overview and empty states, the generated project logo, missing MapLibre CDN fallback, keyboard search and Escape, skip-to-content keyboard navigation, reduced-motion preferences, mobile navigation and horizontal overflow, directory filter URLs, invalid snapshot handling, XSS-safe table rendering, stale status and offline shell recovery through a real Service Worker.
 
 Run locally from the repository root:
 
@@ -108,7 +108,7 @@ npx playwright install chromium
 npm run test:e2e --workspace @gia/web
 ```
 
-The E2E runner starts a small local static-file server rooted at `site/`; it does not start Next.js or require a database. MapLibre CDN requests are blocked in the deterministic UI tests to verify that the rest of the website remains usable when the optional map library cannot load. The offline test uses localhost's secure-context Service Worker support and a real Chromium cache.
+The E2E runner starts a small local static-file server rooted at `site/`; it does not start Next.js or require a database. Because the Pages workflow generates `site/assets/logo.webp` just before packaging, the local server maps that one exact public path to the original source logo in `docs/product/assets/`, while keeping all other file reads inside the static-site root and checking symlink resolution. MapLibre CDN requests are blocked in the deterministic UI tests to verify that the rest of the website remains usable when the optional map library cannot load. The offline test uses localhost's secure-context Service Worker support and a real Chromium cache.
 
 The `.github/workflows/web-checks.yml` workflow installs Chromium and runs these browser tests with the existing web/database test suite. A failing run uploads the Playwright HTML report, traces and screenshots as an Actions artifact. The Pages packaging workflow remains separate and continues to validate the static artifact before deployment.
 
