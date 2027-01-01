@@ -98,7 +98,7 @@ Open `http://localhost:8000`.
 The static workspace has two complementary test layers:
 
 - `scripts/test_site_runtime.test.mjs` tests the snapshot loader and Service Worker failure paths with deterministic browser API mocks. It covers bounded JSON/UTF-8 reading, cache quota errors, incomplete precache, offline fallback, coordinate/attribution validation, stale timestamps and CSV formula handling.
-- `apps/web/e2e/site.spec.ts` runs in real Chromium through Playwright. It checks all 18 module routes, overview and empty states, the generated project logo, missing MapLibre CDN fallback, keyboard search and Escape, skip-to-content keyboard navigation, reduced-motion preferences, mobile navigation and horizontal overflow, directory filter URLs, invalid snapshot handling, XSS-safe table rendering, stale status and offline shell recovery through a real Service Worker.
+- `apps/web/e2e/site.spec.ts` runs in real Chromium through Playwright. It checks all 18 module routes, overview and empty states, the generated project logo, missing MapLibre CDN fallback, keyboard search and Escape, skip-to-content keyboard navigation, reduced-motion preferences, mobile navigation and horizontal overflow, directory filter URLs, live table sorting and a downloaded formula-safe CSV, invalid snapshot handling, XSS-safe table rendering, stale status and offline shell recovery through a real Service Worker.
 
 Run locally from the repository root:
 
