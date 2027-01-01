@@ -15,6 +15,8 @@
 - Kept map popups text-only and directory table values HTML-escaped to avoid interpreting public snapshot fields as markup.
 - Neutralized spreadsheet formula prefixes in public directory CSV exports, including after whitespace and BOM characters.
 - Allowed Service Worker registration in secure localhost contexts using `window.isSecureContext`, while continuing to block insecure remote HTTP origins; this makes the offline browser acceptance test exercise the real worker.
+- Fixed offline static document navigation: same-origin Pages navigations (whose browser requests use `credentials=include`) now reach the network-first/last-known-good worker path; private credentialed subresource fetches, API paths and authorization-bearing requests remain outside the cache.
+- Fixed the skip-to-content link so it focuses the main landmark without changing the SPA hash and triggering a route rerender.
 - Hardened GitHub Pages PWA installation and updates: an incomplete app-shell/snapshot precache rejects the new Service Worker before takeover, removes only the incomplete cache from the failed build, and retains the previous active worker/cache on updates.
 - Added runtime regression coverage for PWA cache failures, validated snapshots, map coordinates and CSV formula handling.
 - Expanded SEC EDGAR regression tests for ambiguous tickers, forbidden upstream statuses, malformed JSON/UTF-8, transient 503 recovery and bounded 429/5xx retries with sanitized errors.
