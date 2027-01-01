@@ -303,6 +303,8 @@ export async function getOrganizationProfile(
     parent_id: string | null;
     parent_name: string | null;
     parent_slug: string | null;
+    parent_source_name: string | null;
+    parent_evidence_url: string | null;
     roles: string[];
     last_verified_at: Date | null;
   }>(
@@ -338,7 +340,8 @@ export async function getOrganizationProfile(
     "THEN organization.website_url ELSE NULL END AS website_url, " +
     "legal.legal_name, legal.entity_type AS legal_entity_type, legal.operating_status AS legal_entity_status, " +
     "country.name_en AS jurisdiction_country, parent.id AS parent_id, parent.display_name AS parent_name, " +
-    "parent.canonical_slug AS parent_slug, " +
+    "parent.canonical_slug AS parent_slug, parent_evidence.source_name AS parent_source_name, " +
+    "parent_evidence.evidence_url AS parent_evidence_url, " +
     "ARRAY(SELECT organization_role.role FROM gia.organization_roles organization_role " +
     "  WHERE organization_role.organization_unit_id = organization.id ORDER BY organization_role.role) AS roles, " +
     "(SELECT max(field.reviewed_at) FROM gia.field_evidence field " +
@@ -350,7 +353,19 @@ export async function getOrganizationProfile(
     "FROM gia.organization_units organization " +
     "LEFT JOIN gia.legal_entities legal ON legal.id = organization.legal_entity_id " +
     "LEFT JOIN gia.countries country ON country.iso_alpha2 = legal.jurisdiction_country_code " +
+    "LEFT JOIN LATERAL ( " +
+    "  SELECT source.display_name AS source_name, evidence.evidence_url " +
+    "  FROM gia.field_evidence field " +
+    "  JOIN gia.evidence_records evidence ON evidence.id = field.evidence_record_id " +
+    "  JOIN gia.data_sources source ON source.id = evidence.source_id " +
+    "  WHERE field.entity_kind = 'organization_unit' AND field.entity_id = organization.id " +
+    "  AND field.field_path = 'parent_organization_unit_id' AND field.review_status = 'approved' " +
+    "  AND evidence.rights_status = 'allowed' AND source.redistribution_status = 'allowed' " +
+    "  AND (source.attribution_required = false OR NULLIF(trim(source.attribution_text), '') IS NOT NULL) " +
+    "  ORDER BY field.reviewed_at DESC NULLS LAST, field.created_at DESC, field.id DESC LIMIT 1 " +
+    ") parent_evidence ON true " +
     "LEFT JOIN gia.organization_units parent ON parent.id = organization.parent_organization_unit_id " +
+    "AND parent_evidence.evidence_url IS NOT NULL " +
     "WHERE (organization.canonical_slug = $1 OR ($2::uuid IS NOT NULL AND organization.id = $2::uuid)) " +
     "AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM gia.organization_roles required_role " +
     " WHERE required_role.organization_unit_id = organization.id AND required_role.role = $3)) " +
@@ -380,7 +395,17 @@ export async function getOrganizationProfile(
     legalEntityType: row.legal_entity_type,
     legalEntityStatus: row.legal_entity_status,
     jurisdictionCountry: row.jurisdiction_country,
-    parentOrganization: row.parent_id ? { id: row.parent_id, name: row.parent_name ?? "Parent organization", slug: row.parent_slug } : null,
+    parentOrganization: row.parent_id && row.parent_evidence_url
+      ? {
+          id: row.parent_id,
+          name: row.parent_name ?? "Parent organization",
+          slug: row.parent_slug,
+          source: {
+            sourceName: row.parent_source_name ?? "Source",
+            evidenceUrl: safeUrl(row.parent_evidence_url) ?? row.parent_evidence_url,
+          },
+        }
+      : null,
     roles: row.roles ?? [],
     lastVerifiedAt: timestamp(row.last_verified_at),
     locations,
