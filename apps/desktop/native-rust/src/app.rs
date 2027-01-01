@@ -5781,12 +5781,12 @@ mod tests {
         assert_eq!(app.active_profile_target, Some(organization));
         assert_eq!(app.profile_history, vec![game.clone()]);
 
-        app.back_from_profile();
+        app.leave_profile();
         assert_eq!(app.active_view, View::Profile);
         assert_eq!(app.active_profile_target, Some(game));
         assert!(app.profile_history.is_empty());
 
-        app.back_from_profile();
+        app.leave_profile();
         assert_eq!(app.active_view, View::Games);
         assert!(app.active_profile_target.is_none());
         assert_eq!(app.profile_return_view, View::Games);
