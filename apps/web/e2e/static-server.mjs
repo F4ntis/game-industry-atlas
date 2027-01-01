@@ -10,7 +10,14 @@ import {
 
 const PORT = Number(process.env.GIA_E2E_PORT || 4173);
 const HOST = "127.0.0.1";
-const SITE_ROOT = await realpath(resolve(process.cwd(), "../../site"));
+const PROJECT_ROOT = await realpath(resolve(process.cwd(), "../.."));
+const SITE_ROOT = await realpath(resolve(PROJECT_ROOT, "site"));
+
+// GitHub Pages creates this asset immediately before packaging the site.
+// The E2E server serves that same source file at the generated public URL.
+const GENERATED_PUBLIC_FILES = new Map([
+  ["/assets/logo.webp", resolve(PROJECT_ROOT, "docs/product/assets/game-industry-atlas-logo.webp")],
+]);
 
 const CONTENT_TYPES = new Map([
   [".css", "text/css; charset=utf-8"],
@@ -26,8 +33,8 @@ const CONTENT_TYPES = new Map([
   [".txt", "text/plain; charset=utf-8"],
 ]);
 
-function isWithinSite(candidate) {
-  const relativePath = relative(SITE_ROOT, candidate);
+function isWithinRoot(root, candidate) {
+  const relativePath = relative(root, candidate);
   return relativePath === "" ||
     (relativePath !== ".." &&
       !relativePath.startsWith(`..${sep}`) &&
@@ -65,8 +72,10 @@ const server = createServer(async (request, response) => {
     return;
   }
 
-  let candidate = resolve(SITE_ROOT, `.${pathname}`);
-  if (!isWithinSite(candidate)) {
+  const generatedFile = GENERATED_PUBLIC_FILES.get(pathname);
+  const allowedRoot = generatedFile ? PROJECT_ROOT : SITE_ROOT;
+  let candidate = generatedFile || resolve(SITE_ROOT, `.${pathname}`);
+  if (!isWithinRoot(allowedRoot, candidate)) {
     send(response, 403, "Forbidden");
     return;
   }
@@ -75,7 +84,7 @@ const server = createServer(async (request, response) => {
     let details = await stat(candidate);
     if (details.isDirectory()) {
       candidate = resolve(candidate, "index.html");
-      if (!isWithinSite(candidate)) {
+      if (!isWithinRoot(allowedRoot, candidate)) {
         send(response, 403, "Forbidden");
         return;
       }
@@ -88,7 +97,7 @@ const server = createServer(async (request, response) => {
     }
 
     const actualPath = await realpath(candidate);
-    if (!isWithinSite(actualPath)) {
+    if (!isWithinRoot(allowedRoot, actualPath)) {
       send(response, 403, "Forbidden");
       return;
     }
