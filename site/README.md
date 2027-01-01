@@ -6,6 +6,8 @@ The workspace includes all 18 product areas, client-side routing, search across 
 
 The published JSON snapshot lives at [data/snapshot.json](./data/snapshot.json). It is deliberately explicit about being a static preview and currently contains no reviewed studio, game or location records. Record search, sorting and CSV export become active when verified data is published into this snapshot; the module navigation and map controls remain available.
 
+The detailed [website specification](../docs/product/GITHUB_PAGES_WEBSITE_SPEC.md) documents the navigation, modules, snapshot contract, map, PWA, security and acceptance criteria.
+
 GitHub Pages does not run the canonical Next.js API, PostgreSQL/PostGIS database or ingestion worker. See [GitHub Pages architecture](../docs/engineering/GITHUB_PAGES.md) for the deployment boundary and backend requirements.
 
 

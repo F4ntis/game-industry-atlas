@@ -328,6 +328,15 @@ if (!desktopHtml.includes('<link rel="icon" href="./app-icon.svg"') || !desktopH
 if (desktopPackage.scripts?.icons !== "tauri icon ./ui/app-icon.svg --output ./src-tauri/icons") errors.push("Desktop builds and tests must generate native icons from the shared SVG");
 const installerHook = fs.readFileSync(path.join(desktop, "src-tauri/windows/installer.nsh"), "utf8");
 if (desktopConfig.bundle?.windows?.nsis?.installerHooks !== "windows/installer.nsh" || !installerHook.includes("!macro NSIS_HOOK_POSTINSTALL") || !installerHook.includes("Call CreateOrUpdateDesktopShortcut")) errors.push("NSIS must create a desktop shortcut after installation and preserve user preference on upgrades");
+const escapedNsisDirective = /^\s*\\!(?:macro|macroend|insertmacro|undef)\b/m.test(installerHook);
+const escapedLogicLibMacro = /\\\$\{(?:If|ElseIf|Else|EndIf|UNINSTKEY)\}/.test(installerHook);
+if (escapedNsisDirective || escapedLogicLibMacro) {
+  errors.push("NSIS hook directives and LogicLib macros must not be prefixed with a backslash; this creates invalid makensis commands");
+}
+if (!/^\s*!macroend\s*$/m.test(installerHook) ||
+    !/^\s*!undef MUI_FINISHPAGE_SHOWREADME\s*$/m.test(installerHook)) {
+  errors.push("NSIS installer hook macro boundaries or finish-page override are invalid");
+}
 if (!packageJson.scripts?.["db:migrate"] || !packageJson.scripts?.["db:test"]) {
   errors.push("Root database migration and smoke-test scripts are missing");
 }

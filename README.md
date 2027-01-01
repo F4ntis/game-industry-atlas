@@ -210,6 +210,7 @@ scripts/                  Validation scripts
 
 - [Product specification](docs/product/GAME_INDUSTRY_ATLAS_SPECYFIKACJA.md)
 - [Product and GitHub Pages delivery plan](docs/product/GITHUB_PAGES_PRODUCT_PLAN.md)
+- [GitHub Pages website specification](docs/product/GITHUB_PAGES_WEBSITE_SPEC.md)
 - [Architecture decisions](docs/architecture/README.md)
 - [Database foundation](docs/engineering/DATABASE_FOUNDATION.md)
 - [Windows desktop application](docs/engineering/WINDOWS_DESKTOP_APP.md)
