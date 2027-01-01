@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const moduleRoutes = [
@@ -327,6 +328,35 @@ test("published snapshots older than 90 minutes are visibly marked stale", async
   await page.goto("/");
   await expect(page.locator(".page-actions")).toContainText("Stale · last update");
   await expect(page.locator(".page-actions time")).toHaveAttribute("datetime", staleTimestamp);
+});
+
+test("overview and representative directories meet WCAG 2.2 AA automated checks", async ({ page }) => {
+  const routes = [
+    { path: "/", heading: "Industry overview" },
+    { path: "/#/developers", heading: "Developers" },
+    { path: "/#/data-sources", heading: "Data sources" },
+  ];
+
+  for (const route of routes) {
+    await page.goto(route.path);
+    await expect(page.locator(".page-title")).toHaveText(route.heading);
+
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+
+    const violations = results.violations.map((violation) => ({
+      id: violation.id,
+      impact: violation.impact,
+      description: violation.description,
+      nodes: violation.nodes.map((node) => ({
+        target: node.target,
+        failureSummary: node.failureSummary,
+      })),
+    }));
+
+    expect(violations, `Accessibility violations on ${route.path}`).toEqual([]);
+  }
 });
 
 test("unknown routes show a recoverable not-found page", async ({ page }) => {
