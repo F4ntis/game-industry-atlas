@@ -392,8 +392,7 @@ fn format_utc_timestamp(unix_seconds: u64) -> String {
     let year_of_era =
         (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
     let mut year = year_of_era + era * 400;
-    let day_of_year =
-        day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let month_prime = (5 * day_of_year + 2) / 153;
     let day = day_of_year - (153 * month_prime + 2) / 5 + 1;
     let month = month_prime + if month_prime < 10 { 3 } else { -9 };
@@ -453,8 +452,8 @@ fn connection_diagnostics_report(
     error: Option<&str>,
     captured_at_unix_seconds: u64,
 ) -> String {
-    let backend_origin = safe_diagnostic_backend_origin(backend_url)
-        .unwrap_or_else(|| "not_configured".to_owned());
+    let backend_origin =
+        safe_diagnostic_backend_origin(backend_url).unwrap_or_else(|| "not_configured".to_owned());
     let api_status = if checking {
         "checking"
     } else {
@@ -469,12 +468,12 @@ fn connection_diagnostics_report(
     let database_status = health
         .map(|response| safe_diagnostic_version(Some(&response.database.status)))
         .unwrap_or_else(|| "unknown".to_owned());
-    let postgresql_version = health
-        .and_then(|response| response.database.postgres_version.as_deref());
-    let postgis_version = health
-        .and_then(|response| response.database.postgis_version.as_deref());
+    let postgresql_version =
+        health.and_then(|response| response.database.postgres_version.as_deref());
+    let postgis_version = health.and_then(|response| response.database.postgis_version.as_deref());
     let gg_deals_configured = health.is_some_and(|response| response.providers.gg_deals.configured);
-    let sec_edgar_configured = health.is_some_and(|response| response.providers.sec_edgar.configured);
+    let sec_edgar_configured =
+        health.is_some_and(|response| response.providers.sec_edgar.configured);
     let latency = latency_ms
         .map(|value| format!("{value} ms"))
         .unwrap_or_else(|| "unavailable".to_owned());
@@ -486,7 +485,11 @@ fn connection_diagnostics_report(
         "GAME INDUSTRY ATLAS — CONNECTION DIAGNOSTICS\n         Captured at UTC: {}\n         Backend origin: {}\n         Client runtime: {}\n         API status: {}\n         Last health-check latency: {}\n         Last health-check time (UTC): {}\n         Database status: {}\n         PostgreSQL version: {}\n         PostGIS version: {}\n         GG.deals provider configured: {}\n         SEC EDGAR provider configured: {}\n         Last error category: {}\n         Sensitive credentials, URL paths and query parameters are excluded.\n",
         format_utc_timestamp(captured_at_unix_seconds),
         backend_origin,
-        if runtime_available { "available" } else { "unavailable" },
+        if runtime_available {
+            "available"
+        } else {
+            "unavailable"
+        },
         api_status,
         latency,
         checked_at,
@@ -4924,7 +4927,11 @@ impl AtlasApp {
             ui.label(
                 RichText::new(format!(
                     "Client runtime: {}",
-                    if self.runtime.is_some() { "available" } else { "unavailable" }
+                    if self.runtime.is_some() {
+                        "available"
+                    } else {
+                        "unavailable"
+                    }
                 ))
                 .size(11.0)
                 .color(MUTED),
@@ -5313,7 +5320,6 @@ mod tests {
         assert!(csv.ends_with("\r\n"));
     }
 
-
     #[test]
     fn diagnostic_backend_origin_removes_userinfo_paths_queries_and_fragments() {
         assert_eq!(
@@ -5324,8 +5330,7 @@ mod tests {
             Some("https://example.org:8443")
         );
         assert_eq!(
-            safe_diagnostic_backend_origin("http://127.0.0.1:4310/api/desktop/health")
-                .as_deref(),
+            safe_diagnostic_backend_origin("http://127.0.0.1:4310/api/desktop/health").as_deref(),
             Some("http://127.0.0.1:4310")
         );
         assert!(safe_diagnostic_backend_origin("javascript:alert(1)").is_none());
@@ -5340,10 +5345,7 @@ mod tests {
             format_utc_timestamp(253_402_300_799),
             "9999-12-31T23:59:59Z"
         );
-        assert_eq!(
-            format_utc_timestamp(u64::MAX),
-            "9999-12-31T23:59:59Z"
-        );
+        assert_eq!(format_utc_timestamp(u64::MAX), "9999-12-31T23:59:59Z");
     }
 
     #[test]
@@ -5399,7 +5401,13 @@ mod tests {
         assert!(report.contains("GG.deals provider configured: yes"));
         assert!(report.contains("SEC EDGAR provider configured: no"));
         assert!(report.contains("Last error category: request_failed"));
-        for secret in ["diagnostic-user", "super-secret", "/private", "token=hidden", "opaque secret data"] {
+        for secret in [
+            "diagnostic-user",
+            "super-secret",
+            "/private",
+            "token=hidden",
+            "opaque secret data",
+        ] {
             assert!(!report.contains(secret), "report leaked {secret}");
         }
     }
