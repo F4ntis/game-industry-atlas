@@ -341,9 +341,15 @@ fn push_profile_history(
 }
 
 fn saved_record_kind_for_organization_roles(roles: &[String]) -> Option<SavedRecordKind> {
-    if roles.iter().any(|role| role.eq_ignore_ascii_case("developer")) {
+    if roles
+        .iter()
+        .any(|role| role.eq_ignore_ascii_case("developer"))
+    {
         Some(SavedRecordKind::Developer)
-    } else if roles.iter().any(|role| role.eq_ignore_ascii_case("publisher")) {
+    } else if roles
+        .iter()
+        .any(|role| role.eq_ignore_ascii_case("publisher"))
+    {
         Some(SavedRecordKind::Publisher)
     } else {
         None
@@ -2888,11 +2894,7 @@ impl AtlasApp {
         });
     }
 
-    fn render_game_profile(
-        &self,
-        ui: &mut Ui,
-        profile: &GameProfile,
-    ) -> Option<ProfileTarget> {
+    fn render_game_profile(&self, ui: &mut Ui, profile: &GameProfile) -> Option<ProfileTarget> {
         let mut open_target = None;
         Self::page_heading(
             ui,
@@ -5322,14 +5324,13 @@ impl eframe::App for AtlasApp {
 #[cfg(test)]
 mod tests {
     use super::{
-        AtlasApp, ConnectionDiagnosticsSnapshot, FinancialSection, OrganizationKind,
-        ProfileTarget, View, connection_diagnostics_report, csv_cell, diagnostic_error_code,
-        financial_observations_csv, format_financial_observation_value, format_utc_timestamp,
-        is_search_debounce_ready, market_securities_csv, profile_target_label,
-        push_profile_history, safe_diagnostic_backend_origin,
-        MAX_PROFILE_HISTORY,
-        safe_external_url, safe_gg_deals_url, safe_sec_url,
-        saved_record_kind_for_organization_roles, search_repaint_delay,
+        AtlasApp, ConnectionDiagnosticsSnapshot, FinancialSection, MAX_PROFILE_HISTORY,
+        OrganizationKind, ProfileTarget, View, connection_diagnostics_report, csv_cell,
+        diagnostic_error_code, financial_observations_csv, format_financial_observation_value,
+        format_utc_timestamp, is_search_debounce_ready, market_securities_csv,
+        profile_target_label, push_profile_history, safe_diagnostic_backend_origin,
+        safe_external_url, safe_gg_deals_url, safe_sec_url, saved_record_kind_for_organization_roles,
+        search_repaint_delay,
     };
     use crate::api::{
         DatabaseHealth, FinancialObservationItem, HealthResponse, MarketSecurityItem,
@@ -5685,10 +5686,7 @@ mod tests {
 
         assert_eq!(history.len(), MAX_PROFILE_HISTORY);
         assert_eq!(profile_target_label(&history[0]), "Game 5");
-        assert_eq!(
-            history.last().map(profile_target_label),
-            Some("Game 24")
-        );
+        assert_eq!(history.last().map(profile_target_label), Some("Game 24"));
     }
 
     #[test]
