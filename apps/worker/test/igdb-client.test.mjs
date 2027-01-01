@@ -102,7 +102,7 @@ test("rejects oversized declared responses before reading their bodies", async (
     cancel() {
       cancelled = true;
     },
-  });
+  }, { highWaterMark: 0 });
   const fakeFetch = async () => new Response(body, {
     status: 200,
     headers: {
