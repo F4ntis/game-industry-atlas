@@ -5690,6 +5690,42 @@ mod tests {
     }
 
     #[test]
+    fn profile_navigation_back_restores_previous_target_then_original_view() {
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+        let game = ProfileTarget::Game {
+            identifier: "game-one".to_owned(),
+            label: "Game One".to_owned(),
+        };
+        let organization = ProfileTarget::OrganizationAny {
+            identifier: "studio-one".to_owned(),
+            label: "Studio One".to_owned(),
+        };
+
+        let app = harness.state_mut();
+        app.open_profile(game.clone(), View::Games);
+        assert_eq!(app.active_view, View::Profile);
+        assert_eq!(app.active_profile_target, Some(game.clone()));
+        assert_eq!(app.profile_return_view, View::Games);
+        assert!(app.profile_history.is_empty());
+
+        app.open_profile(organization.clone(), View::Games);
+        assert_eq!(app.active_profile_target, Some(organization));
+        assert_eq!(app.profile_history, vec![game.clone()]);
+
+        app.back_from_profile();
+        assert_eq!(app.active_view, View::Profile);
+        assert_eq!(app.active_profile_target, Some(game));
+        assert!(app.profile_history.is_empty());
+
+        app.back_from_profile();
+        assert_eq!(app.active_view, View::Games);
+        assert!(app.active_profile_target.is_none());
+        assert_eq!(app.profile_return_view, View::Games);
+    }
+
+    #[test]
     fn only_http_and_https_external_links_are_openable() {
         assert!(safe_external_url("https://example.org/source").is_some());
         assert!(safe_external_url("http://example.org/source").is_some());
