@@ -1,0 +1,68 @@
+import { hasAppPermission, type ApiPermission } from "./api-permissions";
+
+export type ApiAuthorizationSession = {
+  user?: {
+    id?: string | null;
+    githubUserId?: string | null;
+    accountStatus?: string | null;
+    roles?: unknown;
+  } | null;
+};
+
+type SameOriginCheck = boolean | (() => boolean);
+
+function deny(status: number, error: string, message: string): Response {
+  return Response.json(
+    { error, message },
+    { status, headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+/**
+ * Pure authorization decision shared by every protected API route.
+ * The origin callback is lazy so unauthenticated/inactive sessions are rejected
+ * before request-origin processing, preserving the guard's fail-closed order.
+ */
+export function getApiAuthorizationFailure(
+  session: ApiAuthorizationSession | null | undefined,
+  permission: ApiPermission,
+  mutation: boolean,
+  sameOriginMutation: SameOriginCheck,
+): Response | null {
+  if (!session?.user?.id || !session.user.githubUserId) {
+    return deny(
+      401,
+      "authentication_required",
+      "Sign in with an authorized GitHub account to continue.",
+    );
+  }
+
+  if (session.user.accountStatus !== "active") {
+    return deny(
+      403,
+      "account_not_active",
+      "This account is awaiting administrator access or has been suspended.",
+    );
+  }
+
+  const originAllowed = typeof sameOriginMutation === "function"
+    ? sameOriginMutation()
+    : sameOriginMutation;
+  if (mutation && !originAllowed) {
+    return deny(
+      403,
+      "origin_not_allowed",
+      "Cross-origin actions are not allowed.",
+    );
+  }
+
+  if (!hasAppPermission(session.user.roles, permission)) {
+    return deny(
+      403,
+      "permission_denied",
+      "Your account does not have permission to perform this action.",
+    );
+  }
+
+  return null;
+}
