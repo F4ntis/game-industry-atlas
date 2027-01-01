@@ -295,7 +295,7 @@
         <button class="mobile-overlay" id="mobile-overlay" aria-label="Close navigation" tabindex="-1"></button>
         <aside class="sidebar" id="sidebar" aria-label="Main navigation">
           <div class="sidebar-head">
-            <a class="brand" href="#/" aria-label="GAME INDUSTRY ATLAS overview">
+            <a class="brand" href="#/">
               <img src="./assets/logo.webp" alt="" width="35" height="35">
               <span class="brand-copy"><span class="brand-main">GAME INDUSTRY <b>ATLAS</b></span><span class="brand-sub">GLOBAL INDUSTRY WORKSPACE</span></span>
             </a>
