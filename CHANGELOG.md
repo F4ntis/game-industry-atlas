@@ -9,6 +9,7 @@
 - Aligned game-lineage review with its dedicated `manage_lineage` permission, which is assigned to reviewer and publisher roles.
 - Added a Playwright Chromium end-to-end suite for the static Pages workspace, including all 18 module routes, generated logo loading, keyboard search and skip navigation, reduced motion, mobile navigation, URL filters, invalid snapshots, XSS-safe tables, stale freshness, unknown routes and offline Service Worker recovery.
 - Verified live directory table sorting and formula-safe CSV downloads in Chromium, including UTF-8 BOM, export filename, quoted values and formula prefix neutralization.
+- Added automated axe-core WCAG 2.2 AA scans for the overview, developer directory and source registry.
 - Integrated browser installation, E2E execution and failure-report artifacts into web CI.
 - Removed unsafe fallbacks from public read-model source/canonical URLs: invalid schemes now become null instead of being returned raw; valid public HTTP(S) URLs have credentials, query strings and fragments stripped.
 - Added read-model regression tests for invalid schemes and sensitive URL components.
