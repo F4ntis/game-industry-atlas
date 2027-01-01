@@ -454,8 +454,8 @@ struct ConnectionDiagnosticsSnapshot<'a> {
 }
 
 fn connection_diagnostics_report(snapshot: &ConnectionDiagnosticsSnapshot<'_>) -> String {
-    let backend_origin =
-        safe_diagnostic_backend_origin(snapshot.backend_url).unwrap_or_else(|| "not_configured".to_owned());
+    let backend_origin = safe_diagnostic_backend_origin(snapshot.backend_url)
+        .unwrap_or_else(|| "not_configured".to_owned());
     let api_status = if snapshot.checking {
         "checking"
     } else {
@@ -467,19 +467,28 @@ fn connection_diagnostics_report(snapshot: &ConnectionDiagnosticsSnapshot<'_>) -
             None => "not_checked",
         }
     };
-    let database_status = snapshot.health
+    let database_status = snapshot
+        .health
         .map(|response| safe_diagnostic_version(Some(&response.database.status)))
         .unwrap_or_else(|| "unknown".to_owned());
-    let postgresql_version =
-        snapshot.health.and_then(|response| response.database.postgres_version.as_deref());
-    let postgis_version = snapshot.health.and_then(|response| response.database.postgis_version.as_deref());
-    let gg_deals_configured = snapshot.health.is_some_and(|response| response.providers.gg_deals.configured);
-    let sec_edgar_configured =
-        snapshot.health.is_some_and(|response| response.providers.sec_edgar.configured);
-    let latency = snapshot.latency_ms
+    let postgresql_version = snapshot
+        .health
+        .and_then(|response| response.database.postgres_version.as_deref());
+    let postgis_version = snapshot
+        .health
+        .and_then(|response| response.database.postgis_version.as_deref());
+    let gg_deals_configured = snapshot
+        .health
+        .is_some_and(|response| response.providers.gg_deals.configured);
+    let sec_edgar_configured = snapshot
+        .health
+        .is_some_and(|response| response.providers.sec_edgar.configured);
+    let latency = snapshot
+        .latency_ms
         .map(|value| format!("{value} ms"))
         .unwrap_or_else(|| "unavailable".to_owned());
-    let checked_at = snapshot.checked_at_unix_seconds
+    let checked_at = snapshot
+        .checked_at_unix_seconds
         .map(format_utc_timestamp)
         .unwrap_or_else(|| "not_checked".to_owned());
 
@@ -498,8 +507,16 @@ fn connection_diagnostics_report(snapshot: &ConnectionDiagnosticsSnapshot<'_>) -
         database_status,
         safe_diagnostic_version(postgresql_version),
         safe_diagnostic_version(postgis_version),
-        if gg_deals_configured { "yes" } else { "no" },
-        if sec_edgar_configured { "yes" } else { "no" },
+        if gg_deals_configured {
+            "yes"
+        } else {
+            "no"
+        },
+        if sec_edgar_configured {
+            "yes"
+        } else {
+            "no"
+        },
         diagnostic_error_code(snapshot.error),
     )
 }
