@@ -59,11 +59,12 @@ The toolkit choice is therefore provisional until the catalogue and profile modu
 
 ### Stage 4 — production hardening and performance
 
-- Add UI tests for navigation, search, pagination, error/retry states and settings.
+- Automated accessibility baseline: enable AccessKit in the native eframe build, associate visible labels with text inputs, filters, market selection and game-selection checkboxes, and run an egui_kittest regression check against every native navigation view.
+- Add broader interaction tests for navigation, search, pagination, error/retry states and settings.
 - Measure cold startup, idle memory, steady-state CPU, table scrolling, request latency and installer size on the same Windows machine as the Tauri baseline.
 - Profile before optimizing; prioritize allocations, large table rendering, image decoding, network duplication and unnecessary repainting.
 - Add caching only where freshness and source rules permit it. Use bounded caches and explicit invalidation.
-- Verify keyboard navigation, screen-reader semantics, scaling, high-DPI displays and reduced-motion behavior.
+- Verify keyboard navigation, screen-reader behaviour with Windows Narrator and other supported assistive technology, scaling, high-DPI displays and reduced-motion behaviour on real Windows hardware. Automated AccessKit tree checks do not replace this manual acceptance.
 - Package and inspect a signed or clearly identified unsigned Windows installer, including clean install, upgrade and uninstall tests.
 
 ### Stage 5 — cutover
@@ -92,4 +93,4 @@ No performance improvement is claimed by this first prototype. Its purpose is to
 
 ## Current limitations
 
-The native migration branch contains live catalogues and filters, 350 ms debounced search, evidence-backed profiles, device-local saved records, a manual JSON import bridge, official-retail price comparison and SEC EDGAR research. Local backend settings are size-bounded, malformed-file aware and atomically replaced. The current Windows CI run remains the acceptance gate for the latest source. Remaining work includes full module parity, automatic/assisted localStorage migration, UI/accessibility coverage, Windows installer acceptance and measured performance comparison; no speed or memory improvement is claimed before those measurements. The Tauri client remains the functional desktop product until the native client has passed the staged migration and acceptance plan.
+The native migration branch contains live catalogues and filters, 350 ms debounced search, evidence-backed profiles, device-local saved records, a manual JSON import bridge, official-retail price comparison and SEC EDGAR research. Local backend settings are size-bounded, malformed-file aware and atomically replaced. The native eframe build exposes its widget tree through AccessKit, and an egui_kittest regression test checks accessible widget names on every navigation view. This automated baseline does not prove complete WCAG conformance or replace manual keyboard, Windows Narrator, high-DPI and scaling acceptance. The current Windows CI run remains the acceptance gate for the latest source. Remaining work includes full module parity, Windows installer acceptance, manual accessibility acceptance and measured performance comparison; no speed or memory improvement is claimed before those measurements. The Tauri client remains the functional desktop product until the native client has passed the staged migration and acceptance plan.
