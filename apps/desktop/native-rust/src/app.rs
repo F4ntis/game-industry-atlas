@@ -5831,6 +5831,36 @@ mod tests {
     }
 
     #[test]
+    fn rendered_sidebar_navigation_uses_tab_and_enter() {
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+        // Keep the full sidebar visible at the app's documented minimum viewport.
+        harness.set_size(eframe::egui::vec2(1120.0, 720.0));
+
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::Button, "01     Overview")
+            .focus();
+        harness.run();
+
+        harness.key_press(Key::Tab);
+        harness.run();
+
+        assert!(
+            harness
+                .get_by_role_and_label(Role::Button, "02     Games")
+                .is_focused(),
+            "Tab should move focus from Overview to the next sidebar item, Games"
+        );
+
+        harness.key_press(Key::Enter);
+        harness.run();
+
+        assert_eq!(harness.state_mut().active_view, View::Games);
+    }
+
+    #[test]
     fn rendered_games_search_submits_with_tab_and_enter() {
         let mut harness = Harness::new_eframe(|creation_context| {
             AtlasApp::new(creation_context, AppConfig::default(), None)

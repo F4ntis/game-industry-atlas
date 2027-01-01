@@ -23,7 +23,8 @@
 - [ ] Complete keyboard/accessibility, high-DPI, installer, upgrade and uninstall acceptance tests.
 - [ ] Add browser E2E coverage for the Pages shell and critical server-backed workflows.
 - [x] Add rendered egui_kittest interaction tests for games search submission through both Tab/Enter on the Search button and Enter directly in the text input, the missing-backend retry path, remote-HTTP settings rejection and the unconfigured connection check; live-backend retry, pagination, cancellation and manual Windows acceptance remain separate work.
-- [ ] Add desktop UI automation for navigation, retry states, cancellation and settings.
+- [x] Add a rendered egui_kittest keyboard-navigation test for the Overview-to-Games sidebar path using Tab and Enter; search submission, retry fallback and basic settings validation are covered separately.
+- [ ] Extend desktop UI automation to all sidebar routes, live-backend pagination/cancellation, saved settings persistence and full Windows accessibility acceptance.
 - [ ] Measure startup, idle memory, CPU, interaction latency and installer size against the current Tauri build.
 - [ ] Cut over the production release only after feature parity and successful Windows acceptance.
 
