@@ -301,11 +301,11 @@ Health endpoint nie jest zamiennikiem monitoringu: odpowiada na ograniczone pyta
 | Unit | Walidacja tickerów, URL, CSV, normalizacja, cache policy, limity | Część istnieje w Rust/Node; rozszerzać wraz z kodem |
 | Contract/API | Request/response statusy i schematy endpointów | Część testów SEC; brak pełnego OpenAPI/contract suite |
 | DB integration | Migracje, indeksy, transakcje, rights gates, rollback | PostGIS smoke suite istnieje; utrzymywać na każdej zmianie DB |
-| Browser E2E | Login, role, katalogi, profile, map, filters, errors | Brakuje pełnej Playwright smoke suite |
+| Browser E2E — statyczny workspace Pages | Zaobserwowanie rzeczywistego DOM, routingu hash, search, mobile nav, filtrów URL, pustych danych i awarii CDN | Dodano Playwright 1.66.1 + Chromium suite (18 modułów, overview, about, search/keyboard, mobile overflow, filters, invalid snapshot, table XSS, stale timestamp, unknown routes i offline Service Worker); workflow web-checks instaluje przeglądarkę i archiwizuje report przy failure | Implemented; najnowszy commit musi przejść Chromium CI; backend login/roles, API profile i real map tile interactions pozostają poza statycznym E2E |
 | Desktop UI E2E | Nawigacja, request cancellation, save/import, settings | Testy jednostkowe Rust; UI/E2E do dodania |
 | Accessibility | Keyboard, screen reader, contrast, zoom, reduced motion | Brak pełnego audytu automatycznego i ręcznego |
-| PWA fault injection | Offline, cache quota, stale cache, invalid snapshot, CDN fail | Dodany test runtime; rozszerzać o real browser harness |
-| Browser snapshot reader | Nagłówek Content-Length, streaming cap 10 MiB, fatal UTF-8, arrayBuffer fallback | Testy wykonawcze helpera loadera dodane; pozostają testy na rzeczywistej przeglądarce |
+| PWA fault injection | Offline, cache quota, stale cache, invalid snapshot, CDN fail | Runtime suite pokrywa deterministyczne awarie Cache Storage, precache, marker i snapshot; Chromium E2E sprawdza realny Service Worker i offline shell | Implemented in code; wynik najnowszego Chromium CI wymagany przed merge |
+| Browser snapshot reader | Nagłówek Content-Length, streaming cap 10 MiB, fatal UTF-8, arrayBuffer fallback | VM helper tests sprawdzają byte cap i fatal UTF-8; Chromium E2E weryfikuje obsługę invalid schema i stale UI. Pozostaje real-browser stream test dla >10 MiB, malformed UTF-8 i abort stream |
 | Public map coordinates | Odrzucanie null/undefined/pustych i poza zakresem współrzędnych; role muszą mieć typ tablicy | Testy VM sprawdzają puste pola, granice ±180/±90, (0,0) i zapis liczbowy jako string; Pages CI aktualnego SHA do potwierdzenia |
 | Static CSV export | Neutralizacja prefiksów formuł po whitespace/BOM przed cudzysłowieniem CSV | Testy helpera obejmują =, +, -, @, tab, BOM i zwykły tekst; Pages CI aktualnego SHA do potwierdzenia |
 | Public source URLs | Część read-modeli używała `safePublicUrl(url) ?? rawUrl`, więc invalid scheme mogła wrócić do publicznego API po nieudanej walidacji | Usunięto fallback do surowego URL; nieprawidłowe schematy zwracają null, valid HTTP(S) traci credentials/query/fragment; typy odzwierciedlają nullable URL | Implemented; testy mock read-modeli dla award/news/release oraz credentials/query stripping dodane; CI aktualnego SHA do potwierdzenia |
@@ -543,10 +543,10 @@ Szczegółowy kontrakt 18 modułów, mapowanie do read-modeli, bramki rights/att
 
 ## 20. Kolejność pracy po audycie
 
-1. **P0 — domknąć bieżące CI:** Pages runtime testy po dodaniu TextDecoder, web/database unit tests, Rust fmt/test/Clippy/build na najnowszym SHA.
-2. **P0 — spiąć dokumentację ze źródłem:** utrzymać jeden master plan, status implementacji i instrukcję Pages; usunąć rozbieżne checkboxy.
-3. **P1 — testy regresji:** API/authz, worker retry/idempotency, desktop UI, XSS/CSV, snapshot schema.
-4. **P1 — publikacja statycznych danych:** dopiero po stworzeniu bezpiecznego endpointu eksportu i skonfigurowaniu produkcyjnego backendu.
-5. **P1 — Windows acceptance:** installer, aktualizacja, rollback, zapis użytkownika, HiDPI, accessibility.
-6. **P2 — performance i obserwowalność:** pomiary, alerty, backup restore, ewentualne optymalizacje oparte na pomiarach.
-7. **Cutover:** oddzielny release tylko po akceptacji i zatwierdzeniu przez maintainerów. Tauri pozostaje rollbackiem.
+1. **P0 — aktualny CI:** potwierdzić Chromium E2E, Pages runtime, Web typecheck/build, PostGIS oraz Windows release artefact na tym samym SHA.
+2. **P0 — desktop runtime:** dodać real acceptance testy ustawień, request cancellation, saved records, HiDPI i install/update/rollback; nie mylić unit tests z testami użytkowymi.
+3. **P1 — real-browser snapshot reader:** dodać stream abort test dla 10 MiB, malformed UTF-8, network failure i LKG fallback w Chromium.
+4. **P1 — dostępność:** axe/keyboard/focus/contrast/reduced motion oraz przegląd ręczny na 200% zoom i mobile.
+5. **P1 — eksport statycznych danych:** dopiero po zamknięciu praw, atrybucji, schema v2, LKG endpointu i testów wszystkich 18 modułów.
+6. **P1 — API/authz i worker:** pełne contract tests, rights regression, retry/idempotency oraz testy uprawnień użytkowników.
+7. **Cutover:** oddzielny release tylko po akceptacji maintainerów; Tauri pozostaje rollbackiem do czasu zaakceptowania natywnego klienta.
