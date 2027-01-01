@@ -38,7 +38,7 @@ test("NSIS shortcut hook keeps the user's later shortcut preference",()=>{
   assert.match(hook,/^!macro NSIS_HOOK_POSTINSTALL$/m);
   assert.match(hook,/^!macroend$/m);
   assert.match(hook,/^!macro NSIS_HOOK_PREFINISHPAGE$/m);
-  assert.match(hook,/^!undef MUI_FINISHPAGE_SHOWREADME$/m);
+  assert.match(hook,/^\s*!undef MUI_FINISHPAGE_SHOWREADME$/m);
   assert.match(hook,/^\s*\$\{If\} \$NoShortcutMode != 1$/m);
   assert.doesNotMatch(hook,/^\s*\\!(?:macro|macroend|insertmacro|undef)\b/m);
   assert.doesNotMatch(hook,/\\\$\{(?:If|ElseIf|Else|EndIf|UNINSTKEY)\}/);
