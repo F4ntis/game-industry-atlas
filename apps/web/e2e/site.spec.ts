@@ -148,7 +148,8 @@ test("global search finds published records and opens the filtered directory", a
 
   const result = page.getByRole("option").filter({ hasText: "Alpha Studio" });
   await expect(result).toHaveCount(1);
-  await expect(result).toContainText("DEV");
+  await expect(result).toContainText("STU");
+  await expect(result).toContainText("Studio");
   await result.click();
 
   await expect(page).toHaveURL(/#\/developers\?q=Alpha\+Studio$/);
