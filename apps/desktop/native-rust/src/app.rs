@@ -157,7 +157,11 @@ fn csv_cell(value: &str) -> String {
 }
 
 fn csv_line<'a>(cells: impl IntoIterator<Item = &'a str>) -> String {
-    cells.into_iter().map(csv_cell).collect::<Vec<_>>().join(",")
+    cells
+        .into_iter()
+        .map(csv_cell)
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 fn financial_observations_csv(records: &[FinancialObservationItem]) -> String {
@@ -1145,8 +1149,7 @@ impl AtlasApp {
             return;
         };
 
-        self.financial_export_request_id =
-            self.financial_export_request_id.wrapping_add(1);
+        self.financial_export_request_id = self.financial_export_request_id.wrapping_add(1);
         let request_id = self.financial_export_request_id;
         self.financial_export_loading = true;
         self.financial_export_notice = None;
@@ -4024,10 +4027,7 @@ impl AtlasApp {
                 .map(|pagination| pagination.page)
                 .unwrap_or(1);
             let csv = financial_observations_csv(&self.financial_observations);
-            self.start_financial_export(
-                csv,
-                format!("gia-financial-observations-page-{page}.csv"),
-            );
+            self.start_financial_export(csv, format!("gia-financial-observations-page-{page}.csv"));
         }
         self.render_financial_export_feedback(ui);
     }
@@ -4265,10 +4265,7 @@ impl AtlasApp {
                 .map(|pagination| pagination.page)
                 .unwrap_or(1);
             let csv = market_securities_csv(&self.market_securities);
-            self.start_financial_export(
-                csv,
-                format!("gia-listed-securities-page-{page}.csv"),
-            );
+            self.start_financial_export(csv, format!("gia-listed-securities-page-{page}.csv"));
         }
         self.render_financial_export_feedback(ui);
     }
