@@ -26,6 +26,7 @@ This is the native-Rust desktop migration target. It is developed next to the cu
 - Virtualized rows for catalogue pages and bounded profile collections.
 - Native AccessKit accessibility-tree support with visible labels linked to search fields, filters, market selection and game-selection controls; automated egui_kittest checks cover every navigation view.
 - Read-only financial research directories backed by the existing GIA financial API: source-backed financial observations and listed securities, with search, measurement/listing-status filters, pagination, source links and explicit feed-timing labels.
+- CSV export for the current page of financial observations and listed securities, with UTF-8 BOM, exact decimal strings, full source/methodology columns and spreadsheet-formula neutralization.
 - Read-only SEC EDGAR annual financial research for exact company tickers, including up to five periods per selected US-GAAP metric and official filing links.
 - Health diagnostics for PostgreSQL/PostGIS and server-side providers returned by the backend.
 

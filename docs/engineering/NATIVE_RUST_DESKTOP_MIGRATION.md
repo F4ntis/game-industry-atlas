@@ -58,6 +58,7 @@ The toolkit choice is therefore provisional until the catalogue and profile modu
 - [x] Port source-backed financial observations through `GET /api/desktop/financials?dataset=observations`, including bounded search, measurement-kind filtering, pagination, typed decimal strings, methodology notes and permission-filtered source attribution.
 - [x] Port listed-security records through `GET /api/desktop/financials?dataset=securities`, including issuer/ticker/exchange search, listing-status filtering, bounded pagination and explicit feed timing for optional market observations.
 - [x] Cancel superseded financial-directory requests, reject stale results, validate response page bounds and keep financial research read-only and separate from the GitHub Pages snapshot.
+- [x] Export the currently loaded page of source-backed financial observations and listed securities as CSV through an asynchronous native save dialog; retain exact decimal strings and source provenance, with spreadsheet-formula neutralization.
 - Keep provider APIs and database access on the backend. The desktop client receives only the public, bounded API responses.
 
 ### Stage 4 — production hardening and performance

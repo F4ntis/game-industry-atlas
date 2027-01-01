@@ -57,6 +57,10 @@ enum UiMessage {
         request_id: u64,
         result: Result<Option<LegacySavedImport>, String>,
     },
+    FinancialExport {
+        request_id: u64,
+        result: Result<Option<String>, String>,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -152,7 +156,107 @@ fn csv_cell(value: &str) -> String {
     format!("\"{}\"", normalized.replace('"', "\"\""))
 }
 
-fn safe_sec_url(raw: &str) -> Option<Url> {
+
+fn csv_line<'a>(cells: impl IntoIterator<Item = &'a str>) -> String {
+    cells.into_iter().map(csv_cell).collect::<Vec<_>>().join(",")
+}
+
+fn financial_observations_csv(records: &[FinancialObservationItem]) -> String {
+    let headers = [
+        "id",
+        "entity_name",
+        "entity_kind",
+        "metric_key",
+        "measurement_kind",
+        "value_numeric",
+        "range_min",
+        "range_max",
+        "value_unit",
+        "currency_code",
+        "period_start",
+        "period_end",
+        "reported_at",
+        "methodology_note",
+        "source_name",
+        "source_url",
+    ];
+    let mut csv = String::from("\u{feff}");
+    csv.push_str(&csv_line(headers));
+    csv.push_str("\r\n");
+
+    for item in records {
+        let row = [
+            item.id.as_str(),
+            item.entity_name.as_str(),
+            item.entity_kind.as_str(),
+            item.metric_key.as_str(),
+            item.measurement_kind.as_str(),
+            item.value_numeric.as_deref().unwrap_or(""),
+            item.range_min.as_deref().unwrap_or(""),
+            item.range_max.as_deref().unwrap_or(""),
+            item.value_unit.as_str(),
+            item.currency_code.as_deref().unwrap_or(""),
+            item.period_start.as_deref().unwrap_or(""),
+            item.period_end.as_deref().unwrap_or(""),
+            item.reported_at.as_deref().unwrap_or(""),
+            item.methodology_note.as_deref().unwrap_or(""),
+            item.source_name.as_str(),
+            item.source_url.as_deref().unwrap_or(""),
+        ];
+        csv.push_str(&csv_line(row));
+        csv.push_str("\r\n");
+    }
+    csv
+}
+
+fn market_securities_csv(records: &[MarketSecurityItem]) -> String {
+    let headers = [
+        "id",
+        "legal_name",
+        "ticker",
+        "exchange_name",
+        "mic_code",
+        "currency_code",
+        "listing_status",
+        "observed_value",
+        "observation_kind",
+        "observation_currency",
+        "feed_timing",
+        "observed_at",
+        "listing_source_name",
+        "listing_source_url",
+        "observation_source_name",
+        "observation_source_url",
+    ];
+    let mut csv = String::from("\u{feff}");
+    csv.push_str(&csv_line(headers));
+    csv.push_str("\r\n");
+
+    for item in records {
+        let row = [
+            item.id.as_str(),
+            item.legal_name.as_str(),
+            item.ticker.as_str(),
+            item.exchange_name.as_str(),
+            item.mic_code.as_deref().unwrap_or(""),
+            item.currency_code.as_str(),
+            item.listing_status.as_str(),
+            item.observed_value.as_deref().unwrap_or(""),
+            item.observation_kind.as_deref().unwrap_or(""),
+            item.observation_currency.as_deref().unwrap_or(""),
+            item.feed_timing.as_deref().unwrap_or(""),
+            item.observed_at.as_deref().unwrap_or(""),
+            item.listing_source_name.as_str(),
+            item.listing_source_url.as_deref().unwrap_or(""),
+            item.source_name.as_deref().unwrap_or(""),
+            item.source_url.as_deref().unwrap_or(""),
+        ];
+        csv.push_str(&csv_line(row));
+        csv.push_str("\r\n");
+    }
+    csv
+}
+\nfn safe_sec_url(raw: &str) -> Option<Url> {
     let url = safe_external_url(raw)?;
     if url.scheme() != "https" || !matches!(url.host_str(), Some("sec.gov" | "www.sec.gov")) {
         return None;
@@ -444,6 +548,10 @@ pub struct AtlasApp {
     market_securities_abort: Option<tokio::task::AbortHandle>,
     market_securities_loading: bool,
     market_securities_error: Option<String>,
+    financial_export_request_id: u64,
+    financial_export_loading: bool,
+    financial_export_notice: Option<String>,
+    financial_export_error: Option<String>,
     error: Option<String>,
     notice: Option<String>,
 }
@@ -583,6 +691,10 @@ impl AtlasApp {
             market_securities_abort: None,
             market_securities_loading: false,
             market_securities_error: None,
+            financial_export_request_id: 0,
+            financial_export_loading: false,
+            financial_export_notice: None,
+            financial_export_error: None,
             error: config_error,
             notice: None,
         };
@@ -753,6 +865,26 @@ impl AtlasApp {
                         }
                     }
                 }
+                UiMessage::FinancialExport { request_id, result }
+                    if request_id == self.financial_export_request_id =>
+                {
+                    self.financial_export_loading = false;
+                    match result {
+                        Ok(Some(file_name)) => {
+                            self.financial_export_notice =
+                                Some(format!("CSV exported: {file_name}"));
+                            self.financial_export_error = None;
+                        }
+                        Ok(None) => {
+                            self.financial_export_notice = None;
+                            self.financial_export_error = None;
+                        }
+                        Err(message) => {
+                            self.financial_export_notice = None;
+                            self.financial_export_error = Some(message);
+                        }
+                    }
+                }
                 UiMessage::SavedImport { request_id, result }
                     if request_id == self.saved_import_request_id =>
                 {
@@ -801,7 +933,8 @@ impl AtlasApp {
                 | UiMessage::SecFinancials { .. }
                 | UiMessage::FinancialObservations { .. }
                 | UiMessage::MarketSecurities { .. }
-                | UiMessage::SavedImport { .. } => {}
+                | UiMessage::SavedImport { .. }
+                | UiMessage::FinancialExport { .. } => {}
             }
         }
     }
@@ -998,6 +1131,80 @@ impl AtlasApp {
         });
 
         drop(task);
+    }
+
+
+    fn start_financial_export(&mut self, csv: String, suggested_name: String) {
+        if self.financial_export_loading {
+            return;
+        }
+
+        let Some(runtime) = self.runtime.as_ref() else {
+            self.financial_export_error =
+                Some("The background task runtime is unavailable.".to_owned());
+            self.financial_export_notice = None;
+            return;
+        };
+
+        self.financial_export_request_id =
+            self.financial_export_request_id.wrapping_add(1);
+        let request_id = self.financial_export_request_id;
+        self.financial_export_loading = true;
+        self.financial_export_notice = None;
+        self.financial_export_error = None;
+
+        let sender = self.ui_sender.clone();
+        let task = runtime.spawn(async move {
+            let selected_file = AsyncFileDialog::new()
+                .add_filter("Comma-separated values", &["csv"])
+                .set_file_name(suggested_name)
+                .set_title("Export financial data")
+                .save_file()
+                .await;
+
+            let result = match selected_file {
+                None => Ok(None),
+                Some(file) => {
+                    let path = file.path().to_path_buf();
+                    let file_name = path
+                        .file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| "financial-data.csv".to_owned());
+                    match tokio::task::spawn_blocking(move || std::fs::write(path, csv)).await {
+                        Ok(Ok(())) => Ok(Some(file_name)),
+                        Ok(Err(error)) => Err(format!(
+                            "The CSV file could not be written. Check the destination and permissions ({error})."
+                        )),
+                        Err(_) => Err(
+                            "The CSV export worker stopped unexpectedly; no success was reported."
+                                .to_owned(),
+                        ),
+                    }
+                }
+            };
+            let _ = sender.send(UiMessage::FinancialExport { request_id, result });
+        });
+
+        drop(task);
+    }
+
+    fn render_financial_export_feedback(&self, ui: &mut Ui) {
+        if self.financial_export_loading {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(
+                    RichText::new("Waiting for the save location and writing CSV…")
+                        .size(11.0)
+                        .color(MUTED),
+                );
+            });
+        }
+        if let Some(message) = self.financial_export_notice.as_deref() {
+            ui.label(RichText::new(message).size(11.0).color(GREEN));
+        }
+        if let Some(message) = self.financial_export_error.as_deref() {
+            ui.label(RichText::new(message).size(11.0).color(RED));
+        }
     }
 
     fn invalidate_price_comparison(&mut self) {
@@ -3800,6 +4007,30 @@ impl AtlasApp {
             }
         });
         self.render_financial_pagination(ui, true);
+        ui.add_space(8.0);
+        let export_enabled =
+            !self.financial_observations.is_empty() && !self.financial_export_loading;
+        let export_clicked = ui
+            .add_enabled(
+                export_enabled,
+                egui::Button::new("Export current page CSV")
+                    .fill(SURFACE)
+                    .stroke(Stroke::new(1.0, BORDER)),
+            )
+            .clicked();
+        if export_clicked {
+            let page = self
+                .financial_observations_pagination
+                .as_ref()
+                .map(|pagination| pagination.page)
+                .unwrap_or(1);
+            let csv = financial_observations_csv(&self.financial_observations);
+            self.start_financial_export(
+                csv,
+                format!("gia-financial-observations-page-{page}.csv"),
+            );
+        }
+        self.render_financial_export_feedback(ui);
     }
 
     fn render_market_securities(&mut self, ui: &mut Ui) {
@@ -4018,6 +4249,29 @@ impl AtlasApp {
             }
         });
         self.render_financial_pagination(ui, false);
+        ui.add_space(8.0);
+        let export_enabled = !self.market_securities.is_empty() && !self.financial_export_loading;
+        let export_clicked = ui
+            .add_enabled(
+                export_enabled,
+                egui::Button::new("Export current page CSV")
+                    .fill(SURFACE)
+                    .stroke(Stroke::new(1.0, BORDER)),
+            )
+            .clicked();
+        if export_clicked {
+            let page = self
+                .market_securities_pagination
+                .as_ref()
+                .map(|pagination| pagination.page)
+                .unwrap_or(1);
+            let csv = market_securities_csv(&self.market_securities);
+            self.start_financial_export(
+                csv,
+                format!("gia-listed-securities-page-{page}.csv"),
+            );
+        }
+        self.render_financial_export_feedback(ui);
     }
 
     fn render_financial_pagination(&mut self, ui: &mut Ui, observations: bool) {
@@ -4600,6 +4854,7 @@ impl eframe::App for AtlasApp {
             || self.sec_loading
             || self.financial_observations_loading
             || self.market_securities_loading
+            || self.financial_export_loading
         {
             ui.ctx().request_repaint_after(Duration::from_millis(100));
         }
@@ -4613,7 +4868,7 @@ mod tests {
         is_search_debounce_ready, safe_external_url, safe_gg_deals_url, safe_sec_url,
         search_repaint_delay,
     };
-    use crate::api::FinancialObservationItem;
+    use crate::api::{FinancialObservationItem, MarketSecurityItem};
     use crate::config::AppConfig;
     use egui_kittest::Harness;
     use std::time::{Duration, Instant};
@@ -4752,6 +5007,68 @@ mod tests {
         assert_eq!(csv_cell("@SUM(A1)"), r#""'@SUM(A1)""#);
         assert_eq!(csv_cell("Name \"Quoted\""), r#""Name ""Quoted""""#);
         assert_eq!(csv_cell("Line one\nLine two"), r#""Line one Line two""#);
+    }
+
+
+    #[test]
+    fn financial_observation_csv_preserves_exact_values_and_source_fields() {
+        let records = [FinancialObservationItem {
+            id: "observation-001".to_owned(),
+            entity_name: "=HYPERLINK(\"https://example.invalid\")".to_owned(),
+            entity_kind: "organization_unit".to_owned(),
+            metric_key: "annual_revenue".to_owned(),
+            measurement_kind: "estimate".to_owned(),
+            value_numeric: Some("1234567.8900".to_owned()),
+            range_min: None,
+            range_max: None,
+            value_unit: "USD".to_owned(),
+            currency_code: Some("USD".to_owned()),
+            period_start: Some("2025-01-01".to_owned()),
+            period_end: Some("2025-12-31".to_owned()),
+            reported_at: Some("2026-03-01T10:00:00.000Z".to_owned()),
+            methodology_note: Some("Company filing; estimate.".to_owned()),
+            source_name: "Annual report".to_owned(),
+            source_url: Some("https://example.org/report".to_owned()),
+        }];
+
+        let csv = financial_observations_csv(&records);
+        assert!(csv.starts_with("\u{feff}id,entity_name,entity_kind,metric_key"));
+        assert!(csv.contains("\"' =HYPERLINK"));
+        assert!(csv.contains("\"1234567.8900\""));
+        assert!(csv.contains("\"Company filing; estimate.\""));
+        assert!(csv.contains("\"https://example.org/report\""));
+        assert!(csv.ends_with("\r\n"));
+    }
+
+    #[test]
+    fn listed_securities_csv_keeps_listing_and_quote_sources_in_separate_columns() {
+        let records = [MarketSecurityItem {
+            id: "security-001".to_owned(),
+            legal_name: "Example Interactive plc".to_owned(),
+            ticker: "EXI".to_owned(),
+            exchange_name: "London Stock Exchange".to_owned(),
+            mic_code: Some("XLON".to_owned()),
+            currency_code: "GBP".to_owned(),
+            listing_status: "active".to_owned(),
+            observed_value: Some("123.4500".to_owned()),
+            observation_kind: Some("delayed_quote".to_owned()),
+            observation_currency: Some("GBP".to_owned()),
+            feed_timing: Some("delayed".to_owned()),
+            observed_at: Some("2026-12-31T16:30:00.000Z".to_owned()),
+            listing_source_name: "Issuer annual report".to_owned(),
+            listing_source_url: Some("https://example.org/listing".to_owned()),
+            source_name: Some("Exchange feed".to_owned()),
+            source_url: Some("https://example.org/quote".to_owned()),
+        }];
+
+        let csv = market_securities_csv(&records);
+        assert!(csv.starts_with("\u{feff}id,legal_name,ticker,exchange_name"));
+        assert!(csv.contains("\"Issuer annual report\""));
+        assert!(csv.contains("\"https://example.org/listing\""));
+        assert!(csv.contains("\"Exchange feed\""));
+        assert!(csv.contains("\"https://example.org/quote\""));
+        assert!(csv.contains("\"123.4500\""));
+        assert!(csv.ends_with("\r\n"));
     }
 
     #[test]
