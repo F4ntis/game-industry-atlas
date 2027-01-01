@@ -294,6 +294,25 @@ fn search_repaint_delay(deadline: Option<Instant>, now: Instant) -> Option<Durat
     deadline.and_then(|deadline| deadline.checked_duration_since(now))
 }
 
+fn labelled_text_input(
+    ui: &mut Ui,
+    label: &str,
+    value: &mut String,
+    hint: &str,
+    width: f32,
+    height: f32,
+    max_chars: usize,
+) -> egui::Response {
+    let label_response = ui.label(RichText::new(label).size(10.0).color(MUTED));
+    ui.add_sized(
+        [width, height],
+        egui::TextEdit::singleline(value)
+            .hint_text(hint)
+            .char_limit(max_chars),
+    )
+    .labelled_by(label_response.id)
+}
+
 pub struct AtlasApp {
     brand_texture: egui::TextureHandle,
     config: AppConfig,
@@ -1553,20 +1572,25 @@ impl AtlasApp {
                 .find(|(value, _)| *value == selected_status.as_str())
                 .map(|(_, label)| *label)
                 .unwrap_or("All statuses");
-            egui::ComboBox::from_id_salt("gia_game_status_filter")
+            let status_accessible_label =
+                ui.label(RichText::new("Status").size(10.0).color(MUTED));
+            let status_combo = egui::ComboBox::from_id_salt("gia_game_status_filter")
                 .selected_text(status_label)
                 .show_ui(ui, |ui| {
                     for (value, label) in GAME_STATUS_FILTERS {
                         ui.selectable_value(&mut selected_status, value.to_owned(), label);
                     }
                 });
+            let _status_combo_response = status_combo.response.labelled_by(status_accessible_label.id);
 
             let platform_label = platform_options
                 .iter()
                 .find(|platform| platform.platform_key == selected_platform)
                 .map(|platform| platform.display_name.as_str())
                 .unwrap_or("All platforms");
-            egui::ComboBox::from_id_salt("gia_game_platform_filter")
+            let platform_accessible_label =
+                ui.label(RichText::new("Platform").size(10.0).color(MUTED));
+            let platform_combo = egui::ComboBox::from_id_salt("gia_game_platform_filter")
                 .selected_text(platform_label)
                 .show_ui(ui, |ui| {
                     ui.selectable_value(&mut selected_platform, String::new(), "All platforms");
@@ -1578,6 +1602,8 @@ impl AtlasApp {
                         );
                     }
                 });
+            let _platform_combo_response =
+                platform_combo.response.labelled_by(platform_accessible_label.id);
         });
 
         if self.platforms_loading {
@@ -1625,11 +1651,14 @@ impl AtlasApp {
 
         let mut should_search = false;
         ui.horizontal(|ui| {
-            let search_response = ui.add_sized(
-                [420.0, 34.0],
-                egui::TextEdit::singleline(&mut self.games_query_draft)
-                    .hint_text("Search games by title or verified alias")
-                    .char_limit(100),
+            let search_response = labelled_text_input(
+                ui,
+                "Search games",
+                &mut self.games_query_draft,
+                "Search games by title or verified alias",
+                420.0,
+                34.0,
+                100,
             );
             if search_response.changed() {
                 self.games_search_due = Some(Instant::now() + SEARCH_DEBOUNCE);
@@ -1887,17 +1916,23 @@ impl AtlasApp {
 
         let mut should_search = false;
         ui.horizontal(|ui| {
-            let search_response = ui.add_sized(
-                [340.0, 34.0],
-                egui::TextEdit::singleline(&mut self.organizations_query_draft)
-                    .hint_text("Search organizations by name")
-                    .char_limit(100),
+            let search_response = labelled_text_input(
+                ui,
+                "Search organizations",
+                &mut self.organizations_query_draft,
+                "Search organizations by name",
+                340.0,
+                34.0,
+                100,
             );
-            let country_response = ui.add_sized(
-                [112.0, 34.0],
-                egui::TextEdit::singleline(&mut self.organizations_country_draft)
-                    .hint_text("Country")
-                    .char_limit(2),
+            let country_response = labelled_text_input(
+                ui,
+                "Country code",
+                &mut self.organizations_country_draft,
+                "ISO country code",
+                112.0,
+                34.0,
+                2,
             );
             if search_response.changed() || country_response.changed() {
                 self.organizations_search_due = Some(Instant::now() + SEARCH_DEBOUNCE);
@@ -2881,11 +2916,14 @@ impl AtlasApp {
         let mut should_search = false;
         let mut selected_region = self.price_region.clone();
         ui.horizontal_wrapped(|ui| {
-            let search_response = ui.add_sized(
-                [340.0, 34.0],
-                egui::TextEdit::singleline(&mut self.games_query_draft)
-                    .hint_text("Search games by title or verified alias")
-                    .char_limit(100),
+            let search_response = labelled_text_input(
+                ui,
+                "Search games for pricing",
+                &mut self.games_query_draft,
+                "Search games by title or verified alias",
+                340.0,
+                34.0,
+                100,
             );
             if search_response.changed() {
                 self.games_search_due = Some(Instant::now() + SEARCH_DEBOUNCE);
@@ -2905,7 +2943,9 @@ impl AtlasApp {
                 should_search = true;
             }
 
-            egui::ComboBox::from_id_salt("gia_price_region")
+            let market_accessible_label =
+                ui.label(RichText::new("Market").size(10.0).color(MUTED));
+            let market_combo = egui::ComboBox::from_id_salt("gia_price_region")
                 .selected_text(
                     PRICE_REGIONS
                         .iter()
@@ -2922,6 +2962,7 @@ impl AtlasApp {
                         );
                     }
                 });
+            let _market_combo_response = market_combo.response.labelled_by(market_accessible_label.id);
         });
 
         if selected_region != self.price_region {
@@ -3060,11 +3101,8 @@ impl AtlasApp {
                             let game = &games[index];
                             let mut checked = selected_ids.contains(&game.id);
                             ui.horizontal(|ui| {
-                                let response = ui.checkbox(&mut checked, "");
-                                if response.changed() {
-                                    changed_selection = Some((game.clone(), checked));
-                                }
-                                ui.add_sized(
+                                let checkbox_response = ui.checkbox(&mut checked, "");
+                                let title_response = ui.add_sized(
                                     [390.0, 32.0],
                                     egui::Label::new(
                                         RichText::new(game.title.as_str())
@@ -3073,6 +3111,11 @@ impl AtlasApp {
                                             .color(TEXT),
                                     ),
                                 );
+                                let _checkbox_accessible_response =
+                                    checkbox_response.labelled_by(title_response.id);
+                                if checkbox_response.changed() {
+                                    changed_selection = Some((game.clone(), checked));
+                                }
                                 ui.add_sized(
                                     [140.0, 32.0],
                                     egui::Label::new(
@@ -3342,11 +3385,14 @@ impl AtlasApp {
         let mut should_lookup = false;
         ui.add_space(12.0);
         ui.horizontal_wrapped(|ui| {
-            let input = ui.add_sized(
-                [260.0, 36.0],
-                egui::TextEdit::singleline(&mut self.sec_ticker)
-                    .hint_text("Company ticker, e.g. EA, MSFT, TTWO")
-                    .char_limit(10),
+            let input = labelled_text_input(
+                ui,
+                "Company ticker",
+                &mut self.sec_ticker,
+                "Ticker, e.g. EA, MSFT, TTWO",
+                260.0,
+                36.0,
+                10,
             );
             let enter_pressed =
                 input.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
@@ -3547,7 +3593,7 @@ impl AtlasApp {
         );
 
         Self::section_card(ui, "Backend address", |ui| {
-            ui.label(
+            let backend_label = ui.label(
                 RichText::new("Backend origin")
                     .size(12.0)
                     .strong()
@@ -3558,7 +3604,8 @@ impl AtlasApp {
                 egui::TextEdit::singleline(&mut self.backend_draft)
                     .hint_text("https://your-gia-backend.example")
                     .desired_width(520.0),
-            );
+            )
+            .labelled_by(backend_label.id);
             ui.add_space(6.0);
             ui.label(
                 RichText::new("Use HTTPS for remote servers. HTTP is accepted only for localhost development.")
@@ -3839,10 +3886,41 @@ impl eframe::App for AtlasApp {
 #[cfg(test)]
 mod tests {
     use super::{
-        csv_cell, is_search_debounce_ready, safe_external_url, safe_gg_deals_url, safe_sec_url,
-        search_repaint_delay,
+        AtlasApp, View, csv_cell, is_search_debounce_ready, safe_external_url, safe_gg_deals_url,
+        safe_sec_url, search_repaint_delay,
     };
+    use crate::config::AppConfig;
+    use egui_kittest::Harness;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn every_native_view_has_named_accessible_widgets() {
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+
+        let views = [
+            View::Overview,
+            View::Games,
+            View::Developers,
+            View::Publishers,
+            View::Saved,
+            View::Prices,
+            View::Financials,
+            View::Settings,
+            View::Profile,
+        ];
+
+        for view in views {
+            harness.state_mut().active_view = view;
+            harness.run();
+            let unnamed = harness.unnamed_widgets();
+            assert!(
+                unnamed.is_empty(),
+                "The {view:?} screen contains unnamed accessible widgets: {unnamed:?}"
+            );
+        }
+    }
 
     #[test]
     fn debounced_search_waits_until_the_full_idle_window_has_elapsed() {
