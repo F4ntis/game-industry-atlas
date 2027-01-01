@@ -133,34 +133,30 @@ jobs:
         run: npm run db:test
 
   lockfile-sync:
-    name: Commit verified npm lockfile
+    name: Verify npm lockfile is synchronized
     needs:
       - web
       - database
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Checkout pull request branch
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
         with:
           ref: ${{ github.event.pull_request.head.ref }}
-          fetch-depth: 0
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - name: Generate the lockfile from tested workspace manifests
+      - name: Regenerate lockfile from tested workspace manifests
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Commit lockfile only when it changed
+      - name: Require a committed lockfile update
         run: |
-          if git diff --quiet -- package-lock.json; then
-            echo "package-lock.json is already synchronized."
-            exit 0
+          if ! git diff --quiet -- package-lock.json; then
+            echo "::error::package-lock.json is out of sync. Run 'npm install --package-lock-only --ignore-scripts --no-audit --no-fund' and commit the updated lockfile."
+            git --no-pager diff --stat -- package-lock.json
+            exit 1
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          git commit -m "build: sync lockfile for tested database workspace"
-          git push
+          echo "package-lock.json is synchronized with all workspace manifests."
