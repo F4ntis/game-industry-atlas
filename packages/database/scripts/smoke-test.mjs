@@ -2144,8 +2144,21 @@ try {
   );
 
   await client.query(
-    "INSERT INTO gia.field_evidence (entity_kind, entity_id, field_path, evidence_record_id, confidence, review_status, reviewed_at) " +
-    "VALUES ('organization_unit', $1, 'parent_organization_unit_id', $2, 1.0, 'approved', now())",
+    "INSERT INTO gia.field_evidence (entity_kind, entity_id, field_path, evidence_record_id, confidence, review_status) " +
+    "VALUES ('organization_unit', $1, 'parent_organization_unit_id', $2, 1.0, 'pending')",
+    [studioId, evidenceId],
+  );
+  const pendingParentEvidenceProfile = await getOrganizationProfile("synthetic-test-studio", "developer", client);
+  assert.ok(pendingParentEvidenceProfile);
+  assert.equal(
+    pendingParentEvidenceProfile.parentOrganization,
+    null,
+    "Pending parent field evidence must not publish the parent link",
+  );
+  await client.query(
+    "UPDATE gia.field_evidence SET review_status = 'approved', reviewed_at = now() " +
+    "WHERE entity_kind = 'organization_unit' AND entity_id = $1 AND field_path = 'parent_organization_unit_id' " +
+    "AND evidence_record_id = $2",
     [studioId, evidenceId],
   );
 
