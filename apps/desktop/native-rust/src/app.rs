@@ -255,7 +255,8 @@ fn market_securities_csv(records: &[MarketSecurityItem]) -> String {
     }
     csv
 }
-\nfn safe_sec_url(raw: &str) -> Option<Url> {
+
+fn safe_sec_url(raw: &str) -> Option<Url> {
     let url = safe_external_url(raw)?;
     if url.scheme() != "https" || !matches!(url.host_str(), Some("sec.gov" | "www.sec.gov")) {
         return None;
