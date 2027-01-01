@@ -14,6 +14,7 @@
 - [x] Port game status/platform and organization country filter controls.
 - [x] Port evidence-backed game and organization profiles with credits, releases, aliases, genres, franchise/lineage links, locations and relationships.
 - [x] Add source attribution and safe external evidence links; cancel stale profile requests and preserve the return path to the catalogue.
+- [x] Make game credits, game lineage, parent organizations and corporate relationships navigable between verified profiles; preserve a bounded 20-entry history, context-aware Back action and general organization lookup without weakening developer/publisher directory role filters. Add both state-level and rendered-button regression coverage.
 - [x] Port device-local Saved records with a versioned bounded JSON store, validation, deduplication, atomic replacement and a 500-record cap.
 - [x] Add save/remove controls to profiles and a virtualized local Saved records workspace with offline visibility and backend-required profile opening.
 - [x] Add a bounded JSON-file bridge for legacy saved-record exports; automatic reading of Tauri WebView localStorage is not implemented and still requires a user-triggered export/import.
