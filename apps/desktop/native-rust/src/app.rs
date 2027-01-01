@@ -5835,6 +5835,8 @@ mod tests {
         let mut harness = Harness::new_eframe(|creation_context| {
             AtlasApp::new(creation_context, AppConfig::default(), None)
         });
+        // Match the native app's documented minimum viewport so the search controls remain clickable.
+        harness.set_size(eframe::egui::vec2(1120.0, 720.0));
         {
             let app = harness.state_mut();
             app.active_view = View::Games;
