@@ -5862,7 +5862,9 @@ mod tests {
             }
 
             assert!(
-                harness.get_by_role_and_label(Role::Button, label).is_focused(),
+                harness
+                    .get_by_role_and_label(Role::Button, label)
+                    .is_focused(),
                 "Keyboard focus should reach sidebar item {label} in navigation order"
             );
 
