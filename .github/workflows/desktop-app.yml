@@ -20,6 +20,7 @@ on:
       - ".github/workflows/desktop-app.yml"
       - "scripts/validate_app.mjs"
       - "scripts/validate_docs.py"
+      - "scripts/validate_windows_artifacts.ps1"
       - "README.md"
       - "CHANGELOG.md"
       - "docs/engineering/WINDOWS_DESKTOP_APP.md"
@@ -85,6 +86,9 @@ jobs:
         run: cargo build --manifest-path apps/desktop/native-rust/Cargo.toml --release --locked
       - name: Build NSIS installer
         run: npm run desktop:build
+      - name: Validate Windows executable and installer metadata
+        shell: pwsh
+        run: pwsh -NoLogo -NoProfile -File scripts/validate_windows_artifacts.ps1
       - name: Upload Windows desktop build artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -92,6 +96,7 @@ jobs:
           path: |
             apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
             apps/desktop/native-rust/target/release/game-industry-atlas-native.exe
+            apps/desktop/native-rust/target/release/windows-build-manifest.json
           if-no-files-found: error
           retention-days: 14
 

@@ -160,6 +160,11 @@ async function fetchSecJson(
       throw new SecEdgarError("sec_edgar_unavailable", "SEC EDGAR is temporarily unavailable.", 502);
     }
     if (!response.ok) {
+      try {
+        await response.body?.cancel();
+      } catch {
+        // Preserve the safe provider error if body cleanup itself fails.
+      }
       throw new SecEdgarError("sec_edgar_rejected", "SEC EDGAR rejected the request. Check the configured User-Agent.", 502);
     }
     try {

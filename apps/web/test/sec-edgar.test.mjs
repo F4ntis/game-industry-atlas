@@ -195,6 +195,24 @@ test("rejects forbidden upstream HTTP responses without exposing provider bodies
   );
 });
 
+test("cancels the body of rejected non-retryable SEC HTTP responses", async () => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    cancel() {
+      cancelled = true;
+    },
+  });
+  const fetcher = async () => new Response(body, { status: 403 });
+
+  await assert.rejects(
+    () => lookupSecFinancials("AAPL", userAgent, fetcher),
+    (error) => error instanceof SecEdgarError &&
+      error.code === "sec_edgar_rejected" &&
+      error.status === 502,
+  );
+  assert.equal(cancelled, true, "the rejected HTTP response body must be cancelled");
+});
+
 test("rejects malformed JSON and invalid UTF-8 without retrying the upstream response", async () => {
   for (const response of [
     new Response("{not-json", { status: 200 }),

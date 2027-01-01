@@ -217,7 +217,7 @@ The adapter serializes SEC request starts and enforces a minimum 250 ms interval
 - Network retry delays use exponential backoff (1.5 seconds, then 3 seconds).
 - For 429/5xx, a valid `Retry-After` value is respected and bounded to 1–60 seconds. Without it, the backoff is bounded to 15 seconds.
 - Other non-success HTTP statuses are not retried.
-- Response bodies for 3xx and retryable statuses are cancelled before returning or waiting.
+- Response bodies for 3xx, retryable statuses and other non-retryable HTTP failures are cancelled before returning or waiting.
 - No automatic retry is performed by the desktop UI after the backend reports a terminal error; the user gets an explicit retry action.
 
 ### Cache behaviour

@@ -86,6 +86,8 @@ The NSIS installer is written beneath:
 
 `apps/desktop/src-tauri/target/release/bundle/nsis/`
 
+The Windows GitHub Actions job also runs `scripts/validate_windows_artifacts.ps1` after building both applications. It checks the native executable's x64 PE32+ header, embedded icon resource types and version metadata, and checks that exactly one supported x64 NSIS setup executable was produced. It records file sizes and SHA-256 hashes in `apps/desktop/native-rust/target/release/windows-build-manifest.json`; the manifest is retained alongside the executable and installer in the CI artifact. This is a static artifact check, not a substitute for clean-install, upgrade, uninstall or on-device icon acceptance.
+
 The desktop client can point to a local backend at `http://localhost:3000` during development. Public deployments must use HTTPS.
 
 ## Windows security and signing
