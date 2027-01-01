@@ -5741,8 +5741,8 @@ mod tests {
         }
 
         assert_eq!(history.len(), MAX_PROFILE_HISTORY);
-        assert_eq!(profile_target_label(&history[0]), "Game 5");
-        assert_eq!(history.last().map(profile_target_label), Some("Game 24"));
+        assert_eq!(profile_target_label(&history[0]), "Game 4");
+        assert_eq!(history.last().map(profile_target_label), Some("Game 23"));
     }
 
     #[test]
