@@ -507,16 +507,8 @@ fn connection_diagnostics_report(snapshot: &ConnectionDiagnosticsSnapshot<'_>) -
         database_status,
         safe_diagnostic_version(postgresql_version),
         safe_diagnostic_version(postgis_version),
-        if gg_deals_configured {
-            "yes"
-        } else {
-            "no"
-        },
-        if sec_edgar_configured {
-            "yes"
-        } else {
-            "no"
-        },
+        if gg_deals_configured { "yes" } else { "no" },
+        if sec_edgar_configured { "yes" } else { "no" },
         diagnostic_error_code(snapshot.error),
     )
 }
@@ -4912,20 +4904,19 @@ impl AtlasApp {
         }
 
         ui.add_space(16.0);
-        let diagnostics_report =
-            connection_diagnostics_report(&ConnectionDiagnosticsSnapshot {
-                backend_url: &self.config.backend_url,
-                runtime_available: self.runtime.is_some(),
-                checking: self.checking,
-                health: self.health.as_ref(),
-                latency_ms: self.health_latency_ms,
-                checked_at_unix_seconds: self.health_checked_at_unix_seconds,
-                error: self.health_error.as_deref(),
-                captured_at_unix_seconds: SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_secs(),
-            });
+        let diagnostics_report = connection_diagnostics_report(&ConnectionDiagnosticsSnapshot {
+            backend_url: &self.config.backend_url,
+            runtime_available: self.runtime.is_some(),
+            checking: self.checking,
+            health: self.health.as_ref(),
+            latency_ms: self.health_latency_ms,
+            checked_at_unix_seconds: self.health_checked_at_unix_seconds,
+            error: self.health_error.as_deref(),
+            captured_at_unix_seconds: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs(),
+        });
         let mut copy_diagnostics = false;
         Self::section_card(ui, "Connection diagnostics", |ui| {
             let (status, color) = self.connection_label();
@@ -5130,11 +5121,10 @@ impl eframe::App for AtlasApp {
 mod tests {
     use super::{
         AtlasApp, ConnectionDiagnosticsSnapshot, FinancialSection, View,
-        connection_diagnostics_report, csv_cell,
-        diagnostic_error_code, financial_observations_csv, format_financial_observation_value,
-        format_utc_timestamp, is_search_debounce_ready, market_securities_csv,
-        safe_diagnostic_backend_origin, safe_external_url, safe_gg_deals_url, safe_sec_url,
-        search_repaint_delay,
+        connection_diagnostics_report, csv_cell, diagnostic_error_code, financial_observations_csv,
+        format_financial_observation_value, format_utc_timestamp, is_search_debounce_ready,
+        market_securities_csv, safe_diagnostic_backend_origin, safe_external_url,
+        safe_gg_deals_url, safe_sec_url, search_repaint_delay,
     };
     use crate::api::{
         DatabaseHealth, FinancialObservationItem, HealthResponse, MarketSecurityItem,
@@ -5402,8 +5392,7 @@ mod tests {
             },
         };
         let report = connection_diagnostics_report(&ConnectionDiagnosticsSnapshot {
-            backend_url:
-                "https://diagnostic-user:super-secret@example.org:8443/private?token=hidden",
+            backend_url: "https://diagnostic-user:super-secret@example.org:8443/private?token=hidden",
             runtime_available: true,
             checking: false,
             health: Some(&health),
