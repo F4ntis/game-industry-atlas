@@ -348,7 +348,9 @@ fn read_storage_contents<R: Read>(reader: R) -> Result<Vec<u8>, String> {
     reader
         .take(MAX_STORAGE_BYTES + 1)
         .read_to_end(&mut contents)
-        .map_err(|_| "Could not read saved records. The existing file was left unchanged.".to_owned())?;
+        .map_err(|_| {
+            "Could not read saved records. The existing file was left unchanged.".to_owned()
+        })?;
 
     if contents.len() as u64 > MAX_STORAGE_BYTES {
         return Err(format!(
@@ -372,7 +374,10 @@ fn load_from_path(path: &Path) -> Result<Vec<SavedRecord>, String> {
         .metadata()
         .map_err(|error| format!("Could not inspect saved records: {error}"))?;
     if !metadata.is_file() {
-        return Err("The saved-record path is not a regular file. The existing data was left unchanged.".to_owned());
+        return Err(
+            "The saved-record path is not a regular file. The existing data was left unchanged."
+                .to_owned(),
+        );
     }
     if metadata.len() > MAX_STORAGE_BYTES {
         return Err(format!(
@@ -738,11 +743,7 @@ mod tests {
         let directory = tempfile::tempdir().expect("temporary directory");
         let path = directory.path().join("saved-records.json");
 
-        for original in [
-            Vec::new(),
-            b"{not-json".to_vec(),
-            vec![0xff, 0xfe, 0xfd],
-        ] {
+        for original in [Vec::new(), b"{not-json".to_vec(), vec![0xff, 0xfe, 0xfd]] {
             fs::write(&path, &original).expect("fixture should write");
             assert!(load_from_path(&path).is_err());
             assert_eq!(
