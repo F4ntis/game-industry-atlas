@@ -86,7 +86,7 @@ export type OrganizationProfile = {
   legalEntityType: string | null;
   legalEntityStatus: string | null;
   jurisdictionCountry: string | null;
-  parentOrganization: { id: string; name: string; slug: string | null } | null;
+  parentOrganization: { id: string; name: string; slug: string | null; source: ProfileSource } | null;
   roles: string[];
   lastVerifiedAt: string | null;
   locations: OrganizationPublicLocation[];
