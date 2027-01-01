@@ -65,7 +65,7 @@ enum UiMessage {
     },
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum ProfileTarget {
     Game {
         identifier: String,
@@ -75,6 +75,10 @@ enum ProfileTarget {
         identifier: String,
         label: String,
         kind: OrganizationKind,
+    },
+    OrganizationAny {
+        identifier: String,
+        label: String,
     },
 }
 
@@ -311,6 +315,93 @@ fn profile_target_for_saved(record: &SavedRecord) -> ProfileTarget {
     }
 }
 
+const MAX_PROFILE_HISTORY: usize = 20;
+
+fn profile_target_label(target: &ProfileTarget) -> &str {
+    match target {
+        ProfileTarget::Game { label, .. }
+        | ProfileTarget::Organization { label, .. }
+        | ProfileTarget::OrganizationAny { label, .. } => label,
+    }
+}
+
+fn same_profile_target(left: &ProfileTarget, right: &ProfileTarget) -> bool {
+    match (left, right) {
+        (
+            ProfileTarget::Game {
+                identifier: left, ..
+            },
+            ProfileTarget::Game {
+                identifier: right, ..
+            },
+        ) => left.trim().eq_ignore_ascii_case(right.trim()),
+        (
+            ProfileTarget::Organization {
+                identifier: left, ..
+            },
+            ProfileTarget::Organization {
+                identifier: right, ..
+            },
+        )
+        | (
+            ProfileTarget::Organization {
+                identifier: left, ..
+            },
+            ProfileTarget::OrganizationAny {
+                identifier: right, ..
+            },
+        )
+        | (
+            ProfileTarget::OrganizationAny {
+                identifier: left, ..
+            },
+            ProfileTarget::Organization {
+                identifier: right, ..
+            },
+        )
+        | (
+            ProfileTarget::OrganizationAny {
+                identifier: left, ..
+            },
+            ProfileTarget::OrganizationAny {
+                identifier: right, ..
+            },
+        ) => left.trim().eq_ignore_ascii_case(right.trim()),
+        _ => false,
+    }
+}
+
+fn push_profile_history(
+    history: &mut Vec<ProfileTarget>,
+    current: &ProfileTarget,
+    next: &ProfileTarget,
+) {
+    if same_profile_target(current, next) {
+        return;
+    }
+    if history.len() >= MAX_PROFILE_HISTORY {
+        history.rotate_left(1);
+        let _ = history.pop();
+    }
+    history.push(current.clone());
+}
+
+fn saved_record_kind_for_organization_roles(roles: &[String]) -> Option<SavedRecordKind> {
+    if roles
+        .iter()
+        .any(|role| role.eq_ignore_ascii_case("developer"))
+    {
+        Some(SavedRecordKind::Developer)
+    } else if roles
+        .iter()
+        .any(|role| role.eq_ignore_ascii_case("publisher"))
+    {
+        Some(SavedRecordKind::Publisher)
+    } else {
+        None
+    }
+}
+
 fn saved_age_label(saved_at_unix_seconds: u64) -> String {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -530,6 +621,17 @@ fn render_profile_source(ui: &mut Ui, source: &ProfileSource) {
             );
         }
     });
+    if let Some(attribution) = source
+        .attribution_text
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
+        ui.label(
+            RichText::new(format!("Attribution: {attribution}"))
+                .size(10.0)
+                .color(MUTED),
+        );
+    }
 }
 
 fn render_external_website(ui: &mut Ui, label: &str, raw: &str) {
@@ -656,6 +758,7 @@ pub struct AtlasApp {
     organizations_loading: bool,
     organizations_error: Option<String>,
     active_profile_target: Option<ProfileTarget>,
+    profile_history: Vec<ProfileTarget>,
     profile_return_view: View,
     profile_content: Option<ProfileContent>,
     profile_request_id: u64,
@@ -802,6 +905,7 @@ impl AtlasApp {
             organizations_loading: false,
             organizations_error: None,
             active_profile_target: None,
+            profile_history: Vec::new(),
             profile_return_view: View::Games,
             profile_content: None,
             profile_request_id: 0,
@@ -1718,6 +1822,17 @@ impl AtlasApp {
                 identifier.clone(),
                 label.clone(),
             )),
+            ProfileTarget::OrganizationAny { identifier, label } => {
+                let Some(ProfileContent::Organization(profile)) = self.profile_content.as_ref()
+                else {
+                    return None;
+                };
+                Some((
+                    saved_record_kind_for_organization_roles(&profile.roles)?,
+                    identifier.clone(),
+                    label.clone(),
+                ))
+            }
         }
     }
 
@@ -1760,11 +1875,22 @@ impl AtlasApp {
     }
 
     fn open_profile(&mut self, target: ProfileTarget, return_view: View) {
+        if self.active_view == View::Profile {
+            if let Some(current) = self.active_profile_target.as_ref() {
+                if same_profile_target(current, &target) {
+                    return;
+                }
+                push_profile_history(&mut self.profile_history, current, &target);
+            }
+        } else {
+            self.profile_history.clear();
+            self.profile_return_view = return_view;
+        }
+
         if let Some(task) = self.profile_abort.take() {
             task.abort();
         }
         self.profile_request_id = self.profile_request_id.wrapping_add(1);
-        self.profile_return_view = return_view;
         self.active_profile_target = Some(target.clone());
         self.active_view = View::Profile;
         self.profile_content = None;
@@ -1810,6 +1936,10 @@ impl AtlasApp {
                     .fetch_organization_profile(&identifier, kind)
                     .await
                     .map(|profile| Box::new(ProfileContent::Organization(profile))),
+                ProfileTarget::OrganizationAny { identifier, .. } => api_client
+                    .fetch_any_organization_profile(&identifier)
+                    .await
+                    .map(|profile| Box::new(ProfileContent::Organization(profile))),
             };
             let _ = sender.send(UiMessage::Profile { request_id, result });
         });
@@ -1821,10 +1951,18 @@ impl AtlasApp {
         if let Some(task) = self.profile_abort.take() {
             task.abort();
         }
-        self.profile_request_id = self.profile_request_id.wrapping_add(1);
         self.profile_loading = false;
         self.profile_content = None;
         self.profile_error = None;
+
+        if let Some(previous) = self.profile_history.pop() {
+            self.active_profile_target = Some(previous.clone());
+            self.active_view = View::Profile;
+            self.start_profile_load(previous);
+            return;
+        }
+
+        self.profile_request_id = self.profile_request_id.wrapping_add(1);
         self.active_profile_target = None;
         self.active_view = self.profile_return_view;
     }
@@ -2813,7 +2951,8 @@ impl AtlasApp {
         });
     }
 
-    fn render_game_profile(&self, ui: &mut Ui, profile: &GameProfile) {
+    fn render_game_profile(&self, ui: &mut Ui, profile: &GameProfile) -> Option<ProfileTarget> {
+        let mut open_target = None;
         Self::page_heading(
             ui,
             "VERIFIED GAME RECORD / LIVE API",
@@ -2902,12 +3041,31 @@ impl AtlasApp {
             }
             for credit in profile.developers_and_publishers.iter().take(100) {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(
-                        RichText::new(&credit.organization_name)
-                            .size(12.0)
-                            .strong()
-                            .color(TEXT),
-                    );
+                    if ui
+                        .add(
+                            egui::Button::new(
+                                RichText::new(&credit.organization_name)
+                                    .size(12.0)
+                                    .strong()
+                                    .color(TEXT),
+                            )
+                            .fill(SURFACE)
+                            .stroke(Stroke::new(1.0, BORDER)),
+                        )
+                        .clicked()
+                        && open_target.is_none()
+                    {
+                        let identifier = credit
+                            .organization_slug
+                            .as_deref()
+                            .filter(|slug| !slug.trim().is_empty())
+                            .unwrap_or(&credit.organization_id)
+                            .to_owned();
+                        open_target = Some(ProfileTarget::OrganizationAny {
+                            identifier,
+                            label: credit.organization_name.clone(),
+                        });
+                    }
                     ui.label(
                         RichText::new(credit.role.replace('_', " "))
                             .size(11.0)
@@ -3005,12 +3163,31 @@ impl AtlasApp {
             Self::section_card(ui, "Game lineage", |ui| {
                 for relation in profile.lineage.iter().take(100) {
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(
-                            RichText::new(&relation.related_game_title)
-                                .size(12.0)
-                                .strong()
-                                .color(TEXT),
-                        );
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    RichText::new(&relation.related_game_title)
+                                        .size(12.0)
+                                        .strong()
+                                        .color(TEXT),
+                                )
+                                .fill(SURFACE)
+                                .stroke(Stroke::new(1.0, BORDER)),
+                            )
+                            .clicked()
+                            && open_target.is_none()
+                        {
+                            let identifier = relation
+                                .related_game_slug
+                                .as_deref()
+                                .filter(|slug| !slug.trim().is_empty())
+                                .unwrap_or(&relation.related_game_id)
+                                .to_owned();
+                            open_target = Some(ProfileTarget::Game {
+                                identifier,
+                                label: relation.related_game_title.clone(),
+                            });
+                        }
                         ui.label(
                             RichText::new(format!(
                                 "{} · {}",
@@ -3025,9 +3202,15 @@ impl AtlasApp {
                 }
             });
         }
+        open_target
     }
 
-    fn render_organization_profile(&self, ui: &mut Ui, profile: &OrganizationProfile) {
+    fn render_organization_profile(
+        &self,
+        ui: &mut Ui,
+        profile: &OrganizationProfile,
+    ) -> Option<ProfileTarget> {
+        let mut open_target = None;
         Self::page_heading(
             ui,
             "VERIFIED ORGANIZATION RECORD / LIVE API",
@@ -3093,11 +3276,33 @@ impl AtlasApp {
                 ui.add_space(8.0);
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new("Parent organization").size(11.0).color(MUTED));
-                    ui.label(RichText::new(&parent.name).size(12.0).strong().color(TEXT));
+                    if ui
+                        .add(
+                            egui::Button::new(
+                                RichText::new(&parent.name).size(12.0).strong().color(TEXT),
+                            )
+                            .fill(SURFACE)
+                            .stroke(Stroke::new(1.0, BORDER)),
+                        )
+                        .clicked()
+                        && open_target.is_none()
+                    {
+                        let identifier = parent
+                            .slug
+                            .as_deref()
+                            .filter(|slug| !slug.trim().is_empty())
+                            .unwrap_or(&parent.id)
+                            .to_owned();
+                        open_target = Some(ProfileTarget::OrganizationAny {
+                            identifier,
+                            label: parent.name.clone(),
+                        });
+                    }
                     if let Some(slug) = parent.slug.as_deref() {
                         ui.label(RichText::new(format!("/{slug}")).size(10.0).color(MUTED));
                     }
                 });
+                render_profile_source(ui, &parent.source);
             }
             if profile.legal_name.is_some()
                 || profile.legal_entity_type.is_some()
@@ -3179,12 +3384,31 @@ impl AtlasApp {
             }
             for credit in profile.game_credits.iter().take(100) {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(
-                        RichText::new(&credit.game_title)
-                            .size(12.0)
-                            .strong()
-                            .color(TEXT),
-                    );
+                    if ui
+                        .add(
+                            egui::Button::new(
+                                RichText::new(&credit.game_title)
+                                    .size(12.0)
+                                    .strong()
+                                    .color(TEXT),
+                            )
+                            .fill(SURFACE)
+                            .stroke(Stroke::new(1.0, BORDER)),
+                        )
+                        .clicked()
+                        && open_target.is_none()
+                    {
+                        let identifier = credit
+                            .game_slug
+                            .as_deref()
+                            .filter(|slug| !slug.trim().is_empty())
+                            .unwrap_or(&credit.game_id)
+                            .to_owned();
+                        open_target = Some(ProfileTarget::Game {
+                            identifier,
+                            label: credit.game_title.clone(),
+                        });
+                    }
                     ui.label(
                         RichText::new(credit.role.replace('_', " "))
                             .size(11.0)
@@ -3210,12 +3434,31 @@ impl AtlasApp {
             }
             for relation in profile.relationships.iter().take(100) {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(
-                        RichText::new(&relation.organization_name)
-                            .size(12.0)
-                            .strong()
-                            .color(TEXT),
-                    );
+                    if ui
+                        .add(
+                            egui::Button::new(
+                                RichText::new(&relation.organization_name)
+                                    .size(12.0)
+                                    .strong()
+                                    .color(TEXT),
+                            )
+                            .fill(SURFACE)
+                            .stroke(Stroke::new(1.0, BORDER)),
+                        )
+                        .clicked()
+                        && open_target.is_none()
+                    {
+                        let identifier = relation
+                            .organization_slug
+                            .as_deref()
+                            .filter(|slug| !slug.trim().is_empty())
+                            .unwrap_or(&relation.organization_id)
+                            .to_owned();
+                        open_target = Some(ProfileTarget::OrganizationAny {
+                            identifier,
+                            label: relation.organization_name.clone(),
+                        });
+                    }
                     ui.label(
                         RichText::new(relation.direction.as_str())
                             .size(10.0)
@@ -3229,20 +3472,36 @@ impl AtlasApp {
                     if let Some(slug) = relation.organization_slug.as_deref() {
                         ui.label(RichText::new(format!("/{slug}")).size(10.0).color(MUTED));
                     }
+                    if relation.valid_from.is_some() || relation.valid_until.is_some() {
+                        ui.label(
+                            RichText::new(format!(
+                                "{} — {}",
+                                relation.valid_from.as_deref().unwrap_or("unknown"),
+                                relation.valid_until.as_deref().unwrap_or("current/unknown")
+                            ))
+                            .size(10.0)
+                            .color(MUTED),
+                        );
+                    }
                 });
                 render_profile_source(ui, &relation.source);
             }
         });
+        open_target
     }
 
     fn render_profile(&mut self, ui: &mut Ui) {
-        let back_label = match self.profile_return_view {
-            View::Games => "Back to games",
-            View::Developers => "Back to developers",
-            View::Publishers => "Back to publishers",
-            View::Saved => "Back to saved records",
-            _ => "Back",
-        };
+        let back_label = self
+            .profile_history
+            .last()
+            .map(|target| format!("Back to {}", profile_target_label(target)))
+            .unwrap_or_else(|| match self.profile_return_view {
+                View::Games => "Back to games".to_owned(),
+                View::Developers => "Back to developers".to_owned(),
+                View::Publishers => "Back to publishers".to_owned(),
+                View::Saved => "Back to saved records".to_owned(),
+                _ => "Back".to_owned(),
+            });
         if ui.button(back_label).clicked() {
             self.leave_profile();
             return;
@@ -3278,7 +3537,7 @@ impl AtlasApp {
 
         self.render_profile_save_action(ui);
 
-        match self.profile_content.as_ref() {
+        let related_target = match self.profile_content.as_ref() {
             Some(ProfileContent::Game(profile)) => self.render_game_profile(ui, profile),
             Some(ProfileContent::Organization(profile)) => {
                 self.render_organization_profile(ui, profile)
@@ -3287,10 +3546,7 @@ impl AtlasApp {
                 let title = self
                     .active_profile_target
                     .as_ref()
-                    .map(|target| match target {
-                        ProfileTarget::Game { label, .. }
-                        | ProfileTarget::Organization { label, .. } => label.as_str(),
-                    })
+                    .map(profile_target_label)
                     .unwrap_or("Record profile");
                 Self::page_heading(
                     ui,
@@ -3305,7 +3561,12 @@ impl AtlasApp {
                             .color(MUTED),
                     );
                 });
+                None
             }
+        };
+        if let Some(target) = related_target {
+            let return_view = self.profile_return_view;
+            self.open_profile(target, return_view);
         }
     }
 
@@ -4839,6 +5100,7 @@ impl AtlasApp {
                                 self.profile_content = None;
                                 self.profile_error = None;
                                 self.active_profile_target = None;
+                                self.profile_history.clear();
                                 self.price_abort = None;
                                 self.price_loading = false;
                                 self.price_selected_games.clear();
@@ -5120,18 +5382,20 @@ impl eframe::App for AtlasApp {
 #[cfg(test)]
 mod tests {
     use super::{
-        AtlasApp, ConnectionDiagnosticsSnapshot, FinancialSection, View,
-        connection_diagnostics_report, csv_cell, diagnostic_error_code, financial_observations_csv,
-        format_financial_observation_value, format_utc_timestamp, is_search_debounce_ready,
-        market_securities_csv, safe_diagnostic_backend_origin, safe_external_url,
-        safe_gg_deals_url, safe_sec_url, search_repaint_delay,
+        AtlasApp, ConnectionDiagnosticsSnapshot, FinancialSection, MAX_PROFILE_HISTORY,
+        OrganizationKind, ProfileTarget, View, connection_diagnostics_report, csv_cell,
+        diagnostic_error_code, financial_observations_csv, format_financial_observation_value,
+        format_utc_timestamp, is_search_debounce_ready, market_securities_csv,
+        profile_target_label, push_profile_history, safe_diagnostic_backend_origin,
+        safe_external_url, safe_gg_deals_url, safe_sec_url,
+        saved_record_kind_for_organization_roles, search_repaint_delay,
     };
     use crate::api::{
         DatabaseHealth, FinancialObservationItem, HealthResponse, MarketSecurityItem,
         ProviderHealth, ProviderStatus,
     };
     use crate::config::AppConfig;
-    use egui_kittest::Harness;
+    use egui_kittest::{Harness, kittest::Queryable};
     use std::time::{Duration, Instant};
 
     #[test]
@@ -5430,6 +5694,139 @@ mod tests {
         assert!(safe_gg_deals_url("http://gg.deals/game/example/").is_none());
         assert!(safe_gg_deals_url("https://example.org/").is_none());
         assert!(safe_gg_deals_url("https://gg.deals.example.org/").is_none());
+    }
+
+    #[test]
+    fn general_organization_saved_kind_requires_a_supported_role() {
+        assert_eq!(
+            saved_record_kind_for_organization_roles(&["publisher".to_owned()]),
+            Some(crate::saved::SavedRecordKind::Publisher)
+        );
+        assert_eq!(
+            saved_record_kind_for_organization_roles(&["developer".to_owned()]),
+            Some(crate::saved::SavedRecordKind::Developer)
+        );
+        assert_eq!(
+            saved_record_kind_for_organization_roles(&["holding_company".to_owned()]),
+            None
+        );
+    }
+
+    #[test]
+    fn profile_navigation_history_is_bounded_and_does_not_duplicate_self_links() {
+        let game = ProfileTarget::Game {
+            identifier: "game-one".to_owned(),
+            label: "Game One".to_owned(),
+        };
+        let publisher = ProfileTarget::Organization {
+            identifier: "publisher-one".to_owned(),
+            label: "Publisher One".to_owned(),
+            kind: OrganizationKind::Publisher,
+        };
+        let organization = ProfileTarget::Organization {
+            identifier: "studio-one".to_owned(),
+            label: "Studio One".to_owned(),
+            kind: OrganizationKind::Developer,
+        };
+        let organization_link = ProfileTarget::OrganizationAny {
+            identifier: "STUDIO-ONE".to_owned(),
+            label: "Studio One from related record".to_owned(),
+        };
+        let mut history = Vec::new();
+
+        push_profile_history(&mut history, &game, &game);
+        push_profile_history(&mut history, &organization, &organization_link);
+        assert!(history.is_empty());
+
+        push_profile_history(&mut history, &game, &publisher);
+        assert_eq!(history, vec![game.clone()]);
+        assert_eq!(profile_target_label(&history[0]), "Game One");
+
+        let mut current = publisher.clone();
+        for index in 0..(MAX_PROFILE_HISTORY + 5) {
+            let next = ProfileTarget::Game {
+                identifier: format!("game-{index}"),
+                label: format!("Game {index}"),
+            };
+            push_profile_history(&mut history, &current, &next);
+            current = next;
+        }
+
+        assert_eq!(history.len(), MAX_PROFILE_HISTORY);
+        assert_eq!(profile_target_label(&history[0]), "Game 4");
+        assert_eq!(history.last().map(profile_target_label), Some("Game 23"));
+    }
+
+    #[test]
+    fn profile_navigation_back_restores_previous_target_then_original_view() {
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+        let game = ProfileTarget::Game {
+            identifier: "game-one".to_owned(),
+            label: "Game One".to_owned(),
+        };
+        let organization = ProfileTarget::OrganizationAny {
+            identifier: "studio-one".to_owned(),
+            label: "Studio One".to_owned(),
+        };
+
+        let app = harness.state_mut();
+        app.open_profile(game.clone(), View::Games);
+        assert_eq!(app.active_view, View::Profile);
+        assert_eq!(app.active_profile_target, Some(game.clone()));
+        assert_eq!(app.profile_return_view, View::Games);
+        assert!(app.profile_history.is_empty());
+
+        app.open_profile(organization.clone(), View::Games);
+        assert_eq!(app.active_profile_target, Some(organization.clone()));
+        assert_eq!(app.profile_history, vec![game.clone()]);
+
+        app.open_profile(
+            ProfileTarget::Organization {
+                identifier: "STUDIO-ONE".to_owned(),
+                label: "A different organization label".to_owned(),
+                kind: OrganizationKind::Publisher,
+            },
+            View::Games,
+        );
+        assert_eq!(app.active_profile_target, Some(organization));
+        assert_eq!(app.profile_history, vec![game.clone()]);
+
+        app.leave_profile();
+        assert_eq!(app.active_view, View::Profile);
+        assert_eq!(app.active_profile_target, Some(game));
+        assert!(app.profile_history.is_empty());
+
+        app.leave_profile();
+        assert_eq!(app.active_view, View::Games);
+        assert!(app.active_profile_target.is_none());
+        assert_eq!(app.profile_return_view, View::Games);
+    }
+
+    #[test]
+    fn rendered_profile_back_button_returns_to_the_originating_directory() {
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+        {
+            let app = harness.state_mut();
+            app.active_view = View::Profile;
+            app.profile_return_view = View::Games;
+            app.active_profile_target = Some(ProfileTarget::Game {
+                identifier: "game-one".to_owned(),
+                label: "Game One".to_owned(),
+            });
+        }
+
+        harness.run();
+        harness.get_by_label("Back to games").click();
+        harness.run();
+
+        let app = harness.state_mut();
+        assert_eq!(app.active_view, View::Games);
+        assert!(app.active_profile_target.is_none());
+        assert!(app.profile_history.is_empty());
     }
 
     #[test]

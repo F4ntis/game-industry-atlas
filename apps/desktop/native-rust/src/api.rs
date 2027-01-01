@@ -185,6 +185,8 @@ pub struct ProfileEnvelope<T> {
 pub struct ProfileSource {
     pub source_name: String,
     pub evidence_url: String,
+    #[serde(default)]
+    pub attribution_text: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -230,6 +232,8 @@ pub struct OrganizationParent {
     pub id: String,
     pub name: String,
     pub slug: Option<String>,
+    #[serde(default)]
+    pub source: ProfileSource,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -613,6 +617,13 @@ impl ApiClient {
         kind: OrganizationKind,
     ) -> Result<OrganizationProfile, String> {
         self.fetch_profile(kind.as_query_value(), identifier).await
+    }
+
+    pub async fn fetch_any_organization_profile(
+        &self,
+        identifier: &str,
+    ) -> Result<OrganizationProfile, String> {
+        self.fetch_profile("organizations", identifier).await
     }
 
     pub async fn fetch_organizations(

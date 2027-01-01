@@ -192,9 +192,9 @@ try {
 
   const sourceId = await insertId(
     "INSERT INTO gia.data_sources (source_key, display_name, source_category, access_model, " +
-    "redistribution_status, raw_retention_mode, license_name, license_url) " +
+    "redistribution_status, raw_retention_mode, license_name, license_url, attribution_required, attribution_text) " +
     "VALUES ('ci-smoke-test', 'CI Synthetic Source', 'manual', 'manual_review', 'allowed', 'none', " +
-    "'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/') RETURNING id",
+    "'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/', true, 'CI synthetic source attribution') RETURNING id",
   );
 
   const evidenceId = await insertId(
@@ -319,6 +319,15 @@ try {
     "VALUES ($1, 'Synthetic Test Studio', 'synthetic-test-studio', 'studio', 'active', DATE '2012-04-03', " +
     "'https://studio.example.invalid', 'A synthetic test studio used only by the database smoke suite.') RETURNING id",
     [legalEntityId],
+  );
+
+  const parentOrganizationId = await insertId(
+    "INSERT INTO gia.organization_units (display_name, canonical_slug, unit_type, operating_status) " +
+    "VALUES ('Synthetic Parent Organization', 'synthetic-parent-organization', 'division', 'active') RETURNING id",
+  );
+  await client.query(
+    "UPDATE gia.organization_units SET parent_organization_unit_id = $1 WHERE id = $2",
+    [parentOrganizationId, studioId],
   );
 
   await client.query(
@@ -2126,8 +2135,49 @@ try {
   assert.equal(reports.items[0]?.reportKey, "2026-01");
 
   const { getOrganizationProfile, getGameProfile } = await import("../src/profiles.ts");
+  const unverifiedOrganizationProfile = await getOrganizationProfile("synthetic-test-studio", "developer", client);
+  assert.ok(unverifiedOrganizationProfile, "Organization profile should resolve by canonical slug and required role");
+  assert.equal(
+    unverifiedOrganizationProfile.parentOrganization,
+    null,
+    "Parent links without approved, rights-cleared field evidence must remain hidden",
+  );
+
+  await client.query(
+    "INSERT INTO gia.field_evidence (entity_kind, entity_id, field_path, evidence_record_id, confidence, review_status) " +
+    "VALUES ('organization_unit', $1, 'parent_organization_unit_id', $2, 1.0, 'pending')",
+    [studioId, evidenceId],
+  );
+  const pendingParentEvidenceProfile = await getOrganizationProfile("synthetic-test-studio", "developer", client);
+  assert.ok(pendingParentEvidenceProfile);
+  assert.equal(
+    pendingParentEvidenceProfile.parentOrganization,
+    null,
+    "Pending parent field evidence must not publish the parent link",
+  );
+  await client.query(
+    "UPDATE gia.field_evidence SET review_status = 'approved', reviewed_at = now() " +
+    "WHERE entity_kind = 'organization_unit' AND entity_id = $1 AND field_path = 'parent_organization_unit_id' " +
+    "AND evidence_record_id = $2",
+    [studioId, evidenceId],
+  );
+
   const organizationProfile = await getOrganizationProfile("synthetic-test-studio", "developer", client);
-  assert.ok(organizationProfile, "Organization profile should resolve by canonical slug and required role");
+  assert.ok(organizationProfile, "Verified organization profile should remain available after parent evidence is attached");
+  assert.equal(organizationProfile.parentOrganization?.id, parentOrganizationId);
+  assert.equal(organizationProfile.parentOrganization?.name, "Synthetic Parent Organization");
+  assert.equal(organizationProfile.parentOrganization?.source.sourceName, "CI Synthetic Source");
+  assert.equal(organizationProfile.parentOrganization?.source.evidenceUrl, "https://example.invalid/synthetic-source");
+  assert.equal(organizationProfile.parentOrganization?.source.attributionText, "CI synthetic source attribution");
+
+  const genericParentProfile = await getOrganizationProfile("synthetic-parent-organization", undefined, client);
+  assert.ok(genericParentProfile, "General organization lookup must resolve a linked organization without a directory role");
+  assert.deepEqual(genericParentProfile.roles, []);
+  assert.equal(
+    await getOrganizationProfile("synthetic-parent-organization", "developer", client),
+    null,
+    "Developer directory lookup must still exclude organizations without the developer role",
+  );
   assert.equal(organizationProfile.displayName, "Synthetic Test Studio");
   assert.equal(organizationProfile.description, "A synthetic test studio used only by the database smoke suite.");
   assert.equal(organizationProfile.websiteUrl, "https://studio.example.invalid/");
