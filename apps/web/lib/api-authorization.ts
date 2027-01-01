@@ -4,9 +4,20 @@ export type ApiAuthorizationSession = {
   user?: {
     id?: string | null;
     githubUserId?: string | null;
+    githubLogin?: string | null;
     accountStatus?: string | null;
     roles?: unknown;
   } | null;
+};
+
+export type AuthorizedApiSession = ApiAuthorizationSession & {
+  user: {
+    id: string;
+    githubUserId: string;
+    githubLogin: string;
+    accountStatus: "active";
+    roles?: unknown;
+  };
 };
 
 type SameOriginCheck = boolean | (() => boolean);
@@ -22,13 +33,13 @@ function deny(status: number, error: string, message: string): Response {
  * Resolve a session and fail closed when the authentication provider is unavailable.
  * Provider/database diagnostics are deliberately not returned to the caller.
  */
-export async function authorizeApiSession<T extends ApiAuthorizationSession>(
-  loadSession: () => Promise<T | null | undefined>,
+export async function authorizeApiSession(
+  loadSession: () => Promise<ApiAuthorizationSession | null | undefined>,
   permission: ApiPermission,
   mutation: boolean,
   sameOriginMutation: SameOriginCheck,
-): Promise<T | Response> {
-  let session: T | null | undefined;
+): Promise<AuthorizedApiSession | Response> {
+  let session: ApiAuthorizationSession | null | undefined;
   try {
     session = await loadSession();
   } catch {
@@ -46,7 +57,7 @@ export async function authorizeApiSession<T extends ApiAuthorizationSession>(
     sameOriginMutation,
   );
   if (failure) return failure;
-  return session as T;
+  return session as AuthorizedApiSession;
 }
 
 /**
@@ -60,7 +71,7 @@ export function getApiAuthorizationFailure(
   mutation: boolean,
   sameOriginMutation: SameOriginCheck,
 ): Response | null {
-  if (!session?.user?.id || !session.user.githubUserId) {
+  if (!session?.user?.id || !session.user.githubUserId || !session.user.githubLogin) {
     return deny(
       401,
       "authentication_required",
