@@ -5831,6 +5831,55 @@ mod tests {
     }
 
     #[test]
+    fn rendered_sidebar_navigation_reaches_every_workspace_view_with_tab_and_enter() {
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+        // Keep the full sidebar visible at the app's documented minimum viewport.
+        harness.set_size(eframe::egui::vec2(1120.0, 720.0));
+        harness.run();
+
+        let navigation = [
+            ("01     Overview", View::Overview),
+            ("02     Games", View::Games),
+            ("03     Developers", View::Developers),
+            ("04     Publishers", View::Publishers),
+            ("05     Saved records", View::Saved),
+            ("06     Price intelligence", View::Prices),
+            ("07     Financial data", View::Financials),
+            ("08     Connection settings", View::Settings),
+        ];
+
+        harness
+            .get_by_role_and_label(Role::Button, navigation[0].0)
+            .focus();
+        harness.run();
+
+        for (index, (label, view)) in navigation.iter().copied().enumerate() {
+            if index > 0 {
+                harness.key_press(Key::Tab);
+                harness.run();
+            }
+
+            assert!(
+                harness
+                    .get_by_role_and_label(Role::Button, label)
+                    .is_focused(),
+                "Keyboard focus should reach sidebar item {label} in navigation order"
+            );
+
+            harness.key_press(Key::Enter);
+            harness.run();
+
+            assert_eq!(
+                harness.state_mut().active_view,
+                view,
+                "Enter should activate sidebar item {label}"
+            );
+        }
+    }
+
+    #[test]
     fn rendered_games_search_submits_with_tab_and_enter() {
         let mut harness = Harness::new_eframe(|creation_context| {
             AtlasApp::new(creation_context, AppConfig::default(), None)
