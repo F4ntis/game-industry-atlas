@@ -5,7 +5,7 @@
 ### Desktop native Rust migration
 
 - [x] Created an independent native Rust application shell using eframe/egui; it does not embed Tauri or a browser WebView.
-- [x] Added one Rust-generated GIA map-and-pin graphic for the eframe window/taskbar/sidebar and embedded a multi-resolution ICO resource into the Windows executable through build.rs. Windows resource compilation and extracted-icon inspection remain acceptance checks.
+- [x] Restore the supplied GIA logo as vector paths in `apps/desktop/ui/app-icon.svg` for the Tauri UI/favicon and Windows bundle; retain its 128×128 PNG source for the native Rust window/taskbar/sidebar and multi-resolution ICO embedded by build.rs. Windows resource compilation and extracted-icon inspection remain acceptance checks.
 - [x] Added per-user backend-origin settings and strict remote HTTPS / localhost HTTP validation. Settings are capped at 16 KiB, malformed files are reported without being silently overwritten, and updates use a synced temporary file with atomic replacement.
 - [x] Added non-blocking backend health diagnostics for database and server-side providers.
 - [x] Added a reusable async Reqwest client, bounded two-worker Tokio runtime, connection pooling and a 2 MiB response-size limit.

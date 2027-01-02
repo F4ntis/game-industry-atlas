@@ -1100,6 +1100,7 @@ dependencies = [
  "eframe",
  "egui_kittest",
  "futures-util",
+ "png",
  "reqwest",
  "rfd",
  "serde",

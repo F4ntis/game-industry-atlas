@@ -8,6 +8,8 @@ The migration target is a Rust-rendered desktop executable with no embedded brow
 
 The public GitHub Pages website remains a separate, fully static product.
 
+The supplied GIA logo is preserved as vector paths in `apps/desktop/ui/app-icon.svg` for the Tauri UI/favicon and Windows bundle. The corresponding 128×128 PNG remains the raster source for native Rust window/taskbar/sidebar artwork and the Windows executable ICO resource.
+
 ## UI toolkit evaluation
 
 The first implementation spike uses eframe/egui:

@@ -186,6 +186,7 @@ const requiredDesktopFiles = [
   "src-tauri/src/main.rs",
   "src-tauri/icons/icon.ico",
   "src-tauri/windows/installer.nsh",
+  "ui/app-icon.png",
   "ui/app-icon.svg",
   "test/branding.test.mjs",
   "ui/index.html",
@@ -322,10 +323,14 @@ if (!packageJson.scripts?.["desktop:dev"] || !packageJson.scripts?.["desktop:bui
 }
 const iconBytes = fs.readFileSync(path.join(desktop, "src-tauri/icons/icon.ico"));
 if (iconBytes.length < 100 || iconBytes.readUInt16LE(0) !== 0 || iconBytes.readUInt16LE(2) !== 1 || iconBytes.readUInt16LE(4) === 0) errors.push("Desktop app icon is not a valid Windows ICO file");
+const desktopIconPng = fs.readFileSync(path.join(desktop, "ui/app-icon.png"));
+if (desktopIconPng.length < 100 || desktopIconPng.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" || desktopIconPng.readUInt32BE(16) !== 128 || desktopIconPng.readUInt32BE(20) !== 128) errors.push("Native Rust app icon source must be a 128x128 PNG asset");
 const desktopIconSvg = fs.readFileSync(path.join(desktop, "ui/app-icon.svg"), "utf8");
-if (!desktopIconSvg.includes('viewBox="0 0 512 512"') || !desktopIconSvg.includes('fill="#ef4444"')) errors.push("Desktop vector brand icon is missing its expected GIA symbol");
-if (!desktopHtml.includes('<link rel="icon" href="./app-icon.svg"') || !desktopHtml.includes('<img class="brand-icon" src="./app-icon.svg"')) errors.push("Desktop UI must display the shared GIA graphic brand icon");
-if (desktopPackage.scripts?.icons !== "tauri icon ./ui/app-icon.svg --output ./src-tauri/icons") errors.push("Desktop builds and tests must generate native icons from the shared SVG");
+if (!desktopIconSvg.includes('viewBox="0 0 128 128"') || !desktopIconSvg.includes("<path ") || !desktopIconSvg.includes('fill="#ffffff"') || desktopIconSvg.includes("<image ")) errors.push("Desktop app-icon.svg must contain the supplied GIA logo as vector paths");
+const nativeBrandIcon = fs.readFileSync(path.join(desktop, "native-rust/src/brand_icon.rs"), "utf8");
+if (!nativeBrandIcon.includes('include_bytes!("../../ui/app-icon.png")') || !nativeBrandIcon.includes("Transformations::EXPAND")) errors.push("Native Rust app icon must decode the supplied 128x128 PNG source");
+if (!desktopHtml.includes('<link rel="icon" href="./app-icon.svg"') || !desktopHtml.includes('<img class="brand-icon" src="./app-icon.svg"')) errors.push("Desktop UI must display the supplied vector SVG app icon");
+if (desktopPackage.scripts?.icons !== "tauri icon ./ui/app-icon.svg --output ./src-tauri/icons") errors.push("Tauri builds and tests must generate application, installer and uninstaller icons from app-icon.svg");
 const installerHook = fs.readFileSync(path.join(desktop, "src-tauri/windows/installer.nsh"), "utf8");
 if (desktopConfig.bundle?.windows?.nsis?.installerHooks !== "windows/installer.nsh" || !installerHook.includes("!macro NSIS_HOOK_POSTINSTALL") || !installerHook.includes("Call CreateOrUpdateDesktopShortcut")) errors.push("NSIS must create a desktop shortcut after installation and preserve user preference on upgrades");
 const escapedNsisDirective = /^\s*\\!(?:macro|macroend|insertmacro|undef)\b/m.test(installerHook);

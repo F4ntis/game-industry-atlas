@@ -15,7 +15,7 @@ button { color: inherit; } a { color: inherit; }
 .app-frame { min-height: 100vh; display: flex; }
 .sidebar { width: var(--sidebar-width); flex: 0 0 var(--sidebar-width); min-height: 100vh; display: flex; flex-direction: column; padding: 27px 17px 18px; background: #0c0d0f; border-right: 1px solid #25272a; }
 .brand { display: flex; align-items: center; gap: 12px; padding: 0 10px 32px; text-decoration: none; }
-.brand-icon { display:block; width:43px; height:43px; flex:0 0 43px; object-fit:contain; }
+.brand-icon { display:block; width:43px; height:43px; flex:0 0 43px; object-fit:contain; image-rendering:auto; }
 .brand-copy { display: flex; flex-direction: column; gap: 4px; }
 .brand-copy strong { font-size: 11px; letter-spacing: .11em; white-space: nowrap; }
 .brand-copy small { color: var(--muted); font-size: 10px; letter-spacing: .16em; }

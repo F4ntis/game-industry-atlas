@@ -22,7 +22,7 @@ The official Windows installer is published as a GitHub Release asset:
 
 To update the application, download and run the installer from the latest release again. The desktop release line is not configured for automatic in-app updates.
 
-The installer targets 64-bit Windows. Application, installer and uninstaller icons are generated from `apps/desktop/ui/app-icon.svg` by the pinned Tauri CLI before builds and tests. The 0.4.1 installer hook creates a desktop shortcut on a fresh install and on the first upgrade from versions before 0.4.1; later updates preserve a user's choice to remove it. It uses the Microsoft Edge WebView2 runtime. If that runtime is missing, the installer silently downloads and installs its bootstrapper; an internet connection is therefore required for that first-time setup.
+The installer targets 64-bit Windows. Application, installer and uninstaller icons are generated from the updated vector `apps/desktop/ui/app-icon.svg` by the pinned Tauri CLI before builds and tests. The native Rust client reads the corresponding 128×128 `apps/desktop/ui/app-icon.png` and embeds a multi-resolution ICO into its Windows executable. The 0.4.1 installer hook creates a desktop shortcut on a fresh install and on the first upgrade from versions before 0.4.1; later updates preserve a user's choice to remove it. It uses the Microsoft Edge WebView2 runtime. If that runtime is missing, the installer silently downloads and installs its bootstrapper; an internet connection is therefore required for that first-time setup.
 
 ## Current desktop features
 
