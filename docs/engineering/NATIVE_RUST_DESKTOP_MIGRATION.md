@@ -45,6 +45,7 @@ The toolkit choice is therefore provisional until the catalogue and profile modu
 - [x] Use bounded query lengths, paginated results, request cancellation and stale-response rejection for organization directories.
 - [x] Port game status/platform and organization country filter controls.
 - [x] Add 350 ms debounced text search to games, organizations and the price picker; Enter/Search/Refresh and explicit filter changes remain immediate.
+- [x] Verify game and organization catalogue HTTP pagination contracts against a local test server, including URL-encoded search/filter parameters and returned pagination metadata; this does not replace rendered UI pagination or live-backend acceptance.
 
 ### Stage 3 — records and research tools
 
