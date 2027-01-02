@@ -5454,7 +5454,7 @@ impl eframe::App for AtlasApp {
 
 #[cfg(test)]
 mod tests {
-    use super::{    use super::{
+    use super::{
         AtlasApp, ConnectionDiagnosticsSnapshot, FinancialSection, MAX_PROFILE_HISTORY,
         OrganizationKind, ProfileTarget, SelectedPriceGame, UiMessage, View,
         connection_diagnostics_report, csv_cell, diagnostic_error_code, financial_observations_csv,
