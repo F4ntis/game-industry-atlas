@@ -1875,6 +1875,10 @@ impl AtlasApp {
     }
 
     fn open_profile(&mut self, target: ProfileTarget, return_view: View) {
+        if self.active_view != View::Profile {
+            self.cancel_requests_when_leaving(View::Profile);
+        }
+
         if self.active_view == View::Profile {
             if let Some(current) = self.active_profile_target.as_ref() {
                 if same_profile_target(current, &target) {
@@ -1965,6 +1969,30 @@ impl AtlasApp {
         self.profile_request_id = self.profile_request_id.wrapping_add(1);
         self.active_profile_target = None;
         self.active_view = self.profile_return_view;
+
+        match self.active_view {
+            View::Games | View::Prices
+                if self.games.is_empty()
+                    && !self.games_loading
+                    && self.games_error.is_none() =>
+            {
+                self.start_games_load(1);
+            }
+            View::Developers | View::Publishers => {
+                let kind = if self.active_view == View::Developers {
+                    OrganizationKind::Developer
+                } else {
+                    OrganizationKind::Publisher
+                };
+                if self.organizations.is_empty()
+                    && !self.organizations_loading
+                    && self.organizations_error.is_none()
+                {
+                    self.start_organizations_load(kind, 1);
+                }
+            }
+            _ => {}
+        }
     }
 
     fn connection_label(&self) -> (&'static str, Color32) {
@@ -5916,6 +5944,138 @@ mod tests {
         assert_eq!(app.active_view, View::Games);
         assert!(app.active_profile_target.is_none());
         assert!(app.profile_history.is_empty());
+    }
+
+    #[test]
+    fn opening_game_profile_cancels_catalogue_request_and_reloads_when_returning() {
+        let runtime = Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .expect("test runtime should build");
+        let (abort, task, dropped) = spawn_pending_task(&runtime);
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+        {
+            let app = harness.state_mut();
+            app.active_view = View::Games;
+            app.games_request_id = 41;
+            app.games_abort = Some(abort);
+            app.games_loading = true;
+        }
+
+        harness.run();
+        harness.state_mut().open_profile(
+            ProfileTarget::Game {
+                identifier: "game-one".to_owned(),
+                label: "Game One".to_owned(),
+            },
+            View::Games,
+        );
+        harness.run();
+
+        assert!(
+            harness
+                .state_mut()
+                .ui_sender
+                .send(UiMessage::Games {
+                    request_id: 41,
+                    result: Err("stale games failure".to_owned()),
+                })
+                .is_ok()
+        );
+        harness.run();
+
+        {
+            let app = harness.state_mut();
+            assert_eq!(app.active_view, View::Profile);
+            assert_eq!(app.games_request_id, 42);
+            assert!(!app.games_loading);
+            assert!(app.games_abort.is_none());
+            assert!(app.games_error.is_none());
+            assert_eq!(app.profile_return_view, View::Games);
+        }
+        assert_task_was_cancelled(&runtime, task, &dropped);
+
+        harness.state_mut().leave_profile();
+        harness.run();
+
+        let app = harness.state_mut();
+        assert_eq!(app.active_view, View::Games);
+        assert!(app.active_profile_target.is_none());
+        assert!(
+            app.games_error.is_some(),
+            "returning without a backend should show the catalogue recovery state"
+        );
+        assert!(!app.games_loading);
+    }
+
+    #[test]
+    fn opening_organization_profile_cancels_directory_request_and_reloads_when_returning() {
+        let runtime = Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .expect("test runtime should build");
+        let (abort, task, dropped) = spawn_pending_task(&runtime);
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+        {
+            let app = harness.state_mut();
+            app.active_view = View::Developers;
+            app.organizations_kind = Some(OrganizationKind::Developer);
+            app.organizations_request_id = 9;
+            app.organizations_abort = Some(abort);
+            app.organizations_loading = true;
+        }
+
+        harness.run();
+        harness.state_mut().open_profile(
+            ProfileTarget::Organization {
+                identifier: "studio-one".to_owned(),
+                label: "Studio One".to_owned(),
+                kind: OrganizationKind::Developer,
+            },
+            View::Developers,
+        );
+        harness.run();
+
+        assert!(
+            harness
+                .state_mut()
+                .ui_sender
+                .send(UiMessage::Organizations {
+                    request_id: 9,
+                    result: Err("stale organization failure".to_owned()),
+                })
+                .is_ok()
+        );
+        harness.run();
+
+        {
+            let app = harness.state_mut();
+            assert_eq!(app.active_view, View::Profile);
+            assert_eq!(app.organizations_request_id, 10);
+            assert!(!app.organizations_loading);
+            assert!(app.organizations_abort.is_none());
+            assert!(app.organizations_error.is_none());
+            assert_eq!(app.profile_return_view, View::Developers);
+        }
+        assert_task_was_cancelled(&runtime, task, &dropped);
+
+        harness.state_mut().leave_profile();
+        harness.run();
+
+        let app = harness.state_mut();
+        assert_eq!(app.active_view, View::Developers);
+        assert!(app.active_profile_target.is_none());
+        assert!(
+            app.organizations_error.is_some(),
+            "returning without a backend should show the directory recovery state"
+        );
+        assert!(!app.organizations_loading);
     }
 
     #[test]
