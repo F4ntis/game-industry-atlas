@@ -77,6 +77,7 @@ The toolkit choice is therefore provisional until the catalogue and profile modu
 - Measure cold startup, idle memory, steady-state CPU, table scrolling, request latency and installer size on the same Windows machine as the Tauri baseline.
 - Profile before optimizing; prioritize allocations, large table rendering, image decoding, network duplication and unnecessary repainting.
 - Add caching only where freshness and source rules permit it. Use bounded caches and explicit invalidation.
+- [x] Cancel in-flight catalogue, price and financial requests when navigating away from their workspace; invalidate their request generations and verify task-future disposal in deterministic rendered UI tests. Cached completed price results and price-game selection remain intact.
 - Verify keyboard navigation, screen-reader behaviour with Windows Narrator and other supported assistive technology, scaling, high-DPI displays and reduced-motion behaviour on real Windows hardware. Automated AccessKit tree checks do not replace this manual acceptance.
 - Package and inspect a signed or clearly identified unsigned Windows installer, including clean install, upgrade and uninstall tests.
 

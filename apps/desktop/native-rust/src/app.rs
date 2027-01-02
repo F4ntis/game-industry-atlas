@@ -2051,6 +2051,53 @@ impl AtlasApp {
             });
     }
 
+    fn cancel_requests_when_leaving(&mut self, next_view: View) {
+        let current_view = self.active_view;
+
+        if matches!(current_view, View::Games | View::Prices)
+            && !matches!(next_view, View::Games | View::Prices)
+        {
+            if let Some(task) = self.games_abort.take() {
+                task.abort();
+                self.games_request_id = self.games_request_id.wrapping_add(1);
+                self.games_loading = false;
+                self.games.clear();
+                self.games_pagination = None;
+                self.games_error = None;
+            }
+        }
+
+        if matches!(current_view, View::Developers | View::Publishers)
+            && !matches!(next_view, View::Developers | View::Publishers)
+        {
+            if let Some(task) = self.organizations_abort.take() {
+                task.abort();
+                self.organizations_request_id = self.organizations_request_id.wrapping_add(1);
+                self.organizations_loading = false;
+                self.organizations.clear();
+                self.organizations_pagination = None;
+                self.organizations_error = None;
+            }
+        }
+
+        if current_view == View::Prices && next_view != View::Prices {
+            if let Some(task) = self.price_abort.take() {
+                task.abort();
+                self.price_request_id = self.price_request_id.wrapping_add(1);
+                self.price_loading = false;
+            }
+        }
+
+        if current_view == View::Financials && next_view != View::Financials {
+            if let Some(task) = self.sec_abort.take() {
+                task.abort();
+                self.sec_request_id = self.sec_request_id.wrapping_add(1);
+                self.sec_loading = false;
+            }
+            self.invalidate_financial_requests();
+        }
+    }
+
     fn navigation_button(&mut self, ui: &mut Ui, view: View, number: &str, label: &str) {
         let active = self.active_view == view;
         let fill = if active {
@@ -2069,6 +2116,7 @@ impl AtlasApp {
         .stroke(Stroke::new(1.0, if active { RED } else { SIDEBAR }));
 
         if ui.add_sized([208.0, 38.0], button).clicked() {
+            self.cancel_requests_when_leaving(view);
             if let Some(task) = self.profile_abort.take() {
                 task.abort();
             }
@@ -2077,9 +2125,6 @@ impl AtlasApp {
             self.profile_content = None;
             self.profile_error = None;
             self.active_profile_target = None;
-            if view != View::Financials {
-                self.invalidate_financial_requests();
-            }
             self.active_view = view;
             self.error = None;
             self.notice = None;
@@ -5381,13 +5426,13 @@ impl eframe::App for AtlasApp {
 
 #[cfg(test)]
 mod tests {
-    use super::{
+    use super::{    use super::{
         AtlasApp, ConnectionDiagnosticsSnapshot, FinancialSection, MAX_PROFILE_HISTORY,
-        OrganizationKind, ProfileTarget, View, connection_diagnostics_report, csv_cell,
-        diagnostic_error_code, financial_observations_csv, format_financial_observation_value,
-        format_utc_timestamp, is_search_debounce_ready, market_securities_csv,
-        profile_target_label, push_profile_history, safe_diagnostic_backend_origin,
-        safe_external_url, safe_gg_deals_url, safe_sec_url,
+        OrganizationKind, ProfileTarget, SelectedPriceGame, UiMessage, View,
+        connection_diagnostics_report, csv_cell, diagnostic_error_code, financial_observations_csv,
+        format_financial_observation_value, format_utc_timestamp, is_search_debounce_ready,
+        market_securities_csv, profile_target_label, push_profile_history,
+        safe_diagnostic_backend_origin, safe_external_url, safe_gg_deals_url, safe_sec_url,
         saved_record_kind_for_organization_roles, search_repaint_delay,
     };
     use crate::api::{
@@ -5397,7 +5442,52 @@ mod tests {
     use crate::config::AppConfig;
     use eframe::egui::{Key, accesskit::Role};
     use egui_kittest::{Harness, kittest::Queryable};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
+    use tokio::runtime::{Builder, Runtime};
+    use tokio::task::{AbortHandle, JoinHandle};
+
+    use std::time::{Duration, Instant};
+
+    struct TaskDropProbe(Arc<AtomicBool>);
+
+    impl Drop for TaskDropProbe {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+
+    fn spawn_pending_task(runtime: &Runtime) -> (AbortHandle, JoinHandle<()>, Arc<AtomicBool>) {
+        let dropped = Arc::new(AtomicBool::new(false));
+        let task_dropped = Arc::clone(&dropped);
+        let (started_sender, started_receiver) = std::sync::mpsc::channel();
+
+        let task = runtime.spawn(async move {
+            let _probe = TaskDropProbe(task_dropped);
+            started_sender
+                .send(())
+                .expect("test should still be waiting for task startup");
+            std::future::pending::<()>().await;
+        });
+
+        started_receiver
+            .recv_timeout(Duration::from_secs(2))
+            .expect("pending test task should start before navigation");
+
+        (task.abort_handle(), task, dropped)
+    }
+
+    fn assert_task_was_cancelled(runtime: &Runtime, task: JoinHandle<()>, dropped: &AtomicBool) {
+        let error = runtime
+            .block_on(task)
+            .expect_err("navigation should abort the pending task");
+        assert!(error.is_cancelled(), "the task should end as cancelled");
+        assert!(
+            dropped.load(Ordering::SeqCst),
+            "aborting the task should drop its in-flight future"
+        );
+    }
 
     #[test]
     fn every_native_view_has_named_accessible_widgets() {
@@ -5828,6 +5918,252 @@ mod tests {
         assert_eq!(app.active_view, View::Games);
         assert!(app.active_profile_target.is_none());
         assert!(app.profile_history.is_empty());
+    }
+
+    #[test]
+    fn leaving_games_aborts_pending_catalogue_request_and_invalidates_its_response() {
+        let runtime = Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .expect("test runtime should build");
+        let (abort, task, dropped) = spawn_pending_task(&runtime);
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+        harness.set_size(eframe::egui::vec2(1120.0, 720.0));
+        {
+            let app = harness.state_mut();
+            app.active_view = View::Games;
+            app.games_request_id = 41;
+            app.games_abort = Some(abort);
+            app.games_loading = true;
+        }
+
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::Button, "08     Connection settings")
+            .click();
+        harness.run();
+        assert!(
+            harness
+                .state_mut()
+                .ui_sender
+                .send(UiMessage::Games {
+                    request_id: 41,
+                    result: Err("stale games failure".to_owned()),
+                })
+                .is_ok()
+        );
+        harness.run();
+
+        {
+            let app = harness.state_mut();
+            assert_eq!(app.active_view, View::Settings);
+            assert_eq!(app.games_request_id, 42);
+            assert!(!app.games_loading);
+            assert!(app.games_abort.is_none());
+            assert!(app.games.is_empty());
+            assert!(app.games_pagination.is_none());
+            assert!(
+                app.games_error.is_none(),
+                "a queued response from the cancelled request must be ignored"
+            );
+        }
+        assert_task_was_cancelled(&runtime, task, &dropped);
+    }
+
+    #[test]
+    fn leaving_organization_directory_aborts_pending_request_and_invalidates_its_response() {
+        let runtime = Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .expect("test runtime should build");
+        let (abort, task, dropped) = spawn_pending_task(&runtime);
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+        harness.set_size(eframe::egui::vec2(1120.0, 720.0));
+        {
+            let app = harness.state_mut();
+            app.active_view = View::Developers;
+            app.organizations_kind = Some(OrganizationKind::Developer);
+            app.organizations_request_id = 9;
+            app.organizations_abort = Some(abort);
+            app.organizations_loading = true;
+        }
+
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::Button, "08     Connection settings")
+            .click();
+        harness.run();
+        assert!(
+            harness
+                .state_mut()
+                .ui_sender
+                .send(UiMessage::Organizations {
+                    request_id: 9,
+                    result: Err("stale organization failure".to_owned()),
+                })
+                .is_ok()
+        );
+        harness.run();
+
+        {
+            let app = harness.state_mut();
+            assert_eq!(app.active_view, View::Settings);
+            assert_eq!(app.organizations_request_id, 10);
+            assert!(!app.organizations_loading);
+            assert!(app.organizations_abort.is_none());
+            assert!(app.organizations.is_empty());
+            assert!(app.organizations_pagination.is_none());
+            assert!(
+                app.organizations_error.is_none(),
+                "a queued response from the cancelled request must be ignored"
+            );
+        }
+        assert_task_was_cancelled(&runtime, task, &dropped);
+    }
+
+    #[test]
+    fn leaving_price_intelligence_aborts_pending_comparison_without_losing_selection() {
+        let runtime = Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .expect("test runtime should build");
+        let (abort, task, dropped) = spawn_pending_task(&runtime);
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+        harness.set_size(eframe::egui::vec2(1120.0, 720.0));
+        {
+            let app = harness.state_mut();
+            app.active_view = View::Prices;
+            app.price_request_id = 3;
+            app.price_abort = Some(abort);
+            app.price_loading = true;
+            app.price_selected_games = vec![SelectedPriceGame {
+                id: "game-one".to_owned(),
+                title: "Game One".to_owned(),
+            }];
+        }
+
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::Button, "08     Connection settings")
+            .click();
+        harness.run();
+        assert!(
+            harness
+                .state_mut()
+                .ui_sender
+                .send(UiMessage::Prices {
+                    request_id: 3,
+                    result: Err("stale price failure".to_owned()),
+                })
+                .is_ok()
+        );
+        harness.run();
+
+        {
+            let app = harness.state_mut();
+            assert_eq!(app.active_view, View::Settings);
+            assert_eq!(app.price_request_id, 4);
+            assert!(!app.price_loading);
+            assert!(app.price_abort.is_none());
+            assert_eq!(app.price_selected_games.len(), 1);
+            assert_eq!(app.price_selected_games[0].id, "game-one");
+            assert!(app.price_error.is_none());
+        }
+        assert_task_was_cancelled(&runtime, task, &dropped);
+    }
+
+    #[test]
+    fn leaving_financial_data_aborts_sec_and_database_requests() {
+        let runtime = Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .expect("test runtime should build");
+        let (sec_abort, sec_task, sec_dropped) = spawn_pending_task(&runtime);
+        let (observations_abort, observations_task, observations_dropped) =
+            spawn_pending_task(&runtime);
+        let (securities_abort, securities_task, securities_dropped) = spawn_pending_task(&runtime);
+        let mut harness = Harness::new_eframe(|creation_context| {
+            AtlasApp::new(creation_context, AppConfig::default(), None)
+        });
+        harness.set_size(eframe::egui::vec2(1120.0, 720.0));
+        {
+            let app = harness.state_mut();
+            app.active_view = View::Financials;
+            app.sec_request_id = 5;
+            app.sec_abort = Some(sec_abort);
+            app.sec_loading = true;
+            app.financial_observations_request_id = 7;
+            app.financial_observations_abort = Some(observations_abort);
+            app.financial_observations_loading = true;
+            app.market_securities_request_id = 11;
+            app.market_securities_abort = Some(securities_abort);
+            app.market_securities_loading = true;
+        }
+
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::Button, "08     Connection settings")
+            .click();
+        harness.run();
+        {
+            let sender = harness.state_mut().ui_sender.clone();
+            assert!(
+                sender
+                    .send(UiMessage::SecFinancials {
+                        request_id: 5,
+                        result: Err("stale SEC failure".to_owned()),
+                    })
+                    .is_ok()
+            );
+            assert!(
+                sender
+                    .send(UiMessage::FinancialObservations {
+                        request_id: 7,
+                        result: Err("stale observations failure".to_owned()),
+                    })
+                    .is_ok()
+            );
+            assert!(
+                sender
+                    .send(UiMessage::MarketSecurities {
+                        request_id: 11,
+                        result: Err("stale securities failure".to_owned()),
+                    })
+                    .is_ok()
+            );
+        }
+        harness.run();
+
+        {
+            let app = harness.state_mut();
+            assert_eq!(app.active_view, View::Settings);
+            assert_eq!(app.sec_request_id, 6);
+            assert!(!app.sec_loading);
+            assert!(app.sec_abort.is_none());
+            assert!(app.sec_error.is_none());
+            assert_eq!(app.financial_observations_request_id, 8);
+            assert!(!app.financial_observations_loading);
+            assert!(app.financial_observations_abort.is_none());
+            assert!(app.financial_observations_error.is_none());
+            assert_eq!(app.market_securities_request_id, 12);
+            assert!(!app.market_securities_loading);
+            assert!(app.market_securities_abort.is_none());
+            assert!(app.market_securities_error.is_none());
+        }
+
+        assert_task_was_cancelled(&runtime, sec_task, &sec_dropped);
+        assert_task_was_cancelled(&runtime, observations_task, &observations_dropped);
+        assert_task_was_cancelled(&runtime, securities_task, &securities_dropped);
     }
 
     #[test]

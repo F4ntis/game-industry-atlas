@@ -4,6 +4,7 @@
 
 ### Added
 - Added rendered native Rust keyboard-navigation coverage across all eight primary sidebar destinations, from Overview through Connection settings.
+- Cancelled in-flight native Rust catalogue, price-comparison and financial requests when navigating away from their workspace; invalidate request IDs and added rendered cancellation regression tests.
 - Added a read-only SEC EDGAR Financial data view to the Tauri client source for the upcoming 0.4.1 build, including backend-only User-Agent diagnostics and official filing links; the published 0.4.0 installer remains unchanged.
 - Replaced text-only desktop branding with the shared GIA map-and-pin icon, generated Windows application/installer/uninstaller assets from the SVG, and added first-install/upgrade desktop shortcut handling.
 - Bounded IGDB connector response reads to 2 MiB during streaming, rejected invalid UTF-8, and cancelled discarded response bodies on 4xx, 429 and 5xx paths.
