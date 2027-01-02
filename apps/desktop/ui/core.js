@@ -98,6 +98,24 @@ export function createRequestGate() {
   };
 }
 
+export function createRequestGateGroup(names) {
+  if (!Array.isArray(names) || names.length === 0) {
+    throw new Error("At least one request-gate name is required.");
+  }
+  const uniqueNames = [...new Set(names)];
+  if (uniqueNames.some(name => typeof name !== "string" || !/^[A-Za-z][A-Za-z0-9]*$/.test(name))) {
+    throw new Error("Request-gate names must be simple identifiers.");
+  }
+  const gates = Object.fromEntries(uniqueNames.map(name => [name, createRequestGate()]));
+  Object.defineProperty(gates, "invalidateAll", {
+    enumerable: false,
+    value() {
+      for (const name of uniqueNames) gates[name].invalidate();
+    }
+  });
+  return gates;
+}
+
 export function normalizeBackendUrl(value) {
   const input = String(value ?? "").trim();
   if (!input) throw new Error("Enter the HTTPS address of your GIA backend.");

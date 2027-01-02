@@ -1,4 +1,4 @@
-import { buildBackendDiagnostics, buildCatalogueParams, buildCsv, buildPriceLookupParams, buildSavedRecordsExport, buildSecLookupParams, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, normalizePagination, normalizeSavedRecords, readBoundedJson, safeExternalUrl, safeGgDealsUrl, safeSecFilingUrl, toggleSavedRecord } from "./core.js";
+import { buildBackendDiagnostics, buildCatalogueParams, buildCsv, buildPriceLookupParams, buildSavedRecordsExport, buildSecLookupParams, createRequestGateGroup, escapeHtml, formatMoney, normalizeBackendUrl, normalizePagination, normalizeSavedRecords, readBoundedJson, safeExternalUrl, safeGgDealsUrl, safeSecFilingUrl, toggleSavedRecord } from "./core.js";
 
 const STORAGE_KEY = "gia.desktop.backendUrl";
 const SAVED_RECORDS_KEY = "gia.desktop.savedRecords.v1";
@@ -11,10 +11,9 @@ const PRICE_REGIONS = [
 function priceRegionLabel(code) {
   return PRICE_REGIONS.find(([key])=>key===code)?.[1]||String(code||"").toUpperCase();
 }
-const requestGates = {
-  connection:createRequestGate(), overview:createRequestGate(), directory:createRequestGate(),
-  profile:createRequestGate(), price:createRequestGate(), sec:createRequestGate()
-};
+const requestGates = createRequestGateGroup([
+  "connection","overview","directory","profile","price","sec"
+]);
 const main = document.getElementById("app-main");
 const navButtons = [...document.querySelectorAll("[data-view]")];
 const initialBackendUrl=readStoredUrl();
@@ -24,6 +23,29 @@ const state = {
   games:{items:[],pagination:null}, developers:{items:[],pagination:null}, publishers:{items:[],pagination:null},
   platforms:[], selectedPriceGames:[], priceComparison:null, priceRegion:"pl", secTicker:"", secResult:null, secError:null, query:"", page:1, filters:{status:"",country:"",platform:""}
 };
+
+function changeBackendUrl(nextUrl) {
+  if (state.backendUrl === nextUrl) return false;
+  requestGates.invalidateAll();
+  state.backendUrl = nextUrl;
+  state.backendUrlDraft = nextUrl;
+  state.health = null;
+  state.connectionError = null;
+  state.healthCheckedAt = null;
+  state.healthLatencyMs = null;
+  state.healthStatusCode = null;
+  state.healthChecking = false;
+  state.games = {items:[],pagination:null};
+  state.developers = {items:[],pagination:null};
+  state.publishers = {items:[],pagination:null};
+  state.platforms = [];
+  state.selectedPriceGames = [];
+  state.priceComparison = null;
+  state.secTicker = "";
+  state.secResult = null;
+  state.secError = null;
+  return true;
+}
 
 function readStoredUrl() {
   try { return localStorage.getItem(STORAGE_KEY) || ""; } catch { return ""; }
@@ -479,14 +501,14 @@ function settingsView() {
       ? "GG_DEALS_API_KEY is missing from the backend environment."
       : "Provider status is unknown until the backend health endpoint responds.";
   const checkedAt=state.healthCheckedAt
+    ? new Date(state.healthCheckedAt).toLocaleString()
+    : "Never";
   const secEdgarStatus=state.health?.providers?.secEdgar?.configured===true?"configured":state.health?.providers?.secEdgar?.configured===false?"not_configured":"unknown";
   const secEdgarDetail=secEdgarStatus==="configured"
     ? "SEC EDGAR User-Agent is configured on the backend; the contact email is not shared with this client."
     : secEdgarStatus==="not_configured"
       ? "SEC_EDGAR_USER_AGENT is missing or does not include a valid contact email."
       : "SEC EDGAR readiness is unknown until the backend health endpoint responds.";
-    ? new Date(state.healthCheckedAt).toLocaleString()
-    : "Never";
   const latency=state.healthLatencyMs===null?"Not measured":state.healthLatencyMs+" ms";
   return heading("SYSTEM","Connection settings","Connect this desktop client to your separately hosted GIA backend. The API address is stored locally on this device.")+
     '<div class="settings-layout"><section class="settings-card"><h2>Backend API</h2><p>Use the HTTPS base URL of the deployed GIA Next.js backend, for example <code>https://api.example.com</code>. For local development, use <code>http://localhost:3000</code>.</p>'+
@@ -829,8 +851,8 @@ async function connectFromSettings() {
   try {
     const enteredUrl=document.getElementById("backend-url")?.value??"";
     state.backendUrlDraft=enteredUrl;
-    state.backendUrl=normalizeBackendUrl(enteredUrl);
-    state.backendUrlDraft=state.backendUrl;
+    const nextBackendUrl=normalizeBackendUrl(enteredUrl);
+    changeBackendUrl(nextBackendUrl);
     localStorage.setItem(STORAGE_KEY,state.backendUrl);
     const requestedUrl=state.backendUrl;
     const pending=checkConnection();
@@ -887,6 +909,7 @@ document.addEventListener("click",async event=>{
     return;
   }
   if (action && action.dataset.action==="close-profile") {
+    requestGates.profile.invalidate();
     const target=document.getElementById("profile-result");
     if (target) target.innerHTML="";
     document.querySelectorAll("[data-profile-id]").forEach(node=>node.classList.remove("selected"));
@@ -914,9 +937,7 @@ document.addEventListener("click",async event=>{
       render();
     }
     if (action.dataset.action==="disconnect") {
-      state.backendUrl=""; state.backendUrlDraft=""; state.health=null; state.connectionError=null;
-      state.healthCheckedAt=null; state.healthLatencyMs=null; state.healthStatusCode=null; state.healthChecking=false;
-      requestGates.connection.invalidate();
+      changeBackendUrl("");
       try { localStorage.removeItem(STORAGE_KEY); } catch {}
       setConnectionStatus("offline","Not connected","Configure API address");
       setView("overview");
@@ -925,8 +946,8 @@ document.addEventListener("click",async event=>{
       try {
         const enteredUrl=document.getElementById("backend-url")?.value??"";
         state.backendUrlDraft=enteredUrl;
-        state.backendUrl=normalizeBackendUrl(enteredUrl);
-        state.backendUrlDraft=state.backendUrl;
+        const nextBackendUrl=normalizeBackendUrl(enteredUrl);
+        changeBackendUrl(nextBackendUrl);
         const pending=checkConnection();
         render();
         await pending;
@@ -939,8 +960,8 @@ document.addEventListener("click",async event=>{
       try {
         const enteredUrl=document.getElementById("backend-url")?.value??"";
         state.backendUrlDraft=enteredUrl;
-        state.backendUrl=normalizeBackendUrl(enteredUrl);
-        state.backendUrlDraft=state.backendUrl;
+        const nextBackendUrl=normalizeBackendUrl(enteredUrl);
+        changeBackendUrl(nextBackendUrl);
         const pending=checkConnection();
         render();
         const ok=await pending;

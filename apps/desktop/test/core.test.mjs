@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildBackendDiagnostics,buildCatalogueParams,buildCsv,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,normalizePagination,normalizeSavedRecords,buildSavedRecordsExport,readBoundedJson,safeExternalUrl,safeGgDealsUrl,safeSecFilingUrl,buildSecLookupParams,normalizeSecTicker,toggleSavedRecord} from "../ui/core.js";
+import {buildBackendDiagnostics,buildCatalogueParams,buildCsv,buildPriceLookupParams,createRequestGate,createRequestGateGroup,escapeHtml,formatMoney,normalizeBackendUrl,normalizePagination,normalizeSavedRecords,buildSavedRecordsExport,readBoundedJson,safeExternalUrl,safeGgDealsUrl,safeSecFilingUrl,buildSecLookupParams,normalizeSecTicker,toggleSavedRecord} from "../ui/core.js";
 
 test("normalizes secure backend URLs and removes trailing slashes",()=>{
   assert.equal(normalizeBackendUrl(" https://api.example.com/ "),"https://api.example.com");
@@ -378,4 +378,40 @@ test("request gate can restart cleanly after invalidation",()=>{
   assert.equal(firstSignal.aborted,true);
   assert.equal(secondSignal.aborted,false);
   assert.equal(gate.isCurrent(second),true);
+});
+
+
+test("request gate group aborts every active backend request on origin change",()=>{
+  const gates=createRequestGateGroup(["connection","overview","directory","profile","price","sec"]);
+  const active=Object.fromEntries(
+    ["connection","overview","directory","profile","price","sec"].map(name=>{
+      const id=gates[name].next();
+      return [name,{id,signal:gates[name].signal(id)}];
+    })
+  );
+  for (const entry of Object.values(active)) {
+    assert.equal(entry.signal.aborted,false);
+  }
+  gates.invalidateAll();
+  for (const [name,entry] of Object.entries(active)) {
+    assert.equal(entry.signal.aborted,true,name+" request should be aborted");
+    assert.equal(gates[name].isCurrent(entry.id),false,name+" request should be invalidated");
+  }
+});
+
+test("request gate group can start fresh requests after global invalidation",()=>{
+  const gates=createRequestGateGroup(["catalogue","profile"]);
+  const previous=gates.catalogue.next();
+  const previousSignal=gates.catalogue.signal(previous);
+  gates.profile.next();
+  gates.invalidateAll();
+  const current=gates.catalogue.next();
+  assert.equal(previousSignal.aborted,true);
+  assert.equal(gates.catalogue.signal(current).aborted,false);
+  assert.equal(gates.catalogue.isCurrent(current),true);
+});
+
+test("request gate group rejects empty or unsafe gate names",()=>{
+  assert.throws(()=>createRequestGateGroup([]),/At least one/);
+  assert.throws(()=>createRequestGateGroup(["valid","bad-name"]),/simple identifiers/);
 });
