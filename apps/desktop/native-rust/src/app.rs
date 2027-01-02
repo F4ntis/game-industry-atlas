@@ -1972,9 +1972,7 @@ impl AtlasApp {
 
         match self.active_view {
             View::Games | View::Prices
-                if self.games.is_empty()
-                    && !self.games_loading
-                    && self.games_error.is_none() =>
+                if self.games.is_empty() && !self.games_loading && self.games_error.is_none() =>
             {
                 self.start_games_load(1);
             }
