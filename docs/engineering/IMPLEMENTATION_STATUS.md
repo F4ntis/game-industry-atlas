@@ -24,6 +24,7 @@
 - [ ] Add browser E2E coverage for the Pages shell and critical server-backed workflows.
 - [x] Add rendered egui_kittest interaction tests for games search submission through both Tab/Enter on the Search button and Enter directly in the text input, the missing-backend retry path, remote-HTTP settings rejection and the unconfigured connection check; live-backend retry, pagination, cancellation and manual Windows acceptance remain separate work.
 - [x] Add a rendered egui_kittest keyboard-navigation test that uses Tab and Enter to visit all eight primary sidebar destinations, including settings; search submission, retry fallback and basic settings validation are covered separately.
+- [x] Add local HTTP request/response contract tests for native games and organization catalogue pagination, covering encoded search, filters, requested page, page size and parsed pagination metadata; live-backend UI pagination remains a separate acceptance task.
 - [x] Abort pending games, organization, price-comparison and financial requests when navigating to another workspace or opening a record profile; increment request generations so queued stale responses are ignored, and reload an emptied catalogue when returning from a profile. Rendered tests verify task disposal, stale-response rejection and recovery states.
 - [ ] Extend desktop UI automation to live-backend pagination/cancellation, saved settings persistence and full Windows accessibility acceptance.
 - [ ] Measure startup, idle memory, CPU, interaction latency and installer size against the current Tauri build.

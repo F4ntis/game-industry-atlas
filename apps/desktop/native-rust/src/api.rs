@@ -1087,13 +1087,224 @@ pub fn normalize_backend_url(raw: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        ApiClient, CataloguePage, FINANCIAL_MEASUREMENT_KINDS, FinancialObservationItem,
-        GameDirectoryItem, GameProfile, HEALTH_PATH, HealthResponse, MarketSecurityItem,
-        OrganizationDirectoryItem, OrganizationProfile, ProfileEnvelope, SECURITY_LISTING_STATUSES,
-        api_error_message, backend_http_client_builder, blocked_redirect_message,
-        normalize_backend_url, normalize_financial_directory_query, normalize_sec_ticker,
-        validate_financial_page,
+        ApiClient, CATALOGUE_PATH, CataloguePage, FINANCIAL_MEASUREMENT_KINDS,
+        FinancialObservationItem, GameDirectoryItem, GameProfile, HEALTH_PATH, HealthResponse,
+        MarketSecurityItem, OrganizationDirectoryItem, OrganizationProfile, ProfileEnvelope,
+        SECURITY_LISTING_STATUSES, Url, api_error_message, backend_http_client_builder,
+        blocked_redirect_message, normalize_backend_url, normalize_financial_directory_query,
+        normalize_sec_ticker, validate_financial_page,
     };
+
+    use std::collections::HashMap;
+
+    fn spawn_json_response_server(
+        body: &'static [u8],
+    ) -> (String, std::thread::JoinHandle<String>) {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        use std::thread;
+        use std::time::{Duration, Instant};
+
+        let listener = TcpListener::bind("127.0.0.1:0").expect("local API test server should bind");
+        listener
+            .set_nonblocking(true)
+            .expect("local API test server should be non-blocking");
+        let address = listener
+            .local_addr()
+            .expect("local API test server address");
+
+        let server = thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let (mut stream, _) = loop {
+                match listener.accept() {
+                    Ok(connection) => break connection,
+                    Err(error)
+                        if error.kind() == std::io::ErrorKind::WouldBlock
+                            && Instant::now() < deadline =>
+                    {
+                        thread::sleep(Duration::from_millis(10));
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                        panic!("the API client did not send a request within five seconds");
+                    }
+                    Err(error) => panic!("accepting the API request failed: {error}"),
+                }
+            };
+
+            stream
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .expect("request header read timeout should be configured");
+            let mut request_headers = Vec::with_capacity(1024);
+            let mut buffer = [0u8; 1024];
+            loop {
+                let read = stream
+                    .read(&mut buffer)
+                    .expect("the API request headers should be readable");
+                if read == 0 {
+                    panic!("the API client closed the connection before completing its headers");
+                }
+                request_headers.extend_from_slice(&buffer[..read]);
+                if request_headers
+                    .windows(4)
+                    .any(|window| window == b"\r\n\r\n")
+                {
+                    break;
+                }
+                assert!(
+                    request_headers.len() <= 16 * 1024,
+                    "the HTTP request headers exceeded the test server limit"
+                );
+            }
+
+            let request = String::from_utf8_lossy(&request_headers).into_owned();
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            )
+            .expect("the API response headers should write");
+            stream
+                .write_all(body)
+                .expect("the API response body should write");
+            stream.flush().expect("the API response should flush");
+            request
+        });
+
+        (format!("http://{address}"), server)
+    }
+
+    fn query_parameters_from_request(request: &str) -> HashMap<String, String> {
+        let request_line = request.lines().next().expect("HTTP request line");
+        let target = request_line
+            .split_whitespace()
+            .nth(1)
+            .expect("HTTP request target");
+        let url = Url::parse(&format!("http://localhost{target}"))
+            .expect("request target should be a valid URL");
+
+        url.query_pairs()
+            .map(|(key, value)| (key.into_owned(), value.into_owned()))
+            .collect()
+    }
+
+    fn local_test_api_client(backend_address: &str) -> (tokio::runtime::Runtime, ApiClient) {
+        let backend_url =
+            normalize_backend_url(backend_address).expect("loopback backend should be accepted");
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime should build");
+        let http = {
+            let _runtime_guard = runtime.enter();
+            backend_http_client_builder()
+                .no_proxy()
+                .build()
+                .expect("direct HTTP client should build")
+        };
+
+        (runtime, ApiClient { backend_url, http })
+    }
+
+    #[test]
+    fn fetch_games_sends_page_and_filters_to_the_catalogue_endpoint() {
+        let response_body = br#"{
+            "data": [{
+                "id": "game-001",
+                "title": "Example Game",
+                "gameType": "video_game",
+                "developmentStatus": "released",
+                "developers": [],
+                "publishers": [],
+                "platforms": ["PC"]
+            }],
+            "pagination": {"page": 2, "pageSize": 25, "total": 26, "totalPages": 2}
+        }"#;
+        let (backend_address, server) = spawn_json_response_server(response_body);
+        let (runtime, client) = local_test_api_client(&backend_address);
+
+        let page = runtime
+            .block_on(client.fetch_games(
+                "  Example & Co  ",
+                Some("released"),
+                Some("steam"),
+                2,
+                25,
+            ))
+            .expect("the games catalogue response should load");
+
+        let request = server.join().expect("local API test server should finish");
+        let request_line = request.lines().next().expect("HTTP request line");
+        assert!(
+            request_line.starts_with(&format!("GET {CATALOGUE_PATH}?")),
+            "the client should request the catalogue endpoint: {request_line}"
+        );
+        let query = query_parameters_from_request(&request);
+        assert_eq!(query.get("kind").map(String::as_str), Some("games"));
+        assert_eq!(query.get("page").map(String::as_str), Some("2"));
+        assert_eq!(query.get("pageSize").map(String::as_str), Some("25"));
+        assert_eq!(query.get("q").map(String::as_str), Some("Example & Co"));
+        assert_eq!(query.get("status").map(String::as_str), Some("released"));
+        assert_eq!(query.get("platform").map(String::as_str), Some("steam"));
+
+        assert_eq!(page.data.len(), 1);
+        assert_eq!(page.data[0].title, "Example Game");
+        assert_eq!(page.pagination.page, 2);
+        assert_eq!(page.pagination.page_size, 25);
+        assert_eq!(page.pagination.total, 26);
+        assert_eq!(page.pagination.total_pages, 2);
+    }
+
+    #[test]
+    fn fetch_organizations_sends_page_kind_query_and_country_to_the_catalogue_endpoint() {
+        let response_body = br#"{
+            "data": [{
+                "id": "studio-001",
+                "displayName": "Example Studio",
+                "unitType": "studio",
+                "operatingStatus": "active",
+                "roles": ["developer"],
+                "countryCode": "PL",
+                "countryName": "Poland"
+            }],
+            "pagination": {"page": 3, "pageSize": 25, "total": 51, "totalPages": 3}
+        }"#;
+        let (backend_address, server) = spawn_json_response_server(response_body);
+        let (runtime, client) = local_test_api_client(&backend_address);
+
+        let page = runtime
+            .block_on(client.fetch_organizations(
+                super::OrganizationKind::Developer,
+                "  Studio / Publishing  ",
+                Some("pl"),
+                3,
+                25,
+            ))
+            .expect("the organization catalogue response should load");
+
+        let request = server.join().expect("local API test server should finish");
+        let request_line = request.lines().next().expect("HTTP request line");
+        assert!(
+            request_line.starts_with(&format!("GET {CATALOGUE_PATH}?")),
+            "the client should request the catalogue endpoint: {request_line}"
+        );
+        let query = query_parameters_from_request(&request);
+        assert_eq!(query.get("kind").map(String::as_str), Some("developers"));
+        assert_eq!(query.get("page").map(String::as_str), Some("3"));
+        assert_eq!(query.get("pageSize").map(String::as_str), Some("25"));
+        assert_eq!(
+            query.get("q").map(String::as_str),
+            Some("Studio / Publishing")
+        );
+        assert_eq!(query.get("country").map(String::as_str), Some("PL"));
+
+        assert_eq!(page.data.len(), 1);
+        assert_eq!(page.data[0].display_name, "Example Studio");
+        assert_eq!(page.data[0].country_code.as_deref(), Some("PL"));
+        assert_eq!(page.pagination.page, 3);
+        assert_eq!(page.pagination.page_size, 25);
+        assert_eq!(page.pagination.total, 51);
+        assert_eq!(page.pagination.total_pages, 3);
+    }
 
     #[test]
     fn formats_http_errors_without_controls_or_unbounded_provider_text() {

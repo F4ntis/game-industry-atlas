@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Added native Rust HTTP contract tests for paginated game and organization catalogues using a local test server, checking URL-encoded search, filters, page selection and returned pagination metadata.
 - Added rendered native Rust keyboard-navigation coverage across all eight primary sidebar destinations, from Overview through Connection settings.
 - Cancelled in-flight native Rust catalogue, price-comparison and financial requests when navigating away from their workspace or opening a record profile; reload cleared catalogues when returning and test cancellation, stale-response rejection and recovery.
 - Added a read-only SEC EDGAR Financial data view to the Tauri client source for the upcoming 0.4.1 build, including backend-only User-Agent diagnostics and official filing links; the published 0.4.0 installer remains unchanged.
