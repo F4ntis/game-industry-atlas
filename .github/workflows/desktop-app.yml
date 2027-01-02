@@ -30,9 +30,34 @@ on:
       - "docs/product/GITHUB_PAGES_PRODUCT_PLAN.md"
   push:
     branches:
+      - main
       - "release-desktop-v*"
     tags:
       - "desktop-v*"
+    paths:
+      - "apps/desktop/**"
+      - "apps/web/app/api/desktop/**"
+      - "apps/web/lib/desktop-cors.ts"
+      - "apps/web/lib/sec-edgar.ts"
+      - "apps/web/lib/bounded-json.ts"
+      - "packages/database/src/store-prices.ts"
+      - "packages/database/src/api-usage.ts"
+      - "packages/database/src/operations.ts"
+      - "packages/database/package.json"
+      - "packages/database/migrations/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/desktop-app.yml"
+      - "scripts/validate_app.mjs"
+      - "scripts/validate_docs.py"
+      - "scripts/validate_windows_artifacts.ps1"
+      - "README.md"
+      - "CHANGELOG.md"
+      - "docs/engineering/WINDOWS_DESKTOP_APP.md"
+      - "docs/engineering/NATIVE_RUST_DESKTOP_MIGRATION.md"
+      - "docs/engineering/SEC_EDGAR.md"
+      - "docs/engineering/GG_DEALS_PRICING.md"
+      - "docs/product/GITHUB_PAGES_PRODUCT_PLAN.md"
   workflow_dispatch:
 
 permissions:
@@ -45,7 +70,7 @@ concurrency:
 jobs:
   build-test:
     name: Build Windows installer
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: windows-latest
     timeout-minutes: 60
     permissions:
