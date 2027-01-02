@@ -5963,7 +5963,7 @@ mod tests {
             app.games_loading = true;
         }
 
-        harness.run();
+        harness.step();
         harness.state_mut().open_profile(
             ProfileTarget::Game {
                 identifier: "game-one".to_owned(),
@@ -5971,7 +5971,7 @@ mod tests {
             },
             View::Games,
         );
-        harness.run();
+        harness.step();
 
         assert!(
             harness
@@ -5983,7 +5983,7 @@ mod tests {
                 })
                 .is_ok()
         );
-        harness.run();
+        harness.step();
 
         {
             let app = harness.state_mut();
@@ -5997,7 +5997,7 @@ mod tests {
         assert_task_was_cancelled(&runtime, task, &dropped);
 
         harness.state_mut().leave_profile();
-        harness.run();
+        harness.step();
 
         let app = harness.state_mut();
         assert_eq!(app.active_view, View::Games);
@@ -6029,7 +6029,7 @@ mod tests {
             app.organizations_loading = true;
         }
 
-        harness.run();
+        harness.step();
         harness.state_mut().open_profile(
             ProfileTarget::Organization {
                 identifier: "studio-one".to_owned(),
@@ -6038,7 +6038,7 @@ mod tests {
             },
             View::Developers,
         );
-        harness.run();
+        harness.step();
 
         assert!(
             harness
@@ -6050,7 +6050,7 @@ mod tests {
                 })
                 .is_ok()
         );
-        harness.run();
+        harness.step();
 
         {
             let app = harness.state_mut();
@@ -6064,7 +6064,7 @@ mod tests {
         assert_task_was_cancelled(&runtime, task, &dropped);
 
         harness.state_mut().leave_profile();
-        harness.run();
+        harness.step();
 
         let app = harness.state_mut();
         assert_eq!(app.active_view, View::Developers);
@@ -6096,11 +6096,11 @@ mod tests {
             app.games_loading = true;
         }
 
-        harness.run();
+        harness.step();
         harness
             .get_by_role_and_label(Role::Button, "08     Connection settings")
             .click();
-        harness.run();
+        harness.step();
         assert!(
             harness
                 .state_mut()
@@ -6111,7 +6111,7 @@ mod tests {
                 })
                 .is_ok()
         );
-        harness.run();
+        harness.step();
 
         {
             let app = harness.state_mut();
@@ -6150,11 +6150,11 @@ mod tests {
             app.organizations_loading = true;
         }
 
-        harness.run();
+        harness.step();
         harness
             .get_by_role_and_label(Role::Button, "08     Connection settings")
             .click();
-        harness.run();
+        harness.step();
         assert!(
             harness
                 .state_mut()
@@ -6165,7 +6165,7 @@ mod tests {
                 })
                 .is_ok()
         );
-        harness.run();
+        harness.step();
 
         {
             let app = harness.state_mut();
@@ -6266,11 +6266,11 @@ mod tests {
             app.market_securities_loading = true;
         }
 
-        harness.run();
+        harness.step();
         harness
             .get_by_role_and_label(Role::Button, "08     Connection settings")
             .click();
-        harness.run();
+        harness.step();
         {
             let sender = harness.state_mut().ui_sender.clone();
             assert!(
@@ -6298,7 +6298,7 @@ mod tests {
                     .is_ok()
             );
         }
-        harness.run();
+        harness.step();
 
         {
             let app = harness.state_mut();
