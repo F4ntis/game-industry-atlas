@@ -1,4 +1,4 @@
-import { buildBackendDiagnostics, buildCatalogueParams, buildCsv, buildPriceLookupParams, buildSavedRecordsExport, buildSecLookupParams, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, normalizePagination, normalizeSavedRecords, safeExternalUrl, safeGgDealsUrl, safeSecFilingUrl, toggleSavedRecord } from "./core.js";
+import { buildBackendDiagnostics, buildCatalogueParams, buildCsv, buildPriceLookupParams, buildSavedRecordsExport, buildSecLookupParams, createRequestGate, escapeHtml, formatMoney, normalizeBackendUrl, normalizePagination, normalizeSavedRecords, readBoundedJson, safeExternalUrl, safeGgDealsUrl, safeSecFilingUrl, toggleSavedRecord } from "./core.js";
 
 const STORAGE_KEY = "gia.desktop.backendUrl";
 const SAVED_RECORDS_KEY = "gia.desktop.savedRecords.v1";
@@ -82,10 +82,15 @@ async function apiRequest(path) {
   try {
     const response = await fetch(apiUrl(path),{
       method:"GET",headers:{Accept:"application/json"},cache:"no-store",mode:"cors",
-      credentials:"omit",signal:controller.signal
+      credentials:"omit",redirect:"error",signal:controller.signal
     });
-    let payload;
-    try { payload = await response.json(); } catch { payload = {}; }
+    let payload = {};
+    try {
+      payload = await readBoundedJson(response);
+    } catch (error) {
+      if (error?.code === "RESPONSE_TOO_LARGE" || response.ok) throw error;
+      // Non-JSON error pages still receive a safe HTTP-status message below.
+    }
     if (!response.ok) {
       const message=response.status===503 && payload?.error==="gg_deals_not_configured"
         ? "GG.deals is not configured on the backend yet."
@@ -101,7 +106,7 @@ async function apiRequest(path) {
     return payload;
   } catch (error) {
     if (error?.name === "AbortError") throw new Error("The backend did not respond within 12 seconds.");
-    if (error instanceof TypeError) throw new Error("Cannot reach the backend. Check the URL, HTTPS certificate and desktop CORS configuration.");
+    if (error instanceof TypeError) throw new Error("Cannot reach the backend. Check the URL, HTTPS certificate and desktop CORS configuration. Redirect responses are blocked.");
     throw error;
   } finally { clearTimeout(timeout); }
 }

@@ -1,3 +1,79 @@
+
+const MAX_BACKEND_RESPONSE_BYTES = 2 * 1024 * 1024;
+
+function responseLimitError() {
+  const error = new Error("The backend response exceeds the 2 MiB safety limit.");
+  error.code = "RESPONSE_TOO_LARGE";
+  return error;
+}
+
+function invalidResponseError() {
+  const error = new Error("The backend returned invalid JSON or invalid UTF-8.");
+  error.code = "RESPONSE_INVALID_JSON";
+  return error;
+}
+
+export async function readBoundedJson(response, maxBytes = MAX_BACKEND_RESPONSE_BYTES) {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) {
+    throw new Error("The response size limit must be a positive safe integer.");
+  }
+
+  const contentLength = response?.headers?.get?.("content-length");
+  if (typeof contentLength === "string" && /^\d+$/.test(contentLength)) {
+    const declaredBytes = Number(contentLength);
+    if (Number.isSafeInteger(declaredBytes) && declaredBytes > maxBytes) {
+      try { await response.body?.cancel(); } catch {}
+      throw responseLimitError();
+    }
+  }
+
+  let bytes;
+  if (response?.body?.getReader) {
+    const reader = response.body.getReader();
+    const chunks = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        if (!(value instanceof Uint8Array)) {
+          throw invalidResponseError();
+        }
+        totalBytes += value.byteLength;
+        if (totalBytes > maxBytes) {
+          const error = responseLimitError();
+          try { await reader.cancel(error); } catch {}
+          throw error;
+        }
+        chunks.push(value);
+      }
+    } catch (error) {
+      try { await reader.cancel(error); } catch {}
+      throw error;
+    } finally {
+      try { reader.releaseLock(); } catch {}
+    }
+    bytes = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+  } else {
+    let text;
+    try { text = await response.text(); }
+    catch { throw invalidResponseError(); }
+    bytes = new TextEncoder().encode(text);
+    if (bytes.byteLength > maxBytes) throw responseLimitError();
+  }
+
+  let text;
+  try { text = new TextDecoder("utf-8", {fatal:true}).decode(bytes); }
+  catch { throw invalidResponseError(); }
+  try { return JSON.parse(text); }
+  catch { throw invalidResponseError(); }
+}
+
 export function createRequestGate() {
   let sequence = 0;
   return {

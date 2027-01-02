@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildBackendDiagnostics,buildCatalogueParams,buildCsv,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,normalizePagination,normalizeSavedRecords,buildSavedRecordsExport,safeExternalUrl,safeGgDealsUrl,safeSecFilingUrl,buildSecLookupParams,normalizeSecTicker,toggleSavedRecord} from "../ui/core.js";
+import {buildBackendDiagnostics,buildCatalogueParams,buildCsv,buildPriceLookupParams,createRequestGate,escapeHtml,formatMoney,normalizeBackendUrl,normalizePagination,normalizeSavedRecords,buildSavedRecordsExport,readBoundedJson,safeExternalUrl,safeGgDealsUrl,safeSecFilingUrl,buildSecLookupParams,normalizeSecTicker,toggleSavedRecord} from "../ui/core.js";
 
 test("normalizes secure backend URLs and removes trailing slashes",()=>{
   assert.equal(normalizeBackendUrl(" https://api.example.com/ "),"https://api.example.com");
@@ -292,4 +292,54 @@ test("opens only HTTPS SEC filing links",()=>{
   assert.equal(safeSecFilingUrl("http://www.sec.gov/filing"),null);
   assert.equal(safeSecFilingUrl("https://sec.gov.evil.example/filing"),null);
   assert.equal(safeSecFilingUrl("https://user:pass@sec.gov/filing"),null);
+});
+
+
+test("reads valid JSON when a response body is split across stream chunks",async()=>{
+  const encoder=new TextEncoder();
+  const response=new Response(new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode('{"status":'));
+      controller.enqueue(encoder.encode('"ok","count":2}'));
+      controller.close();
+    }
+  }),{headers:{"content-type":"application/json"}});
+  assert.deepEqual(await readBoundedJson(response),{status:"ok",count:2});
+});
+
+test("rejects a response whose declared Content-Length exceeds the 2 MiB limit",async()=>{
+  const response=new Response('{"ok":true}',{
+    headers:{"content-length":String(2*1024*1024+1)}
+  });
+  await assert.rejects(readBoundedJson(response),error=>error.code==="RESPONSE_TOO_LARGE");
+});
+
+test("enforces the response limit while streaming even without Content-Length",async()=>{
+  const encoder=new TextEncoder();
+  let cancelled=false;
+  const response=new Response(new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode('{"payload":"123456789'));
+      controller.enqueue(encoder.encode('012345678901234567890"}'));
+    },
+    cancel() { cancelled=true; }
+  }));
+  await assert.rejects(readBoundedJson(response,24),error=>error.code==="RESPONSE_TOO_LARGE");
+  assert.equal(cancelled,true);
+});
+
+test("rejects malformed JSON and invalid UTF-8 instead of returning an empty payload",async()=>{
+  await assert.rejects(
+    readBoundedJson(new Response('{"unterminated":')),
+    error=>error.code==="RESPONSE_INVALID_JSON"
+  );
+  await assert.rejects(
+    readBoundedJson(new Response(new Uint8Array([0xC3,0x28]))),
+    error=>error.code==="RESPONSE_INVALID_JSON"
+  );
+});
+
+test("rejects invalid response limits",async()=>{
+  await assert.rejects(readBoundedJson(new Response("{}"),0),/positive safe integer/);
+  await assert.rejects(readBoundedJson(new Response("{}"),Number.MAX_SAFE_INTEGER+1),/positive safe integer/);
 });
