@@ -35,6 +35,7 @@ The installer targets 64-bit Windows. Application, installer and uninstaller ico
 - Official-retail prices only; keyshop values are excluded.
 - Backend address settings stored locally on the device.
 - API requests block HTTP redirects and enforce a 2 MiB response limit while streaming; malformed JSON and invalid UTF-8 are rejected rather than rendered as empty results.
+- Catalogue, profile, price, SEC and overview requests are aborted when superseded or when their view is invalidated; the independent 12-second timeout remains active.
 - Provider credentials remain on the server and are not shipped in the installer.
 
 The standard GG.deals API supplies an aggregated lowest official-retail price rather than store-by-store rows. The app must not label the returned figure as a separate Steam, GOG or Epic price. See [GG.deals price integration](GG_DEALS_PRICING.md).

@@ -343,3 +343,39 @@ test("rejects invalid response limits",async()=>{
   await assert.rejects(readBoundedJson(new Response("{}"),0),/positive safe integer/);
   await assert.rejects(readBoundedJson(new Response("{}"),Number.MAX_SAFE_INTEGER+1),/positive safe integer/);
 });
+
+test("request gate aborts the previous request when a newer request starts",()=>{
+  const gate=createRequestGate();
+  const first=gate.next();
+  const firstSignal=gate.signal(first);
+  assert.ok(firstSignal);
+  assert.equal(firstSignal.aborted,false);
+  const second=gate.next();
+  const secondSignal=gate.signal(second);
+  assert.equal(firstSignal.aborted,true);
+  assert.equal(gate.isCurrent(first),false);
+  assert.equal(gate.isCurrent(second),true);
+  assert.equal(secondSignal.aborted,false);
+});
+
+test("request gate aborts active work when invalidated",()=>{
+  const gate=createRequestGate();
+  const request=gate.next();
+  const signal=gate.signal(request);
+  gate.invalidate();
+  assert.equal(signal.aborted,true);
+  assert.equal(gate.isCurrent(request),false);
+  assert.equal(gate.signal(request),undefined);
+});
+
+test("request gate can restart cleanly after invalidation",()=>{
+  const gate=createRequestGate();
+  const first=gate.next();
+  const firstSignal=gate.signal(first);
+  gate.invalidate();
+  const second=gate.next();
+  const secondSignal=gate.signal(second);
+  assert.equal(firstSignal.aborted,true);
+  assert.equal(secondSignal.aborted,false);
+  assert.equal(gate.isCurrent(second),true);
+});

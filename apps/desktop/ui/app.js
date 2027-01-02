@@ -75,10 +75,14 @@ function showSavedStorageError() {
 }
 function apiUrl(path) { return state.backendUrl.replace(/\/+$/,"") + path; }
 
-async function apiRequest(path) {
+async function apiRequest(path,{signal:requestSignal}={}) {
   if (!state.backendUrl) throw new Error("Backend URL is not configured.");
   const controller = new AbortController();
-  const timeout = setTimeout(()=>controller.abort(),12000);
+  let timedOut = false;
+  const abortFromOwner = () => controller.abort();
+  if (requestSignal?.aborted) controller.abort();
+  else requestSignal?.addEventListener("abort",abortFromOwner,{once:true});
+  const timeout = setTimeout(()=>{timedOut=true;controller.abort();},12000);
   try {
     const response = await fetch(apiUrl(path),{
       method:"GET",headers:{Accept:"application/json"},cache:"no-store",mode:"cors",
@@ -105,10 +109,14 @@ async function apiRequest(path) {
     }
     return payload;
   } catch (error) {
-    if (error?.name === "AbortError") throw new Error("The backend did not respond within 12 seconds.");
+    if (error?.name === "AbortError" && timedOut) throw new Error("The backend did not respond within 12 seconds.");
+    if (error?.name === "AbortError") throw error;
     if (error instanceof TypeError) throw new Error("Cannot reach the backend. Check the URL, HTTPS certificate and desktop CORS configuration. Redirect responses are blocked.");
     throw error;
-  } finally { clearTimeout(timeout); }
+  } finally {
+    clearTimeout(timeout);
+    requestSignal?.removeEventListener("abort",abortFromOwner);
+  }
 }
 
 function setConnectionStatus(kind,label,detail) {
@@ -285,7 +293,7 @@ async function compareSelectedPrices() {
   target.innerHTML='<div class="loading-state"><span class="loader"></span><p>Comparing official-retail prices for '+selected.length+' games…</p></div>';
   try {
     const params=buildPriceLookupParams(selected.map(game=>game.id),state.priceRegion);
-    const response=await apiRequest("/api/desktop/prices?"+params.toString());
+    const response=await apiRequest("/api/desktop/prices?"+params.toString(),{signal:requestGates.price.signal(requestId)});
     if (!requestGates.price.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
     state.priceComparison={selected,response,region:state.priceRegion};
     target.innerHTML=renderPriceComparison(selected,response,state.priceRegion);
@@ -403,7 +411,7 @@ async function lookupSecFinancials(ticker) {
   const requestedView=state.view;
   target.innerHTML='<div class="loading-state"><span class="loader"></span><p>Retrieving annual SEC filing facts…</p></div>';
   try {
-    const response=await apiRequest("/api/desktop/sec-financials?"+params.toString());
+    const response=await apiRequest("/api/desktop/sec-financials?"+params.toString(),{signal:requestGates.sec.signal(requestId)});
     if (!requestGates.sec.isCurrent(requestId)||state.view!==requestedView||!target.isConnected) return;
     state.secResult=response.data||null;
     target.innerHTML=renderSecFinancials(state.secResult);
@@ -549,7 +557,7 @@ async function checkConnection() {
     return false;
   }
   try {
-    const health=await apiRequest("/api/desktop/health");
+    const health=await apiRequest("/api/desktop/health",{signal:requestGates.connection.signal(requestId)});
     if (!requestGates.connection.isCurrent(requestId) || state.backendUrl!==backendUrl) return false;
     state.health=health;
     state.connectionError=null;
@@ -588,9 +596,9 @@ function markConnectionInputError(error) {
   setConnectionStatus("offline","Connection failed","Check backend settings");
 }
 
-async function fetchCatalogue(kind,query,page=1,filters=state.filters) {
+async function fetchCatalogue(kind,query,page=1,filters=state.filters,signal) {
   const params=buildCatalogueParams(kind,query,page,filters);
-  return apiRequest("/api/desktop/catalogue?"+params.toString());
+  return apiRequest("/api/desktop/catalogue?"+params.toString(),{signal});
 }
 async function loadOverviewData() {
   if (!state.backendUrl) return;
@@ -599,8 +607,8 @@ async function loadOverviewData() {
   const kinds=["games","developers","publishers"];
   const allRecords={status:"",country:"",platform:""};
   const [results,platformResponse]=await Promise.all([
-    Promise.all(kinds.map(kind=>fetchCatalogue(kind,"",1,allRecords).catch(()=>null))),
-    apiRequest("/api/desktop/platforms").catch(()=>({data:[]}))
+    Promise.all(kinds.map(kind=>fetchCatalogue(kind,"",1,allRecords,requestGates.overview.signal(requestId)).catch(()=>null))),
+    apiRequest("/api/desktop/platforms",{signal:requestGates.overview.signal(requestId)}).catch(()=>({data:[]}))
   ]);
   if (!requestGates.overview.isCurrent(requestId) || state.backendUrl!==backendUrl) return;
   for (let i=0;i<kinds.length;i++) if (results[i]) state[kinds[i]]=results[i];
@@ -624,7 +632,7 @@ async function loadDirectory(kind,page=state.page) {
   try {
     const lookupKind=kind==="prices"?"games":kind;
     state.page=Math.max(1,Math.trunc(Number(page)||1));
-    const data=await fetchCatalogue(lookupKind,state.query,state.page);
+    const data=await fetchCatalogue(lookupKind,state.query,state.page,undefined,requestGates.directory.signal(requestId));
     if (!requestGates.directory.isCurrent(requestId) || state.view!==requestedView || !panel.isConnected) return;
     state[lookupKind]=data;
     panel.innerHTML=directoryRows(lookupKind,data.data||[]);
@@ -761,7 +769,7 @@ async function showProfile(kind,identifier,button) {
   target.scrollIntoView({behavior:"smooth",block:"nearest"});
   try {
     const params=new URLSearchParams({kind,id:identifier});
-    const response=await apiRequest("/api/desktop/profile?"+params.toString());
+    const response=await apiRequest("/api/desktop/profile?"+params.toString(),{signal:requestGates.profile.signal(requestId)});
     if (!requestGates.profile.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
     const profile=response.data;
     if (!profile) {
@@ -785,7 +793,7 @@ async function showPrice(gameId,title,button) {
   target.innerHTML='<div class="loading-state"><span class="loader"></span><p>Checking official-store data for '+escapeHtml(title)+'</p></div>';
   try {
     const params=buildPriceLookupParams([gameId],state.priceRegion);
-    const response=await apiRequest("/api/desktop/prices?"+params.toString());
+    const response=await apiRequest("/api/desktop/prices?"+params.toString(),{signal:requestGates.price.signal(requestId)});
     if (!requestGates.price.isCurrent(requestId) || state.view!==requestedView || !target.isConnected) return;
     const item=response.data?.[0];
     if (!item) {
@@ -809,6 +817,7 @@ function setView(view) {
   if (!["overview","games","developers","publishers","saved","prices","financials","settings"].includes(view)) return;
   state.selectedPriceGames=[];
   state.priceComparison=null;
+  requestGates.overview.invalidate();
   requestGates.directory.invalidate();
   requestGates.profile.invalidate();
   requestGates.price.invalidate();

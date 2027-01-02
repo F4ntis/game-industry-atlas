@@ -76,13 +76,21 @@ export async function readBoundedJson(response, maxBytes = MAX_BACKEND_RESPONSE_
 
 export function createRequestGate() {
   let sequence = 0;
+  let controller = new AbortController();
   return {
     next() {
+      controller?.abort();
       sequence += 1;
+      controller = new AbortController();
       return sequence;
     },
     invalidate() {
       sequence += 1;
+      controller?.abort();
+      controller = null;
+    },
+    signal(requestId) {
+      return requestId === sequence ? controller?.signal : undefined;
     },
     isCurrent(requestId) {
       return requestId === sequence;
