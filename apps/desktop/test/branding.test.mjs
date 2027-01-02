@@ -11,7 +11,7 @@ test("GIA app mark is shared by the desktop UI and native bundle",()=>{
   const cfg=JSON.parse(fs.readFileSync(path.join(root,"src-tauri/tauri.conf.json"),"utf8"));
   const pkg=JSON.parse(fs.readFileSync(path.join(root,"package.json"),"utf8"));
   assert.ok(svg.includes('viewBox="0 0 128 128"'));
-  const embeddedArtwork = svg.match(/<image\\b[^>]*href="data:image\\/webp;base64,([A-Za-z0-9+/=]+)"/);
+  const embeddedArtwork = svg.match(/<image\b[^>]*href="data:image\/webp;base64,([A-Za-z0-9+/=]+)"/);
   assert.ok(embeddedArtwork, "app-icon.svg must embed the supplied artwork directly");
   assert.equal(
     crypto.createHash("sha256").update(Buffer.from(embeddedArtwork[1], "base64")).digest("hex"),

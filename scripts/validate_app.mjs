@@ -323,7 +323,7 @@ if (!packageJson.scripts?.["desktop:dev"] || !packageJson.scripts?.["desktop:bui
 const iconBytes = fs.readFileSync(path.join(desktop, "src-tauri/icons/icon.ico"));
 if (iconBytes.length < 100 || iconBytes.readUInt16LE(0) !== 0 || iconBytes.readUInt16LE(2) !== 1 || iconBytes.readUInt16LE(4) === 0) errors.push("Desktop app icon is not a valid Windows ICO file");
 const desktopIconSvg = fs.readFileSync(path.join(desktop, "ui/app-icon.svg"), "utf8");
-const embeddedDesktopArtwork = desktopIconSvg.match(/<image\\b[^>]*href="data:image\\/webp;base64,([A-Za-z0-9+/=]+)"/);
+const embeddedDesktopArtwork = desktopIconSvg.match(/<image\b[^>]*href="data:image\/webp;base64,([A-Za-z0-9+/=]+)"/);
 if (!desktopIconSvg.includes('viewBox="0 0 128 128"') || !embeddedDesktopArtwork) {
   errors.push("Desktop app icon must embed the supplied 128x128 artwork");
 } else if (crypto.createHash("sha256").update(Buffer.from(embeddedDesktopArtwork[1], "base64")).digest("hex") !== "ee2a519507995541ac8afc37ffa9bacfc0005329292809a7be06f4b14a022e1e") {
