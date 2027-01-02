@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import crypto from "node:crypto";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
@@ -9,8 +10,14 @@ test("GIA app mark is shared by the desktop UI and native bundle",()=>{
   const html=fs.readFileSync(path.join(root,"ui/index.html"),"utf8");
   const cfg=JSON.parse(fs.readFileSync(path.join(root,"src-tauri/tauri.conf.json"),"utf8"));
   const pkg=JSON.parse(fs.readFileSync(path.join(root,"package.json"),"utf8"));
-  assert.ok(svg.includes('viewBox="0 0 512 512"'));
-  assert.ok(svg.includes('fill="#ef4444"'));
+  assert.ok(svg.includes('viewBox="0 0 128 128"'));
+  const embeddedArtwork = svg.match(/<image\\b[^>]*href="data:image\\/webp;base64,([A-Za-z0-9+/=]+)"/);
+  assert.ok(embeddedArtwork, "app-icon.svg must embed the supplied artwork directly");
+  assert.equal(
+    crypto.createHash("sha256").update(Buffer.from(embeddedArtwork[1], "base64")).digest("hex"),
+    "ee2a519507995541ac8afc37ffa9bacfc0005329292809a7be06f4b14a022e1e",
+    "app-icon.svg must contain the exact uploaded icon file"
+  );
   assert.ok(html.includes('<link rel="icon" href="./app-icon.svg"'));
   assert.ok(html.includes('<img class="brand-icon" src="./app-icon.svg"'));
   assert.deepEqual(cfg.bundle.icon,["icons/icon.ico"]);

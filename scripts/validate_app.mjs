@@ -323,7 +323,12 @@ if (!packageJson.scripts?.["desktop:dev"] || !packageJson.scripts?.["desktop:bui
 const iconBytes = fs.readFileSync(path.join(desktop, "src-tauri/icons/icon.ico"));
 if (iconBytes.length < 100 || iconBytes.readUInt16LE(0) !== 0 || iconBytes.readUInt16LE(2) !== 1 || iconBytes.readUInt16LE(4) === 0) errors.push("Desktop app icon is not a valid Windows ICO file");
 const desktopIconSvg = fs.readFileSync(path.join(desktop, "ui/app-icon.svg"), "utf8");
-if (!desktopIconSvg.includes('viewBox="0 0 512 512"') || !desktopIconSvg.includes('fill="#ef4444"')) errors.push("Desktop vector brand icon is missing its expected GIA symbol");
+const embeddedDesktopArtwork = desktopIconSvg.match(/<image\\b[^>]*href="data:image\\/webp;base64,([A-Za-z0-9+/=]+)"/);
+if (!desktopIconSvg.includes('viewBox="0 0 128 128"') || !embeddedDesktopArtwork) {
+  errors.push("Desktop app icon must embed the supplied 128x128 artwork");
+} else if (crypto.createHash("sha256").update(Buffer.from(embeddedDesktopArtwork[1], "base64")).digest("hex") !== "ee2a519507995541ac8afc37ffa9bacfc0005329292809a7be06f4b14a022e1e") {
+  errors.push("Desktop app icon artwork does not match the supplied source image");
+}
 if (!desktopHtml.includes('<link rel="icon" href="./app-icon.svg"') || !desktopHtml.includes('<img class="brand-icon" src="./app-icon.svg"')) errors.push("Desktop UI must display the shared GIA graphic brand icon");
 if (desktopPackage.scripts?.icons !== "tauri icon ./ui/app-icon.svg --output ./src-tauri/icons") errors.push("Desktop builds and tests must generate native icons from the shared SVG");
 const installerHook = fs.readFileSync(path.join(desktop, "src-tauri/windows/installer.nsh"), "utf8");
