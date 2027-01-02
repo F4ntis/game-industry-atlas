@@ -2082,36 +2082,35 @@ impl AtlasApp {
 
         if matches!(current_view, View::Games | View::Prices)
             && !matches!(next_view, View::Games | View::Prices)
+            && let Some(task) = self.games_abort.take()
         {
-            if let Some(task) = self.games_abort.take() {
-                task.abort();
-                self.games_request_id = self.games_request_id.wrapping_add(1);
-                self.games_loading = false;
-                self.games.clear();
-                self.games_pagination = None;
-                self.games_error = None;
-            }
+            task.abort();
+            self.games_request_id = self.games_request_id.wrapping_add(1);
+            self.games_loading = false;
+            self.games.clear();
+            self.games_pagination = None;
+            self.games_error = None;
         }
 
         if matches!(current_view, View::Developers | View::Publishers)
             && !matches!(next_view, View::Developers | View::Publishers)
+            && let Some(task) = self.organizations_abort.take()
         {
-            if let Some(task) = self.organizations_abort.take() {
-                task.abort();
-                self.organizations_request_id = self.organizations_request_id.wrapping_add(1);
-                self.organizations_loading = false;
-                self.organizations.clear();
-                self.organizations_pagination = None;
-                self.organizations_error = None;
-            }
+            task.abort();
+            self.organizations_request_id = self.organizations_request_id.wrapping_add(1);
+            self.organizations_loading = false;
+            self.organizations.clear();
+            self.organizations_pagination = None;
+            self.organizations_error = None;
         }
 
-        if current_view == View::Prices && next_view != View::Prices {
-            if let Some(task) = self.price_abort.take() {
-                task.abort();
-                self.price_request_id = self.price_request_id.wrapping_add(1);
-                self.price_loading = false;
-            }
+        if current_view == View::Prices
+            && next_view != View::Prices
+            && let Some(task) = self.price_abort.take()
+        {
+            task.abort();
+            self.price_request_id = self.price_request_id.wrapping_add(1);
+            self.price_loading = false;
         }
 
         if current_view == View::Financials && next_view != View::Financials {
