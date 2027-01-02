@@ -5448,8 +5448,6 @@ mod tests {
     use tokio::runtime::{Builder, Runtime};
     use tokio::task::{AbortHandle, JoinHandle};
 
-    use std::time::{Duration, Instant};
-
     struct TaskDropProbe(Arc<AtomicBool>);
 
     impl Drop for TaskDropProbe {
